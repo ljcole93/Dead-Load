@@ -19,5 +19,20 @@
   "fireOutBelow": 0.01,
   "normalBinLevel": 0.8,
   "binSeconds": 120,
-  "conveyorFlow": 1.5
+  "conveyorFlow": 1.5,
+  "safetyOpensAt": 1.08,
+  "safetyRange": 0.05,
+  "safetyFlow": 1.25,
+  "feedwaterHeldBack": 0.35,
+  "feedwaterMost": 1.5,
+  "spinSteam": 0.1,
+  "spinSpeed": 1.02,
+  "runUpSeconds": 20,
+  "coastSeconds": 60,
+  "raceSeconds": 5,
+  "overspeedTrip": 1.1,
+  "dialTurnsPerSecond": 10,
+  "matchSpeed": 0.03,
+  "matchTurn": 0.1,
+  "stationUse": 0.05
 }

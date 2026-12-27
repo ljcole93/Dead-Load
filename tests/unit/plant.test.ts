@@ -36,7 +36,7 @@ test('controls stop at shut and full', () => {
   const low = setLoad(setFuel(setFeedwater(runningPlant(0.5), -1), -1), -1);
   expect(readPlant(low)).toMatchObject({ loadDemand: 0, fuelDemand: 0, feedwaterDemand: 0 });
   const high = setLoad(setFuel(setFeedwater(runningPlant(0.5), 2), 2), 2);
-  expect(readPlant(high)).toMatchObject({ loadDemand: 1, fuelDemand: 1, feedwaterDemand: 1 });
+  expect(readPlant(high)).toMatchObject({ loadDemand: 1, fuelDemand: 1, feedwaterDemand: 1.5 });
 });
 
 test('valves take time to follow their controls', () => {
