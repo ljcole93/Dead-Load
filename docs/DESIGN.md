@@ -43,6 +43,8 @@ station. docs/BEHAVIORS.md says how the plant must react.
 - A handheld shows load, pressure, drum level and the newest alarm anywhere.
 - Equipment has hands-on controls: turn a valve, start a pump, throw a breaker,
   clear a jam, read a gauge. Each takes a few seconds and ties up your hands.
+- Tap to start a hands-on job. You can look around while you work. Walking away
+  stops it partway, and you can pick it up again later.
 - Machines give signs you can see and hear: steam, smoke, vibration, a pump
   winding down. An experienced player finds trouble before the alarm does.
 - A casualty always has a sign, a place, a fix and a price for ignoring it.
@@ -62,6 +64,10 @@ An invented layout that serves the game. It must not copy any real plant.
 
 Every area has at least two ways in, so the player can't be trapped by one door
 and the dead can't be stopped by one either.
+
+The station has several levels joined by stairs. The control room is raised and
+overlooks the turbine hall. A walkway leads from it to the boiler house, where
+the drum platform is higher still. Railings stop falls.
 
 ## Progression
 Scrap buys repairs, spares, automation (auto level control, for one) and
