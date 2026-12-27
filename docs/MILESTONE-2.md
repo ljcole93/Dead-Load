@@ -52,6 +52,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
   it does.
 - **Done when:** you can open a door, walk through and shut it behind you. A
   shut door blocks you and never traps you inside it.
+- **Passed** on the owner's phone at 120 frames a second.
 
 ### 4. The valve
 - Tap to start, look around while working, and walk away to stop partway. The

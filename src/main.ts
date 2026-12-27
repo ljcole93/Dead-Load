@@ -1,12 +1,16 @@
 import './ui/style.css';
-import { createFrameCounter, createSliders, createStaminaBar, createUseButton, setUpFullScreen } from './ui/controls.ts';
+import night from './data/night.json' with { type: 'json' };
+import { SHUT_VALVE, startTurning, stepValve, stopTurning, valvePosition } from './sim/valve.ts';
+import { createFrameCounter, createSliders, createStaminaBar, createUseButton, createValveGauge, setUpFullScreen } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createTouch } from './ui/touch.ts';
 import { SHUT, type Door, doorInReach, doorSolids, stepDoor } from './world/doors.ts';
-import { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START } from './world/layout.ts';
+import { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START, VALVE } from './world/layout.ts';
+import { reachTo } from './world/reach.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
 import { createView } from './world/view.ts';
 import { type Walker, look, move } from './world/walker.ts';
+import { type Work, keepWorking, startWork } from './world/work.ts';
 
 const canvas = find<HTMLCanvasElement>('view');
 // Add ?overhead to the address to see the whole room from above.
@@ -23,11 +27,32 @@ setUpFullScreen(find<HTMLButtonElement>('fullscreen'));
 let walker: Walker = { ...START, pitch: 0 };
 let stamina = FULL_STAMINA;
 let doors: Door[] = DOORS.map(() => SHUT);
-let reachable: number | undefined;
+let reachable: number | 'valve' | undefined;
+let valve = SHUT_VALVE;
+let valveBefore = valve;
+/** Set while the player's hands are on the valve. */
+let work: Work | undefined;
+// The simulation moves in fixed ticks. This is time not yet given to it.
+const TICK = 1 / night.ticksPerSecond;
+let owed = 0;
+const showValve = createValveGauge(find('valve'), find('valveLabel'), find('valveFill'));
 const showUse = createUseButton(find<HTMLButtonElement>('use'), () => {
-  if (reachable === undefined) return;
-  doors = doors.map((door, i) => (i === reachable ? { ...door, open: !door.open } : door));
+  if (reachable === 'valve') {
+    valve = startTurning(valve);
+    work = startWork(walker, VALVE);
+    reachable = undefined;
+  } else if (reachable !== undefined) {
+    doors = doors.map((door, i) => (i === reachable ? { ...door, open: !door.open } : door));
+  }
 });
+
+/** The door or valve the Use button would work, whichever is nearer. */
+function inReach(): number | 'valve' | undefined {
+  const door = doorInReach(walker, DOORS, doors, SOLIDS);
+  const toValve = reachTo(walker, VALVE, SOLIDS);
+  if (toValve === undefined) return door;
+  return door !== undefined && reachTo(walker, DOORS[door]!, SOLIDS)! < toValve ? door : 'valve';
+}
 let last = performance.now();
 
 function resize(): void {
@@ -47,18 +72,38 @@ function frame(now: number): void {
   last = now;
   const { dx, dy } = touch.takeLook();
   walker = look(walker, dx, dy, settings.lookSpeed);
-  const input = { stick: touch.stick(), sprint: touch.sprint() };
+  // No sprinting with your hands on the job.
+  const input = { stick: touch.stick(), sprint: touch.sprint() && !work };
   doors = doors.map((door) => stepDoor(door, seconds, DOOR_SECONDS));
   const solids = [...SOLIDS, ...doorSolids(DOORS, doors)];
   ({ walker, stamina } = move(walker, stamina, input, settings, seconds, solids, FLOORS));
-  reachable = doorInReach(walker, DOORS, doors, SOLIDS);
-  showUse(reachable === undefined ? undefined : doors[reachable]!.open ? 'Shut door' : 'Open door');
+  if (work) {
+    work = keepWorking(work, walker, VALVE);
+    if (!work) valve = stopTurning(valve);
+  }
+  for (owed += seconds; owed >= TICK; owed -= TICK) {
+    valveBefore = valve;
+    valve = stepValve(valve);
+  }
+  if (!valve.turning) work = undefined;
+  // Drawn between the last two ticks, so the wheel turns smoothly.
+  const before = valvePosition(valveBefore);
+  const open = before + (valvePosition(valve) - before) * (owed / TICK);
+
+  reachable = work ? undefined : inReach();
+  showUse(
+    reachable === undefined ? undefined
+    : reachable === 'valve' ? (valve.opening ? 'Open valve' : 'Close valve')
+    : doors[reachable]!.open ? 'Shut door'
+    : 'Open door',
+  );
+  showValve(work || reachable === 'valve' ? open : undefined);
   showStamina(stamina);
-  view.draw(walker, settings.fieldOfView, doors);
+  view.draw(walker, settings.fieldOfView, doors, open);
   countFrame(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: valvePosition(valve), ...view.counts() }) });

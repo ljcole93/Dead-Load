@@ -1,4 +1,5 @@
-// The frame counter, the full screen button, the tuning sliders, stamina bar and Use button.
+// The frame counter, the full screen button, the tuning sliders, stamina bar, valve
+// gauge and Use button.
 import player from '../data/player.json' with { type: 'json' };
 import type { Stamina } from '../world/stamina.ts';
 import { find } from './find.ts';
@@ -53,6 +54,17 @@ export function createStaminaBar(bar: HTMLElement, fill: HTMLElement): (stamina:
     bar.hidden = level >= 1;
     bar.classList.toggle('spent', spent);
     fill.style.width = `${level * 100}%`;
+  };
+}
+
+/** Shows how far open the valve is, or nothing. */
+export function createValveGauge(gauge: HTMLElement, label: HTMLElement, fill: HTMLElement): (open?: number) => void {
+  return (open) => {
+    gauge.hidden = open === undefined;
+    if (open === undefined) return;
+    const text = `Valve ${Math.round(open * 100)}% open`;
+    if (label.textContent !== text) label.textContent = text;
+    fill.style.width = `${open * 100}%`;
   };
 }
 
