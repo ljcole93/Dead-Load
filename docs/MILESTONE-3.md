@@ -1,0 +1,169 @@
+# Milestone 3 plan: Plant
+
+Sixteen tasks, one session and one pull request each. Tasks 1 to 7 build the
+plant with no 3D work. Tasks 8 and 9 build the board. Tasks 10 to 16 put the
+work in the player's hands.
+
+Each task says how it is checked:
+- **Tests alone:** nothing changes in the game, so there is nothing to play.
+  Merge it when the checks are green and the test sentences read right.
+- **Phone:** the owner plays it after the merge.
+
+## Decisions
+- One person is bringing an old, dead plant back to life. The town has no power
+  until the station is online.
+- **What still works:** hand valves, the sight glass, safety valves, the basic
+  trips, weak batteries, the backup generator and a rough drum level controller.
+  Fuel and air are set by hand. Better controls come later, as upgrades.
+- **Session:** an open-ended shift that starts cold and dark. The hidden test
+  menu can skip to a running plant, trip it or set off any casualty.
+- **Board:** it fills the screen, with the room dimly visible and still moving
+  behind it. One tap leaves. The code can also throw the player off it, ready
+  for the dead getting into the room in milestone 4.
+- **Connecting:** the backup generator keeps the station's own supply alive. The
+  player matches the turbine to that supply and throws the breaker by hand on
+  the turbine floor. The plant then takes over, and raising load sends power to
+  the town.
+- **A turbine trip darkens the town at once.** The station falls back on the
+  backup generator, or goes dark if that isn't running.
+- **No dead ends:** the backup generator can always be started by hand. Nothing
+  breaks for good, and the player can't die yet.
+- **Wear** builds up and brings casualties sooner. Repairing it waits for
+  milestone 5.
+- **Power sent to the town** is counted and shown. Milestone 5 turns it into
+  resources and upgrades.
+- **New equipment:** only a matching dial beside the generator breaker. The
+  owner has approved it. Ask before adding anything else.
+- **Sound:** a few simple sounds made in code, with no sound files. Milestone 8
+  replaces them.
+- **Night length** goes from 4 to 6 minutes in milestone 4, when it is first
+  used.
+
+Starting numbers, to be tuned:
+
+| What | Start with |
+| --- | --- |
+| Cold start, once you know it | 3 minutes |
+| Restart while still hot | 1 minute |
+| Time from a casualty's first sign to a trip (a fan trip is instant) | At least 45 seconds |
+| Time between casualties | 90 to 150 seconds |
+
+## Locked tests
+- Each behavior in docs/BEHAVIORS.md becomes a test named with its sentence.
+- Tests check direction, order and "big enough to see", never exact values, so
+  tuning can't break them.
+- Tests use only the plant's readings and actions, which task 1 settles. Later
+  tasks may add to them but not rename or remove any.
+- Test with the level controller off where it would hide the effect.
+- Each pull request lists its sentences and what each test checks. Merging
+  locks them.
+
+## Part 1: the plant model
+
+### 1. Water and steam
+- Check: tests alone.
+- Drum level, steam pressure, feedwater, steam flow, and swell and shrink.
+- Settles the plant's readings and actions, because every later locked test uses
+  them. The plant's state is plain data, so it can be saved later.
+- **Done when:** behaviors 1 to 4 pass.
+
+### 2. Fire and air
+- Check: tests alone.
+- Feeders, fuel bin, fans, furnace heat, smoke, purge and lighting.
+- **Done when:** behaviors 5 and 11 pass.
+
+### 3. Turbine and generator
+- Check: tests alone.
+- Speed, load, matching the station's supply, the breaker, the safety valves and
+  a count of the power sent to the town.
+- **Done when:** behaviors 6, 8 and 36 pass.
+
+### 4. Trips and restarts
+- Check: tests alone.
+- Boiler and turbine trips, stored heat, and hot and cold restarts.
+- **Done when:** behaviors 9, 10 and 12 pass.
+
+### 5. Station power and cold start
+- Check: tests alone.
+- Batteries, the backup generator, and what each machine needs to run.
+- **Done when:** behaviors 13 and 35 pass.
+
+### 6. Level controller and wear
+- Check: tests alone.
+- The rough controller, and wear. The balance command gains a scripted operator
+  that starts the plant and runs it.
+- **Done when:** behaviors 7, 33 and 34 pass, and the scripted operator reaches
+  full load from cold.
+
+### 7. The first four casualties
+- Check: tests alone.
+- Feed pump trips, feedwater valve sticks, fuel chute plugs, fan trips. Each has
+  its sign, its fix and its price if ignored.
+- Random timing from the seed, sooner with more wear.
+- **Done when:** behaviors 14 to 17 pass, both fixed and ignored.
+
+## Part 2: the board
+
+### 8. Reading the plant
+- Check: phone.
+- The plant runs inside the game. The board shows gauges, trends, alarms and the
+  power sent to the town. The handheld is a small strip that is always on
+  screen.
+- Sessions start running until task 12 makes a cold start possible.
+- **Done when:** you can read every gauge at arm's length and see swell and
+  shrink happen.
+
+### 9. Running the plant
+- Check: phone.
+- Fuel, air, feedwater and load, plus pumps, fans, feeders, purge, light and
+  trip buttons.
+- **Done when:** you can change load, trip the boiler and relight it from the
+  board without pressing the wrong thing.
+
+## Part 3: hands-on equipment
+
+### 10. Pump room
+- Check: phone.
+- The one working valve becomes the feedwater valve. Hands-on jobs become data,
+  so later rooms can reuse them.
+- **Done when:** you can start the standby pump and free the stuck valve by
+  hand.
+
+### 11. Electrical room and lights out
+- Check: phone.
+- Starting the backup generator. Station lamps go dark without power, and a few
+  emergency lamps run on the batteries. Lamp light is worked out once when the
+  station is drawn, so this needs a second, dark version of it.
+- **Done when:** you can black out the station, find your way and bring the
+  lights back.
+
+### 12. Turbine floor
+- Check: phone.
+- The matching dial and the breaker. Sessions now start cold and dark.
+- **Done when:** you can go from cold to powering the town, and a badly timed
+  breaker trips the turbine.
+
+### 13. Boiler house
+- Check: phone.
+- Stopping a feeder, clearing a chute, resetting a fan, and reading the sight
+  glass and drum gauges.
+- **Done when:** you can fix the chute and fan casualties by hand.
+
+### 14. Signs you can see
+- Check: phone.
+- Safety valve steam, stack smoke, turning shafts and shaking machines. The
+  town's lights come on along the horizon as you send power.
+- **Done when:** you can tell what is wrong by looking, and it still runs at 30
+  frames a second or better.
+
+### 15. Signs you can hear
+- Check: phone.
+- Fan hum, pump whine, safety valve roar and an alarm tone, louder as you get
+  closer.
+- **Done when:** you can hear a fan stop from the control room.
+
+### 16. The whole shift
+- Check: phone.
+- Random casualties, tuned numbers and the reviewer's check.
+- **Done when:** you can bring the plant up from cold, run it, trip it, and fix
+  all four casualties by hand.

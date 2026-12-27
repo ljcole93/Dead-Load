@@ -3,7 +3,15 @@
 ## Concept
 A 3D first-person survival game set inside a fictional steam power station. You
 walk the plant, run it from the control room, fix it by hand, and keep the dead
-out. Survive 14 nights to win.
+out.
+
+The plant is old and starts cold and dark, and you bring it up alone. The town
+has no power until you bring the station online. The town turns that power into
+resources, and those improve both the town and the plant so that both survive.
+That is the goal of the whole game.
+
+There is no final night. The nights keep coming and get harder, and the game
+lasts as long as you survive.
 
 The central tradeoffs:
 - More megawatts earn more supplies from the town, but the noise draws more dead.
@@ -43,6 +51,7 @@ station. docs/BEHAVIORS.md says how the plant must react.
 - A handheld shows load, pressure, drum level and the newest alarm anywhere.
 - Equipment has hands-on controls: turn a valve, start a pump, throw a breaker,
   clear a jam, read a gauge. Each takes a few seconds and ties up your hands.
+- The generator is connected by hand, at the breaker on the turbine floor.
 - Pushing the move stick past its edge sprints, mostly forward only. Stamina
   limits it and comes back when you ease off. You can't sprint while working on
   equipment. From milestone 4, sprinting makes noise that draws the dead.
@@ -73,20 +82,22 @@ overlooks the turbine hall. A walkway leads from it to the boiler house, where
 the drum platform is higher still. Railings stop falls.
 
 ## Progression
-Scrap buys repairs, spares, automation (auto level control, for one) and
-defenses. Special events include storms, grid demand spikes and instrument
-failures that lie to you.
+Power sent to the town becomes resources. With scrap, they buy more reliable
+electronics and automation (a better level controller, then automatic firing),
+armed guards, better equipment, a steadier grid, repairs, spares and defenses.
+Special events include storms, grid demand spikes and instrument failures that
+lie to you.
 
-If scope has to shrink, cut in this order: crew, special events, extra enemy
-types, number of nights. A small plant that works and one good siege are the
-game.
+If scope has to shrink, cut in this order: the operator and mechanic, special
+events, extra enemy types. Keep the armed guards. A small plant that works and
+one good siege are the game.
 
 ## Ads
 The game is free and every ad is optional. A player can watch one at dawn for
 extra supplies, or after a loss to retry the night.
 
 - No banners, and nothing interrupts a night.
-- All 14 nights must be winnable without watching an ad.
+- Every night must be survivable without watching an ad.
 - With no connection, the offer is hidden.
 
 ## Look
