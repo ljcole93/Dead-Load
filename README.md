@@ -1,7 +1,7 @@
 # Dead Load
 
-Keep a steam power station online through a zombie apocalypse while holding the
-fence. In development.
+A 3D first-person survival game. Keep a steam power station online through a
+zombie apocalypse while holding the fence. In development.
 
 All plant values are fictional.
 
