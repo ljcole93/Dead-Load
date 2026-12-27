@@ -1,0 +1,7 @@
+{
+  "heightMetres": 1.75,
+  "standing": [
+    { "model": "worker", "x": 20.5, "z": 22.5, "height": 4, "faces": "east" },
+    { "model": "worker", "x": 68, "z": 15.5, "height": 0, "faces": "west" }
+  ]
+}

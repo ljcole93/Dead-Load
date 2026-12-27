@@ -38,6 +38,7 @@ import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { lighting, shadowBox } from './light.ts';
+import { addPeople } from './people.ts';
 import type { Walker } from './walker.ts';
 
 const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, pipe: 0x6b7f72, wheel: 0xd5d9db, equipment: 0x9a9fa3, steel: 0x7e868c };
@@ -505,6 +506,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   wheel.rotation.order = 'YXZ';
   wheel.rotation.y = facing;
 
+  const stirPeople = overhead ? undefined : addPeople(scene, solid, shade, CELL);
+
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);
   eye.rotation.order = 'YXZ';
 
@@ -542,6 +545,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       eye.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eye.rotation.set(walker.pitch, walker.yaw, 0);
       starry.position.copy(eye.position);
+      stirPeople?.();
       renderer.render(scene, eye);
     },
     resize(width, height, pixelRatio) {
