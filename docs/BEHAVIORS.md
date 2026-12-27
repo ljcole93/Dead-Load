@@ -2,7 +2,8 @@
 
 How the plant must react, in plain sentences. Each one becomes a locked test in
 `tests/behavior` when its milestone builds it, with the sentence as the test's
-name. This list is open: the owner adds to it at any time.
+name. This list is open: the owner adds to it at any time. Numbers never change,
+so new entries take the next free one wherever they sit.
 
 - Cause and effect only. All numbers, equipment and layout are invented.
 - Test the plant with automatic control off where control would hide the effect.
@@ -55,6 +56,49 @@ name. This list is open: the owner adds to it at any time.
 | 25 | Steam line leak | Loud roar, a room fills with steam | Close the isolation valve upstream of it | Injury, falling pressure |
 | 26 | Electrical fire | Smoke, a feeder trips, lights out in one area | Cut power to the panel first, then extinguish | Fire spreads to the next panel |
 | 27 | Lube oil pressure low | Turbine alarm, rising vibration | Start the backup oil pump in the turbine hall | Turbine trips, then damage |
+| 33 | Fuel gauge falsely reads full | The gauge sits full and never moves, but the feeders under it run empty and pressure sags | Go and look in the bin, then clear it or feed from the other side | That side of the furnace goes cold |
+| 34 | Ash system jams | The ash conveyor goes quiet. Nothing else changes at first, then air struggles through the furnace | Clear the jam under the boiler, on the ground floor | The furnace slowly chokes and must shut down |
+| 35 | Boiler tubes foul | Fuel use creeps up for the same output, and the stack runs hotter | Blow the tubes clean from the boiler house, which is loud | Fuel stock runs out early |
+
+## Bringing it back (milestone 3)
+
+36. Recovering from a boiler trip always follows the same order: hold drum
+    level, find and fix the cause, restart the fans and purge, reset and
+    relight, bring the turbine to speed and connect, then raise load.
+37. A step taken too early is refused with a reason. It never breaks the plant.
+    The trip can't be reset while its cause is still there.
+38. The furnace, boiler and turbine cool while the plant is down, and purging
+    cools the furnace further. The longer the outage, the longer the recovery.
+39. Raising load faster than steam pressure allows drags pressure down and can
+    cause another trip.
+40. A black start is six steps: start the backup generator in the electrical
+    room, power the pumps and controls, start cooling water and set drum level,
+    start the fans and purge, light the fire and warm up, then roll the turbine
+    and connect.
+41. The backup generator can't carry everything. Power given to lights and the
+    fence slows the restart.
+42. Water swells as the boiler warms, so drum level climbs on its own during a
+    cold start. Warming too fast adds wear.
+
+## Alarms (each arrives with the system it watches)
+
+Red means act now. Amber means find out why.
+
+| Red | Amber |
+| --- | --- |
+| Boiler trip | Drum level off normal |
+| Turbine trip | Steam pressure off normal |
+| Station power lost | Fuel not reaching the furnace |
+| Drum level critical | Vacuum poor |
+| Fire | Turbine vibration or oil |
+| Perimeter breached | Water stock low |
+
+43. The first alarm in a trip is marked and stays marked until the trip is
+    reset, so the player can work out the cause.
+44. An alarm keeps sounding until it is acknowledged, and stays lit until the
+    problem is gone.
+45. The board can be wrong or silent. A drifting level gauge, a false full fuel
+    gauge and the start of an ash jam raise no alarm of their own.
 
 ## Where the zombies come in (milestones 4 and 7)
 

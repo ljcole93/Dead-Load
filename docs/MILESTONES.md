@@ -9,9 +9,9 @@ the next starts.
    control room to every area on a phone, it runs at 30 frames a second or
    better, and moving around feels good. If it doesn't, change the camera or
    controls here, before anything is built on top.
-3. Plant: boiler, drum level, turbine, trips, the board, the handheld and the
-   first four casualties. Done when you can run it, trip it, and fix it by hand
-   out in the plant.
+3. Plant: boiler, drum level, turbine, trips, the board and its alarms, the
+   handheld, the first four casualties, trip recovery and black start. Done when
+   you can run it, trip it, fix it by hand out in the plant and bring it back.
 4. Siege: one enemy type, fence, doors, one weapon. Done when one night can be
    won or lost, and you want to replay it. If it isn't fun, fix that before
    adding anything.
