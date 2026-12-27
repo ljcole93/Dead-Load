@@ -44,7 +44,7 @@ const BEYOND = 40;
 const LINES = 0x2b2f33;
 // Seen from above, each level is cut this far over its floor.
 const CUT = 2.6;
-const { BOUNDS, CELL, DECK_THICKNESS, DECKS, DOORS, FENCE, RAIL_THICKNESS, ROOFS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
+const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, FENCE, RAIL_THICKNESS, ROOFS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
   STATION;
 const WIDTH = BOUNDS.maxX - BOUNDS.minX;
 const DEPTH = BOUNDS.maxZ - BOUNDS.minZ;
@@ -94,7 +94,7 @@ function steps(stair: (typeof STAIRS)[number]): BufferGeometry[] {
   });
 }
 
-/** A handrail on posts, open enough to see through. */
+/** A top rail and a middle rail on posts, open enough to see through. */
 function railing(rail: Rect & { base?: number }): BufferGeometry[] {
   const t = RAIL_THICKNESS;
   const along = rail.maxX - rail.minX > rail.maxZ - rail.minZ ? 'x' : 'z';
@@ -105,14 +105,16 @@ function railing(rail: Rect & { base?: number }): BufferGeometry[] {
   const rise = rail.ramp ? rail.ramp.to - rail.ramp.from : 0;
   const slope = Math.atan2(rise, length);
   const reach = Math.hypot(length, rise);
-  const bar =
-    along === 'x' ? new BoxGeometry(reach, t, t).rotateZ(slope) : new BoxGeometry(t, t, reach).rotateX(-slope);
-  bar.translate(x, topAt(rail, x, z) - t / 2, z);
   // A stair rail stands as high above its stairs as a landing rail does.
   const tall = rail.ramp ? Math.min(rail.ramp.from, rail.ramp.to) - (rail.base ?? 0) : (rail.top ?? 0) - (rail.bottom ?? 0);
   const posts = Math.ceil(length / CELL) + 1;
+  const bars = [0, tall / 2].map((drop) => {
+    const bar =
+      along === 'x' ? new BoxGeometry(reach, t, t).rotateZ(slope) : new BoxGeometry(t, t, reach).rotateX(-slope);
+    return bar.translate(x, topAt(rail, x, z) - drop - t / 2, z);
+  });
   return [
-    bar,
+    ...bars,
     ...Array.from({ length: posts }, (_, i) => {
       const at = min + (length * i) / (posts - 1);
       const [px, pz] = along === 'x' ? [at, z] : [x, at];
@@ -224,7 +226,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     GROUND,
   );
   // Concrete under the buildings.
-  for (const roof of ROOFS) paint(roof, 0, FLOOR);
+  for (const floor of CONCRETE) paint(floor, 0, FLOOR);
 
   const edge = new LineBasicMaterial({ color: LINES });
   scene.add(new LineSegments(floorLines(), edge));

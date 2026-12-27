@@ -28,7 +28,9 @@ export interface MapData {
   wallHeight: number;
   /** A fence round the edge of the ground, with a shut gate in its east side. Left out, plain walls. */
   fence?: { height: number; postMetres: number; gate: { x: number; z: number; length: number } };
-  /** Ground that has a building on it. The roofs are at wall height. */
+  /** Ground with a building's floor on it. */
+  concrete?: Cells[];
+  /** Roofs, at wall height. A building can be open to the sky. */
   roofs?: Cells[];
   deckThickness: number;
   railHeight: number;
@@ -187,6 +189,7 @@ export function buildLayout(map: MapData) {
   return {
     CELL,
     BOUNDS,
+    CONCRETE: (map.concrete ?? []).map(rect),
     ROOFS: (map.roofs ?? []).map(rect),
     FENCE: map.fence && {
       height: map.fence.height,
