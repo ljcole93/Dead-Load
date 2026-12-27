@@ -1,9 +1,10 @@
-// Draws the room. It reads where the player is and decides nothing.
+// Draws the map. It reads where the player is and decides nothing.
 import {
   BoxGeometry,
   BufferGeometry,
   CircleGeometry,
   Color,
+  CylinderGeometry,
   DirectionalLight,
   EdgesGeometry,
   Float32BufferAttribute,
@@ -17,18 +18,41 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  TorusGeometry,
   WebGLRenderer,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import valve from '../data/valve.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
-import { CELL, ROOM_DEPTH, ROOM_WIDTH, SOLIDS, START } from './layout.ts';
+import { type Rect, topAt } from './collision.ts';
+import type { Door } from './doors.ts';
+import {
+  CELL,
+  DECK_THICKNESS,
+  DECKS,
+  DOORS,
+  RAIL_THICKNESS,
+  ROOM_DEPTH,
+  ROOM_WIDTH,
+  SOLIDS,
+  STAIRS,
+  START,
+  VALVE,
+  VALVE_DEPTH,
+  VALVE_WIDTH,
+  WALL_HEIGHT,
+} from './layout.ts';
 import type { Walker } from './walker.ts';
 
-const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae };
+const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, pipe: 0x6b7f72, wheel: 0xd5d9db };
+// How tall each drawn step is, as near as the rise divides.
+const STEP_RISE = 0.2;
 const FLOOR = 0x4a4e52;
 const LINES = 0x2b2f33;
 
 export interface View {
-  draw(walker: Walker, fieldOfView: number): void;
+  /** valveOpen runs from 0, shut, to 1, open. */
+  draw(walker: Walker, fieldOfView: number, doors: readonly Door[], valveOpen: number): void;
   resize(width: number, height: number, pixelRatio: number): void;
   counts(): { calls: number; triangles: number };
 }
@@ -50,7 +74,70 @@ function floorLines(): BufferGeometry {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3));
 }
 
-/** With overhead set, looks straight down at the whole room. */
+/** A box filling a rectangle between two heights. */
+function slab(r: Rect, bottom: number, top: number): BoxGeometry {
+  const shape = new BoxGeometry(r.maxX - r.minX, top - bottom, r.maxZ - r.minZ);
+  shape.translate((r.minX + r.maxX) / 2, (bottom + top) / 2, (r.minZ + r.maxZ) / 2);
+  return shape;
+}
+
+/** Drawn steps. The feet follow a smooth slope through the middle of them. */
+function steps(stair: (typeof STAIRS)[number]): BufferGeometry[] {
+  const { along, from, to } = stair.ramp;
+  const count = Math.ceil(Math.abs(to - from) / STEP_RISE);
+  const [min, max] = along === 'x' ? [stair.minX, stair.maxX] : [stair.minZ, stair.maxZ];
+  return Array.from({ length: count }, (_, i) => {
+    const a = min + ((max - min) * i) / count;
+    const b = min + ((max - min) * (i + 1)) / count;
+    const step = along === 'x' ? { ...stair, minX: a, maxX: b } : { ...stair, minZ: a, maxZ: b };
+    const middle = topAt(stair, (step.minX + step.maxX) / 2, (step.minZ + step.maxZ) / 2);
+    return slab(step, 0, middle);
+  });
+}
+
+/** A handrail on posts, open enough to see through. */
+function railing(rail: Rect): BufferGeometry[] {
+  const t = RAIL_THICKNESS;
+  const along = rail.maxX - rail.minX > rail.maxZ - rail.minZ ? 'x' : 'z';
+  const [min, max] = along === 'x' ? [rail.minX, rail.maxX] : [rail.minZ, rail.maxZ];
+  const length = max - min;
+  const x = (rail.minX + rail.maxX) / 2;
+  const z = (rail.minZ + rail.maxZ) / 2;
+  const rise = rail.ramp ? rail.ramp.to - rail.ramp.from : 0;
+  const slope = Math.atan2(rise, length);
+  const reach = Math.hypot(length, rise);
+  const bar =
+    along === 'x' ? new BoxGeometry(reach, t, t).rotateZ(slope) : new BoxGeometry(t, t, reach).rotateX(-slope);
+  bar.translate(x, topAt(rail, x, z) - t / 2, z);
+  // A stair rail stands as high above its stairs as a landing rail does.
+  const tall = rail.ramp ? Math.min(rail.ramp.from, rail.ramp.to) : (rail.top ?? 0) - (rail.bottom ?? 0);
+  const posts = Math.ceil(length / CELL) + 1;
+  return [
+    bar,
+    ...Array.from({ length: posts }, (_, i) => {
+      const at = min + (length * i) / (posts - 1);
+      const [px, pz] = along === 'x' ? [at, z] : [x, at];
+      const top = topAt(rail, px, pz);
+      return slab({ minX: px - t / 2, maxX: px + t / 2, minZ: pz - t / 2, maxZ: pz + t / 2 }, top - tall, top);
+    }),
+  ];
+}
+
+/**
+ * A handwheel facing along z, centred on its own axle so it can be spun. One
+ * spoke is longer than the rim, which makes the turning easy to read.
+ */
+function handwheel(): BufferGeometry {
+  const radius = VALVE_WIDTH / 2 - 0.03;
+  return mergeGeometries([
+    new TorusGeometry(radius, 0.03, 8, 24),
+    new BoxGeometry(radius * 2, 0.04, 0.04),
+    new BoxGeometry(0.04, radius * 2, 0.04),
+    new BoxGeometry(0.09, 0.09, 0.09).translate(0, radius, 0),
+  ]);
+}
+
+/** With overhead set, looks straight down at the whole map. */
 export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const scene = new Scene();
@@ -71,13 +158,40 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
 
   const edge = new LineBasicMaterial({ color: LINES });
   scene.add(new LineSegments(floorLines(), edge));
-  for (const solid of SOLIDS) {
-    const shape = new BoxGeometry(solid.maxX - solid.minX, solid.height, solid.maxZ - solid.minZ);
-    const mesh = new Mesh(shape, new MeshLambertMaterial({ color: COLORS[solid.kind] ?? COLORS['box'] }));
-    mesh.position.set((solid.minX + solid.maxX) / 2, solid.height / 2, (solid.minZ + solid.maxZ) / 2);
-    mesh.add(new LineSegments(new EdgesGeometry(shape), edge));
+  // Stairs and rails are each merged into one mesh, to keep draw calls down.
+  function add(shape: BufferGeometry, color: number | undefined, outline = true): Mesh {
+    const mesh = new Mesh(shape, new MeshLambertMaterial({ color: color ?? COLORS['box'] }));
+    if (outline) mesh.add(new LineSegments(new EdgesGeometry(shape), edge));
     scene.add(mesh);
+    return mesh;
   }
+  for (const solid of SOLIDS) {
+    if (solid.kind === 'stair' || solid.kind === 'rail' || solid.kind === 'valve') continue;
+    const bottom = solid.bottom ?? 0;
+    // From above, the tops of doorways would hide the way through.
+    if (overhead && bottom >= 2) continue;
+    add(slab(solid, bottom, solid.top ?? WALL_HEIGHT), COLORS[solid.kind]);
+  }
+  for (const deck of DECKS) {
+    add(slab(deck, (deck.top ?? 0) - DECK_THICKNESS, deck.top ?? 0), COLORS['deck']);
+  }
+  for (const stair of STAIRS) add(mergeGeometries(steps(stair)), COLORS['stair']);
+  add(mergeGeometries(SOLIDS.filter((s) => s.kind === 'rail').flatMap(railing)), COLORS['rail'], false);
+  const leaves = DOORS.map((door) => add(slab(door, door.bottom, door.top), COLORS['door']));
+
+  // The valve: a pipe up the wall, a short stem and the wheel on the end of it.
+  const { at, out, height } = VALVE;
+  const behind = VALVE_DEPTH / 2 - 0.1;
+  const pipe = new CylinderGeometry(0.1, 0.1, WALL_HEIGHT, 10);
+  pipe.translate(at.x - out.x * behind, WALL_HEIGHT / 2, at.z - out.z * behind);
+  add(pipe, COLORS['pipe'], false);
+  const stem = new CylinderGeometry(0.04, 0.04, VALVE_DEPTH - 0.1, 8).rotateX(Math.PI / 2);
+  stem.rotateY(Math.atan2(out.x, out.z)).translate(at.x, height, at.z);
+  add(stem, COLORS['pipe'], false);
+  const wheel = add(handwheel(), COLORS['wheel'], false);
+  wheel.position.set(at.x + out.x * (behind + 0.05), height, at.z + out.z * (behind + 0.05));
+  wheel.rotation.order = 'YXZ';
+  wheel.rotation.y = Math.atan2(out.x, out.z);
 
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.05, 100);
   eye.rotation.order = 'YXZ';
@@ -94,13 +208,19 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   }
 
   return {
-    draw(walker, fieldOfView) {
+    draw(walker, fieldOfView, doors, valveOpen) {
+      // Anticlockwise to open, as seen from in front.
+      wheel.rotation.z = valveOpen * valve.wheelTurns * Math.PI * 2;
+      DOORS.forEach((doorway, i) => {
+        const amount = doors[i]?.amount ?? 0;
+        leaves[i]?.position.set(doorway.slide.x * amount, 0, doorway.slide.z * amount);
+      });
       if (overhead) return renderer.render(scene, top);
       if (eye.fov !== fieldOfView) {
         eye.fov = fieldOfView;
         eye.updateProjectionMatrix();
       }
-      eye.position.set(walker.x, player.eyeHeight, walker.z);
+      eye.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eye.rotation.set(walker.pitch, walker.yaw, 0);
       renderer.render(scene, eye);
     },

@@ -1,9 +1,11 @@
 // A thumb on the left half moves. A thumb on the right half looks.
 import player from '../data/player.json' with { type: 'json' };
-import { type Stick, stickFrom } from '../world/walker.ts';
+import { type Stick, sprintFrom, stickFrom } from '../world/walker.ts';
 
 export interface Touch {
   stick(): Stick;
+  /** True while the moving thumb is pushed far enough forward to sprint. */
+  sprint(): boolean;
   /** How far the looking thumb has dragged since this was last asked. */
   takeLook(): { dx: number; dy: number };
   release(): void;
@@ -13,6 +15,7 @@ export function createTouch(surface: HTMLElement, ring: HTMLElement, knob: HTMLE
   let move: { id: number; x: number; y: number } | null = null;
   let aim: { id: number; x: number; y: number } | null = null;
   let stick: Stick = { right: 0, forward: 0 };
+  let sprint = false;
   let dx = 0;
   let dy = 0;
 
@@ -28,6 +31,7 @@ export function createTouch(surface: HTMLElement, ring: HTMLElement, knob: HTMLE
   function stopMoving(): void {
     move = null;
     stick = { right: 0, forward: 0 };
+    sprint = false;
     ring.hidden = true;
   }
 
@@ -50,6 +54,7 @@ export function createTouch(surface: HTMLElement, ring: HTMLElement, knob: HTMLE
   surface.addEventListener('pointermove', (e) => {
     if (e.pointerId === move?.id) {
       stick = stickFrom(e.clientX - move.x, e.clientY - move.y);
+      sprint = sprintFrom(e.clientX - move.x, e.clientY - move.y, sprint);
       moveKnob(e.clientX - move.x, e.clientY - move.y);
     } else if (e.pointerId === aim?.id) {
       dx += e.clientX - aim.x;
@@ -70,6 +75,7 @@ export function createTouch(surface: HTMLElement, ring: HTMLElement, knob: HTMLE
 
   return {
     stick: () => stick,
+    sprint: () => sprint,
     takeLook() {
       const drag = { dx, dy };
       dx = 0;

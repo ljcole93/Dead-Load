@@ -1,5 +1,7 @@
-// The frame counter, the full screen button and the three tuning sliders.
+// The frame counter, the full screen button, the tuning sliders, stamina bar, valve
+// gauge and Use button.
 import player from '../data/player.json' with { type: 'json' };
+import type { Stamina } from '../world/stamina.ts';
 import { find } from './find.ts';
 
 interface Range {
@@ -11,19 +13,23 @@ interface Range {
 
 export interface Settings {
   walkSpeed: number;
+  sprintSpeed: number;
+  staminaSeconds: number;
   lookSpeed: number;
   fieldOfView: number;
 }
 
 const UNITS: Record<keyof Settings, (value: number) => string> = {
   walkSpeed: (v) => `${v.toFixed(1)} m/s`,
+  sprintSpeed: (v) => `${v.toFixed(1)} m/s`,
+  staminaSeconds: (v) => `${v.toFixed(1)} s`,
   lookSpeed: (v) => `${v.toFixed(2)}×`,
   fieldOfView: (v) => `${v}°`,
 };
 
 /** Returns a live object that the sliders keep up to date. */
 export function createSliders(): Settings {
-  const settings: Settings = { walkSpeed: 0, lookSpeed: 0, fieldOfView: 0 };
+  const settings: Settings = { walkSpeed: 0, sprintSpeed: 0, staminaSeconds: 0, lookSpeed: 0, fieldOfView: 0 };
   for (const name of Object.keys(UNITS) as (keyof Settings)[]) {
     const range: Range = player[name];
     const input = find<HTMLInputElement>(name);
@@ -40,6 +46,43 @@ export function createSliders(): Settings {
     read();
   }
   return settings;
+}
+
+/** The bar is on screen only while some stamina is missing. */
+export function createStaminaBar(bar: HTMLElement, fill: HTMLElement): (stamina: Stamina) => void {
+  return ({ level, spent }) => {
+    bar.hidden = level >= 1;
+    bar.classList.toggle('spent', spent);
+    fill.style.width = `${level * 100}%`;
+  };
+}
+
+/** Shows how far open the valve is, or nothing. */
+export function createValveGauge(gauge: HTMLElement, label: HTMLElement, fill: HTMLElement): (open?: number) => void {
+  return (open) => {
+    gauge.hidden = open === undefined;
+    if (open === undefined) return;
+    const text = `Valve ${Math.round(open * 100)}% open`;
+    if (label.textContent !== text) label.textContent = text;
+    fill.style.width = `${open * 100}%`;
+  };
+}
+
+/** Shows the button with what it would do, or hides it when there is nothing. */
+export function createUseButton(button: HTMLButtonElement, use: () => void): (label?: string) => void {
+  // A second finger gets no click while the first is down, so act on the touch.
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    use();
+  });
+  // A click with no pointer comes from a keyboard.
+  button.addEventListener('click', (e) => {
+    if (e.detail === 0) use();
+  });
+  return (label) => {
+    button.hidden = label === undefined;
+    if (label !== undefined && button.textContent !== label) button.textContent = label;
+  };
 }
 
 export function setUpFullScreen(button: HTMLButtonElement): void {
