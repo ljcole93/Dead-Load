@@ -20,8 +20,9 @@ name. This list is open: the owner adds to it at any time.
 4. More feedwater than steam raises drum level over time. Less lowers it.
 5. Too little air for the fuel makes smoke and wastes heat. Air goes up before
    fuel, and fuel comes down before air.
-6. The generator only connects when speed and timing match the grid. Closing the
-   breaker badly out of step trips the turbine.
+6. The generator only connects when its speed and timing match the station's
+   live supply, held up by the backup generator. Closing the breaker badly out of
+   step trips the turbine.
 7. Wear builds faster at high load and after every trip.
 
 ## Trips and recovery (milestone 3)
@@ -36,6 +37,17 @@ name. This list is open: the owner adds to it at any time.
 12. A hot restart is quicker than a cold one, so a fast fix is rewarded.
 13. With the plant off and no backup power, the station goes dark and needs a
     black start.
+
+## The old plant and the town (milestone 3)
+
+33. The old level controller holds drum level through slow changes, but a big
+    swing beats it.
+34. Left alone at a steady load with nothing broken, the plant runs for at least
+    a minute without a trip.
+35. From cold and dark, the plant only comes back in order: backup generator,
+    fans and feed pump, purge, fire, pressure, turbine, breaker, town.
+36. The town has power only while the plant is sending it, and goes dark the
+    moment the turbine trips.
 
 ## Casualties (first four in milestone 3, the rest in milestone 7)
 
