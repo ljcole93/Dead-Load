@@ -118,9 +118,15 @@ extra supplies, or after a loss to retry the night.
 - With no connection, the offer is hidden.
 
 ## Look
-Simple low-poly shapes, few colors, dark nights, strong light from lamps and
-fires. Fog and darkness set the mood and hide distance, which also keeps it
-fast. Alarm red and warning amber are used only for alarms and warnings.
+Grounded and semi-realistic: it should look like a real power station, though a
+fictional one. Believable materials with wear, light that falls and casts
+shadows, and equipment with the detail of the real thing. Not photorealism, which
+a phone can't run well. Dark nights and strong light from lamps and fires. Fog
+and darkness set the mood and hide distance, which also keeps it fast. Alarm red
+and warning amber are used only for alarms and warnings.
+
+The control room is the first sample of this look. The rest of the station
+follows once it has been tried on the phone.
 
 ## Architecture
 - TypeScript, Vite and Three.js. No physics engine: the player and enemies are
