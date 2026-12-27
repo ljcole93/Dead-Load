@@ -1,78 +1,48 @@
 import './ui/style.css';
-import { TICKS_PER_SECOND, clockText, createWorld, isDawn, step } from './sim/world.ts';
-import { drawYard } from './ui/yard.ts';
+import { createFrameCounter, createSliders, setUpFullScreen } from './ui/controls.ts';
+import { find } from './ui/find.ts';
+import { createTouch } from './ui/touch.ts';
+import { SOLIDS, START } from './world/layout.ts';
+import { createView } from './world/view.ts';
+import { type Walker, look, walk } from './world/walker.ts';
 
-function find<T extends HTMLElement>(id: string): T {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`Missing element: ${id}`);
-  return el as T;
-}
+const canvas = find<HTMLCanvasElement>('view');
+// Add ?overhead to the address to see the whole room from above.
+const overhead = new URLSearchParams(location.search).has('overhead');
+document.body.classList.toggle('overhead', overhead);
 
-const canvas = find<HTMLCanvasElement>('yard');
-const clock = find('clock');
-const status = find('status');
-const button = find<HTMLButtonElement>('action');
-const context = canvas.getContext('2d');
-if (!context) throw new Error('Canvas is not available');
-const ctx = context;
+const view = createView(canvas, overhead);
+const touch = createTouch(canvas, find('stick'), find('knob'));
+const settings = createSliders();
+const countFrame = createFrameCounter(find('fps'));
+setUpFullScreen(find<HTMLButtonElement>('fullscreen'));
 
-type Mode = 'ready' | 'running' | 'paused' | 'dawn';
-
-const text: Record<Mode, { status: string; button: string }> = {
-  ready: { status: 'Night 1', button: 'Start shift' },
-  running: { status: 'On shift', button: 'Pause' },
-  paused: { status: 'Paused', button: 'Resume' },
-  dawn: { status: 'Dawn. You made it.', button: 'Start over' },
-};
-
-let world = createWorld(1);
-let mode: Mode = 'ready';
-let last = 0;
-let owed = 0;
-
-function setMode(next: Mode): void {
-  mode = next;
-  status.textContent = text[next].status;
-  button.textContent = text[next].button;
-}
-
-button.addEventListener('click', () => {
-  if (mode === 'running') return setMode('paused');
-  if (mode === 'dawn') world = createWorld(1);
-  owed = 0;
-  setMode('running');
-});
-
-// Leaving the app never costs the player a night.
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && mode === 'running') setMode('paused');
-});
+let walker: Walker = { ...START, pitch: 0 };
+let last = performance.now();
 
 function resize(): void {
-  const scale = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(canvas.clientWidth * scale);
-  canvas.height = Math.round(canvas.clientHeight * scale);
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  touch.release();
+  view.resize(canvas.clientWidth, canvas.clientHeight, Math.min(window.devicePixelRatio || 1, 2));
 }
 window.addEventListener('resize', resize);
 resize();
 
+// A thumb that was down when the app was left must not keep walking.
+document.addEventListener('visibilitychange', () => touch.release());
+window.addEventListener('blur', () => touch.release());
+
 function frame(now: number): void {
-  // Cap the gap so a slow frame can't fast-forward the night.
-  const elapsed = Math.min((now - last) / 1000, 0.25);
+  // Cap the gap so a slow frame can't throw the player across the room.
+  const seconds = Math.min(Math.max(0, now - last) / 1000, 0.1);
   last = now;
-  if (mode === 'running') {
-    owed += elapsed * TICKS_PER_SECOND;
-    while (owed >= 1) {
-      world = step(world);
-      owed -= 1;
-    }
-    if (isDawn(world)) setMode('dawn');
-  }
-  clock.textContent = clockText(world);
-  drawYard(ctx, canvas.clientWidth, canvas.clientHeight, world);
+  const { dx, dy } = touch.takeLook();
+  walker = look(walker, dx, dy, settings.lookSpeed);
+  walker = walk(walker, touch.stick(), settings.walkSpeed, seconds, SOLIDS);
+  view.draw(walker, settings.fieldOfView);
+  countFrame(now);
   requestAnimationFrame(frame);
 }
-
-setMode('ready');
 requestAnimationFrame(frame);
+
+// Read by scripts/shot.ts to check the controls and count the drawing work.
+Object.assign(window, { deadLoad: () => ({ ...walker, ...view.counts() }) });
