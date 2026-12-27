@@ -5,7 +5,7 @@
   "sprintSpeed": { "start": 5, "min": 3, "max": 8, "step": 0.1 },
   "staminaSeconds": { "start": 6, "min": 2, "max": 15, "step": 0.5 },
   "staminaRefillSeconds": 10,
-  "staminaRecoverFraction": 0.25,
+  "staminaRecoverFraction": 1,
   "sprintStartPush": 1.25,
   "sprintStopPush": 1.1,
   "sprintConeDegrees": 45,

@@ -95,6 +95,19 @@ try {
   await runner.waitForFunction(() => document.querySelector('#stamina.spent'), undefined, { timeout: 30000 });
   await runner.screenshot({ path: 'shots/spent.png' });
   await drag('touchEnd');
+  // Partly refilled: pushing again must not sprint yet.
+  await runner.waitForFunction(
+    () => parseFloat(document.querySelector<HTMLElement>('#staminaFill')?.style.width ?? '0') > 50,
+    undefined,
+    { timeout: 30000 },
+  );
+  const waiting = await state(runner);
+  await drag('touchStart', 300);
+  await drag('touchMove', 190);
+  await runner.waitForTimeout(500);
+  await runner.screenshot({ path: 'shots/refilling.png' });
+  if (!((await state(runner)).stamina > waiting.stamina)) errors.push('Sprinted before the bar was full again');
+  await drag('touchEnd');
   await runner.waitForFunction(() => document.querySelector<HTMLElement>('#stamina')?.hidden, undefined, {
     timeout: 30000,
   });
@@ -107,7 +120,7 @@ try {
   await above.screenshot({ path: 'shots/overhead.png' });
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });
-  console.log('Saved room, walking, sprinting, spent, overhead and portrait pictures in shots/');
+  console.log('Saved room, walking, sprinting, spent, refilling, overhead and portrait pictures in shots/');
 } finally {
   await browser.close();
   await server.close();
