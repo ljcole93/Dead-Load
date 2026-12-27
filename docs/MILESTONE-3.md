@@ -60,11 +60,12 @@ Starting numbers, to be tuned:
 
 ## Part 1: the plant model
 
-### 1. Water and steam
+### 1. Water and steam (done)
 - Check: tests alone.
 - Drum level, steam pressure, feedwater, steam flow, and swell and shrink.
 - Settles the plant's readings and actions, because every later locked test uses
-  them. The plant's state is plain data, so it can be saved later.
+  them. They are in src/sim/plant.ts. The plant's state is plain data, so it can
+  be saved later.
 - **Done when:** behaviors 1 to 4 pass.
 
 ### 2. Fire and air
