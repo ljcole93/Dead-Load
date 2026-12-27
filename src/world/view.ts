@@ -601,7 +601,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   top.rotation.x = -Math.PI / 2;
   if (overhead) {
     // Mark where the player starts.
-    const marker = new Mesh(new CircleGeometry(player.radius, 24), new MeshBasicMaterial({ color: 0xffffff }));
+    const marker = new Mesh(new CircleGeometry(player.radius, 24), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
     marker.rotation.x = -Math.PI / 2;
     marker.position.set(START.x, START.y + 0.02, START.z);
     marker.visible = START.y === level;

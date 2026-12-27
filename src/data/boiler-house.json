@@ -23,6 +23,7 @@
       ]
     }
   ],
+  "boxCasters": { "Boiler": 0.15 },
   "plateMetres": 2,
   "plateKeep": 0.34,
   "plateBumps": 0.85,

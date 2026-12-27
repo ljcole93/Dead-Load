@@ -30,11 +30,14 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[]): P
   const dead = await buildZombies(lamps, boiler.room);
   const groups = [lamps.group, control.group, boiler.group, boiler.outside];
   scene.add(...groups, dead.group);
-  const boilerDoors = STATION.DOORS.flatMap((door, i) => (doorRoom(door) === 'boiler' ? [i] : []));
+  const doorsWhere = (test: (door: Doorway) => boolean) => STATION.DOORS.flatMap((door, i) => (test(door) ? [i] : []));
+  const boilerDoors = doorsWhere((d) => doorRoom(d) === 'boiler');
+  const eastDoors = doorsWhere((d) => doorRoom(d) === 'boiler' && d.minX > (BOILER_HOUSE.minX + BOILER_HOUSE.maxX) / 2);
+  const controlDoors = doorsWhere((d) => doorRoom(d) === 'control');
   // The boiler house has no windows, so with its doors shut it can't be seen from
   // outside, nor the rest of the station from inside.
   const inside = (walker: Walker) => within(BOILER_HOUSE, walker.x, walker.y, walker.z, 0.5);
-  const ajar = (doors: readonly Door[]) => boilerDoors.some((i) => (doors[i]?.amount ?? 0) > 0);
+  const ajar = (which: readonly number[], doors: readonly Door[]) => which.some((i) => (doors[i]?.amount ?? 0) > 0);
   let walking = false;
   return {
     show(on, zombies) {
@@ -43,9 +46,10 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[]): P
       dead.group.visible = walking;
     },
     update(walker, seconds, doors, stirred) {
-      boiler.group.visible = inside(walker) || ajar(doors);
+      boiler.group.visible = inside(walker) || ajar(boilerDoors, doors);
       dead.group.visible = walking && boiler.group.visible;
-      control.group.visible = !inside(walker) || ajar(doors);
+      // It has windows, but none that face this way.
+      control.group.visible = !inside(walker) || (ajar(eastDoors, doors) && ajar(controlDoors, doors));
       if (walking) dead.move(seconds);
       lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking ? dead.spots : [], stirred);
     },
@@ -53,7 +57,7 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[]): P
       const room = doorRoom(door);
       return room === 'control' ? control.door(door) : room === 'boiler' ? boiler.door(door) : undefined;
     },
-    shutIn: (walker, doors) => inside(walker) && !ajar(doors),
+    shutIn: (walker, doors) => inside(walker) && !ajar(eastDoors, doors),
     power(level) {
       lamps.power.value = level;
     },

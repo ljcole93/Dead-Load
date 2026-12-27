@@ -79,8 +79,11 @@ function laid(shape: BufferGeometry): BufferGeometry {
 
 function block(minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number, tint: Tint, fine = true): BufferGeometry {
   const [w, h, d] = [maxX - minX, maxY - minY, maxZ - minZ];
+  const middle = [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2] as const;
   const shape = fine ? new BoxGeometry(w, h, d, cut(w), cut(h), cut(d)) : new BoxGeometry(w, h, d);
-  return tinted(laid(shape.translate((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2)), tint);
+  // Being cut up makes no odds to its shadow, so that comes from a plain box.
+  if (fine) shape.userData['caster'] = new BoxGeometry(w, h, d).translate(...middle);
+  return tinted(laid(shape.translate(...middle)), tint);
 }
 
 /** A round bar or pipe between two points. */
@@ -202,7 +205,7 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
   const shadows: BufferGeometry[] = [];
   const put = (paint: Paint, castsShadow: boolean, ...more: BufferGeometry[]) => {
     shapes.get(paint)!.push(...more);
-    if (castsShadow) shadows.push(...more);
+    if (castsShadow) shadows.push(...more.map((shape) => (shape.userData['caster'] as BufferGeometry | undefined) ?? shape));
   };
   const dark: BufferGeometry[] = [];
   const { minX, maxX, minZ, maxZ } = BOILER_HOUSE;
@@ -378,6 +381,7 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
   }
 
   // The machines, each standing in the box the map gives it.
+  const boxCasters: Record<string, number> = house.boxCasters;
   function stand(name: string, x: number, y: number, z: number, turn = 0): void {
     const found = model.scene.getObjectByName(modelName.inScene(name));
     if (!found) throw new Error(`No model called ${name}`);
@@ -391,12 +395,20 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
       for (let i = 0; i < color.count; i++) plain.set([color.getX(i), color.getY(i), color.getZ(i), color.getW(i)], i * 4);
       shape.setAttribute('color', new Float32BufferAttribute(plain, 4));
       // Small fittings are left out of the shadows, where they'd never be missed.
-      put(kind === 'trim' ? 'paint' : (kind as Paint), kind === 'paint' || kind === 'plate', shape);
+      const boxed = boxCasters[name.split(' ')[0]!] !== undefined && kind === 'plate';
+      put(kind === 'trim' ? 'paint' : (kind as Paint), !boxed && (kind === 'paint' || kind === 'plate'), shape);
     });
   }
   const floors = new Set([0, ...DECKS.map((d) => d.top ?? 0)]);
   for (const e of EQUIPMENT.filter((m) => redrawn(m))) {
     stand(modelName.of(e), (e.minX + e.maxX) / 2, e.bottom, (e.minZ + e.maxZ) / 2);
+    const inset = boxCasters[e.name];
+    if (inset !== undefined) {
+      const [w, h, d] = [e.maxX - e.minX - 2 * inset, e.top - e.bottom - inset, e.maxZ - e.minZ];
+      // One that joins its neighbors runs the whole way, and one on the floor is set in all round.
+      const deep = e.bottom > 0 ? d : d - 2 * inset;
+      shadows.push(new BoxGeometry(w, h, deep).translate((e.minX + e.maxX) / 2, e.top - h / 2, (e.minZ + e.maxZ) / 2));
+    }
     if (floors.has(e.bottom)) dark.push(skirt(e, e.bottom + 0.008, Math.min(house.contactMetres, 0.25 + (e.top - e.bottom) * 0.3), house.contactDark));
   }
   // Lamps hang on whichever long wall is nearer.
