@@ -127,7 +127,7 @@ Starting numbers, to be tuned:
 
 ## Part 2: the board
 
-### 8. Reading the plant
+### 8. Reading the plant (done)
 - Check: phone.
 - The plant runs inside the game. The board shows gauges, trends, alarms and the
   power sent to the town. The handheld is a small strip that is always on

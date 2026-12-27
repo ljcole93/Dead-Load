@@ -1,0 +1,203 @@
+// The control room board: trends, gauges, alarms and the power sent to the
+// town. It fills the screen while the player stands at it, and only reads the
+// plant.
+import limits from '../data/alarms.json' with { type: 'json' };
+import data from '../data/board.json' with { type: 'json' };
+import plant from '../data/plant.json' with { type: 'json' };
+import { type Alarms, AMBER_ALARMS, readAlarm, RED_ALARMS } from '../sim/alarms.ts';
+import type { Readings } from '../sim/plant.ts';
+import { ALARM_TEXT, percent } from './alarmText.ts';
+import { onPress } from './controls.ts';
+import { make, write } from './find.ts';
+
+type Read = (now: Readings) => number;
+
+/** A gauge with its last couple of minutes drawn beside it. */
+interface Trend {
+  label: string;
+  read: Read;
+  /** What the bottom and the top of the chart stand for. */
+  from: number;
+  to: number;
+  /** No alarm comes on inside this band. */
+  normal?: [number, number];
+  /** Words for the edges, where they mean more than a number. */
+  edge?: string;
+}
+
+const TRENDS: Trend[] = [
+  {
+    label: 'Drum level',
+    read: (now) => now.drumLevel,
+    from: plant.lowLevelTrip,
+    to: plant.highLevelTrip,
+    normal: [plant.normalLevel - limits.levelOffNormalBy, plant.normalLevel + limits.levelOffNormalBy],
+    edge: 'Trips at ',
+  },
+  {
+    label: 'Steam pressure',
+    read: (now) => now.steamPressure,
+    from: 0,
+    to: data.pressureTrendTop,
+    normal: [1 - limits.pressureOffNormalBy, 1 + limits.pressureOffNormalBy],
+  },
+  { label: 'Load', read: (now) => now.generatorOutput, from: 0, to: 1 },
+];
+
+/** The other gauges. Each feeder reads as a share of its own most, which is half the fuel. */
+const GAUGES: { label: string; read: Read }[] = [
+  { label: 'Steam', read: (now) => now.steamFlow },
+  { label: 'Feedwater', read: (now) => now.feedwaterFlow },
+  { label: 'Feeder A', read: (now) => now.feederFlow.feederA * 2 },
+  { label: 'Feeder B', read: (now) => now.feederFlow.feederB * 2 },
+  { label: 'Fuel bin', read: (now) => now.fuelBinLevel },
+  { label: 'Air', read: (now) => now.airFlow },
+  { label: 'Furnace', read: (now) => now.furnaceHeat },
+  { label: 'Smoke', read: (now) => now.smoke },
+  { label: 'Turbine', read: (now) => now.turbineSpeed },
+];
+
+// Red and amber are kept for alarms, so the trends are drawn in plain light.
+const LINE = '#dfe6e3';
+const BAND = 'rgb(223 230 227 / 11%)';
+const DOT_RADIUS = 4;
+const SAMPLES = data.trendSeconds * data.samplesPerSecond;
+/** Shown while the gauges have no power. */
+const DEAD = '--';
+
+export interface Board {
+  open(): void;
+  close(): void;
+  /** Keeps the trends going, whether or not anyone is at the board. Call it samplesPerSecond times a second. */
+  record(now: Readings): void;
+  show(now: Readings, alarms: Alarms): void;
+}
+
+/** Draws from the right edge, which is now, back to the oldest sample. */
+function drawTrend(canvas: HTMLCanvasElement, trend: Trend, samples: readonly number[]): void {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const [width, height] = [canvas.clientWidth, canvas.clientHeight];
+  const [pixelsWide, pixelsHigh] = [Math.round(width * ratio), Math.round(height * ratio)];
+  if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+    canvas.width = pixelsWide;
+    canvas.height = pixelsHigh;
+  }
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  c.setTransform(ratio, 0, 0, ratio, 0, 0);
+  c.clearRect(0, 0, width, height);
+  const y = (value: number): number => {
+    const share = Math.min(1, Math.max(0, (value - trend.from) / (trend.to - trend.from)));
+    return height - DOT_RADIUS - share * (height - DOT_RADIUS * 2);
+  };
+  if (trend.normal) {
+    const [low, high] = trend.normal;
+    c.fillStyle = BAND;
+    c.fillRect(0, y(high), width, y(low) - y(high));
+  }
+  const right = width - DOT_RADIUS - 1;
+  c.strokeStyle = c.fillStyle = LINE;
+  c.lineWidth = 2;
+  c.lineJoin = 'round';
+  c.beginPath();
+  let drawing = false;
+  samples.forEach((value, i) => {
+    // There is a gap in the line for any time the gauges were dead.
+    if (Number.isNaN(value)) {
+      drawing = false;
+      return;
+    }
+    const x = right - ((samples.length - 1 - i) * right) / (SAMPLES - 1);
+    if (drawing) c.lineTo(x, y(value));
+    else c.moveTo(x, y(value));
+    drawing = true;
+  });
+  c.stroke();
+  const newest = samples.at(-1);
+  if (newest === undefined || Number.isNaN(newest)) return;
+  c.beginPath();
+  c.arc(right, y(newest), DOT_RADIUS, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** `counter` is the frame counter, which moves onto the board so the test menu still opens there. */
+export function createBoard(root: HTMLElement, counter: HTMLElement, acknowledge: () => void, leave: () => void): Board {
+  const trends = make(root, 'div', 'trends');
+  const strips = TRENDS.map((trend) => {
+    const strip = make(trends, 'div', 'panel trend');
+    const reading = make(strip, 'div', 'reading');
+    make(reading, 'span', 'label', trend.label);
+    const value = make(reading, 'b', 'value', DEAD);
+    const chart = make(strip, 'div', 'chart');
+    const canvas = make(chart, 'canvas', '');
+    make(chart, 'span', 'top', `${trend.edge ?? ''}${percent(trend.to)}`);
+    make(chart, 'span', 'bottom', `${trend.edge ?? ''}${percent(trend.from)}`);
+    return { trend, reading, value, canvas, samples: [] as number[] };
+  });
+  const minutes = data.trendSeconds / 60;
+  make(strips[0]!.canvas.parentElement!, 'span', 'time', `Last ${minutes} minutes`);
+
+  const side = make(root, 'div', 'side');
+  const panel = make(side, 'div', 'alarms');
+  const tiles = [...RED_ALARMS, ...AMBER_ALARMS].map((alarm) => {
+    const tile = make(panel, 'div', `alarm ${RED_ALARMS.includes(alarm) ? 'red' : 'amber'}`);
+    make(tile, 'span', '', ALARM_TEXT[alarm]);
+    make(tile, 'b', 'first', 'First');
+    return { alarm, tile };
+  });
+  onPress(make(panel, 'button', 'press', 'Acknowledge'), acknowledge);
+  const bottom = make(side, 'div', 'bottom');
+  const town = make(bottom, 'div', 'panel town');
+  make(town, 'span', 'label', 'To the town');
+  const townPower = make(town, 'b', 'value', DEAD);
+  const sent = make(town, 'span', 'label', '');
+  onPress(make(bottom, 'button', 'press', 'Leave board'), leave);
+
+  const row = make(root, 'div', 'gauges');
+  const gauges = GAUGES.map(({ label, read }) => {
+    const gauge = make(row, 'div', 'panel gauge');
+    make(gauge, 'span', 'label', label);
+    const value = make(gauge, 'b', 'value', DEAD);
+    const fill = make(make(gauge, 'div', 'bar'), 'div', 'fill');
+    return { read, value, fill };
+  });
+
+  return {
+    open() {
+      root.hidden = false;
+      document.body.classList.add('atBoard');
+      strips[0]!.reading.append(counter);
+    },
+    close() {
+      root.hidden = true;
+      document.body.classList.remove('atBoard');
+      document.body.append(counter);
+    },
+    record(now) {
+      for (const { trend, samples } of strips) {
+        samples.push(now.gaugesLive ? trend.read(now) : NaN);
+        if (samples.length > SAMPLES) samples.shift();
+      }
+    },
+    show(now, alarms) {
+      if (root.hidden) return;
+      const live = now.gaugesLive;
+      for (const { trend, value, canvas, samples } of strips) {
+        write(value, live ? percent(trend.read(now)) : DEAD);
+        drawTrend(canvas, trend, samples);
+      }
+      for (const { read, value, fill } of gauges) {
+        write(value, live ? percent(read(now)) : DEAD);
+        fill.style.width = percent(live ? Math.min(1, read(now)) : 0);
+      }
+      write(townPower, live ? percent(now.townPower) : DEAD);
+      write(sent, live ? `${Math.floor(now.powerSent).toLocaleString('en')} sent` : '');
+      for (const { alarm, tile } of tiles) {
+        const { lit, sounding, first } = readAlarm(alarms, alarm);
+        tile.classList.toggle('lit', live && lit);
+        tile.classList.toggle('sounding', live && sounding);
+        tile.classList.toggle('isFirst', live && first);
+      }
+    },
+  };
+}

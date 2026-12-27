@@ -1,5 +1,5 @@
-// The frame counter, the full screen button, the hidden test menu, stamina bar, valve
-// gauge and Use button.
+// The frame counter, the full screen button, the hidden test menu, stamina bar,
+// valve gauge and Use button.
 import light from '../data/light.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Stamina } from '../world/stamina.ts';
@@ -67,7 +67,6 @@ export function createLookSwitches(newLook: boolean, zombies: boolean): LookSwit
   const look = find<HTMLInputElement>('newLook');
   const dead = find<HTMLInputElement>('zombies');
   const lookState = find('newLookState');
-  const deadState = find('zombiesState');
   look.checked = newLook;
   dead.checked = zombies;
   // The zombies are only made for the new look, so asking for them turns it on.
@@ -87,8 +86,6 @@ export function createLookSwitches(newLook: boolean, zombies: boolean): LookSwit
     },
     report(state) {
       if (lookState.textContent !== words[state]) lookState.textContent = words[state];
-      const there = dead.checked && state === 'new' ? 'On' : 'Off';
-      if (deadState.textContent !== there) deadState.textContent = there;
     },
   };
 }
@@ -113,17 +110,25 @@ export function createValveGauge(gauge: HTMLElement, label: HTMLElement, fill: H
   };
 }
 
-/** Shows the button with what it would do, or hides it when there is nothing. */
-export function createUseButton(button: HTMLButtonElement, use: () => void): (label?: string) => void {
-  // A second finger gets no click while the first is down, so act on the touch.
+/**
+ * Acts on the touch, because a second finger gets no click while the first is
+ * down. It also ignores the click that lands on whatever a tap has just opened.
+ */
+export function onPress(button: HTMLButtonElement, act: () => void): void {
+  button.type = 'button';
   button.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    use();
+    act();
   });
   // A click with no pointer comes from a keyboard.
   button.addEventListener('click', (e) => {
-    if (e.detail === 0) use();
+    if (e.detail === 0) act();
   });
+}
+
+/** Shows the button with what it would do, or hides it when there is nothing. */
+export function createUseButton(button: HTMLButtonElement, use: () => void): (label?: string) => void {
+  onPress(button, use);
   return (label) => {
     button.hidden = label === undefined;
     if (label !== undefined && button.textContent !== label) button.textContent = label;

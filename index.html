@@ -16,36 +16,42 @@
       <div class="track"><div id="valveFill"></div></div>
     </div>
     <button id="use" class="hud" type="button" hidden></button>
+    <div id="handheld" class="hud" role="group" aria-label="Handheld"></div>
+    <div id="board" role="group" aria-label="Control board" hidden></div>
     <div id="fps" class="hud">-- fps</div>
-    <div id="sliders" class="hud" hidden>
-      <label for="walkSpeed">Walk speed</label>
-      <input id="walkSpeed" type="range" />
-      <output id="walkSpeedValue" for="walkSpeed"></output>
-      <label for="sprintSpeed">Sprint speed</label>
-      <input id="sprintSpeed" type="range" />
-      <output id="sprintSpeedValue" for="sprintSpeed"></output>
-      <label for="staminaSeconds">Stamina</label>
-      <input id="staminaSeconds" type="range" />
-      <output id="staminaSecondsValue" for="staminaSeconds"></output>
-      <label for="lookSpeed">Look speed</label>
-      <input id="lookSpeed" type="range" />
-      <output id="lookSpeedValue" for="lookSpeed"></output>
-      <label for="fieldOfView">Field of view</label>
-      <input id="fieldOfView" type="range" />
-      <output id="fieldOfViewValue" for="fieldOfView"></output>
-      <label for="brightness">Brightness</label>
-      <input id="brightness" type="range" />
-      <output id="brightnessValue" for="brightness"></output>
-      <label for="fogFar">See into the dark</label>
-      <input id="fogFar" type="range" />
-      <output id="fogFarValue" for="fogFar"></output>
-      <label for="newLook">New look</label>
-      <input id="newLook" type="checkbox" />
-      <output id="newLookState" for="newLook"></output>
-      <label for="zombies">Zombies</label>
-      <input id="zombies" type="checkbox" />
-      <output id="zombiesState" for="zombies"></output>
-      <p id="stats"></p>
+    <div id="testMenu" hidden>
+      <div id="testPlant" class="hud"></div>
+      <div id="sliders" class="hud">
+        <label for="walkSpeed">Walk speed</label>
+        <input id="walkSpeed" type="range" />
+        <output id="walkSpeedValue" for="walkSpeed"></output>
+        <label for="sprintSpeed">Sprint speed</label>
+        <input id="sprintSpeed" type="range" />
+        <output id="sprintSpeedValue" for="sprintSpeed"></output>
+        <label for="staminaSeconds">Stamina</label>
+        <input id="staminaSeconds" type="range" />
+        <output id="staminaSecondsValue" for="staminaSeconds"></output>
+        <label for="lookSpeed">Look speed</label>
+        <input id="lookSpeed" type="range" />
+        <output id="lookSpeedValue" for="lookSpeed"></output>
+        <label for="fieldOfView">Field of view</label>
+        <input id="fieldOfView" type="range" />
+        <output id="fieldOfViewValue" for="fieldOfView"></output>
+        <label for="brightness">Brightness</label>
+        <input id="brightness" type="range" />
+        <output id="brightnessValue" for="brightness"></output>
+        <label for="fogFar">See into the dark</label>
+        <input id="fogFar" type="range" />
+        <output id="fogFarValue" for="fogFar"></output>
+        <div id="looks">
+          <label for="newLook">New look</label>
+          <input id="newLook" type="checkbox" />
+          <output id="newLookState" for="newLook"></output>
+          <label for="zombies">Zombies</label>
+          <input id="zombies" type="checkbox" />
+        </div>
+        <p id="stats"></p>
+      </div>
     </div>
     <div id="rotate">Turn your phone sideways.</div>
     <button id="fullscreen" class="hud" type="button">Full screen</button>
