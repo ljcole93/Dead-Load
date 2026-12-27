@@ -1,9 +1,13 @@
 import { expect, test } from 'vitest';
 import player from '../../src/data/player.json' with { type: 'json' };
 import { type Rect, inTheWay, slide } from '../../src/world/collision.ts';
-import { FLOORS, ROOM_DEPTH, ROOM_WIDTH, SOLIDS, START } from '../../src/world/layout.ts';
+import { buildLayout } from '../../src/world/layout.ts';
 import { FULL_STAMINA } from '../../src/world/stamina.ts';
 import { type Walker, look, move, sprintFrom, stickFrom, walk } from '../../src/world/walker.ts';
+import map from './rooms.json' with { type: 'json' };
+
+// The two small test rooms, so these tests don't move with the station.
+const { FLOORS, ROOM_DEPTH, ROOM_WIDTH, SOLIDS, START } = buildLayout(map);
 
 const r = player.radius;
 const wall: Rect = { minX: 2, minZ: -10, maxX: 3, maxZ: 10 };

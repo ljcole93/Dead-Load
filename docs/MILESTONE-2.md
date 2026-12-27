@@ -61,7 +61,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 - **Done when:** you can half-turn it, leave, come back and finish from where
   you stopped.
 
-### 5. The station, indoors
+### 5. The station, indoors (done)
 - Read docs/REFERENCES.md first and start from its suggested arrangement.
 - Turbine hall, pump room and electrical room at ground level. The control room
   is one level up, overlooking the turbine hall. A walkway leads from it to the

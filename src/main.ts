@@ -5,7 +5,7 @@ import { createFrameCounter, createSliders, createStaminaBar, createUseButton, c
 import { find } from './ui/find.ts';
 import { createTouch } from './ui/touch.ts';
 import { SHUT, type Door, doorInReach, doorSolids, stepDoor } from './world/doors.ts';
-import { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START, VALVE } from './world/layout.ts';
+import { STATION } from './world/layout.ts';
 import { reachTo } from './world/reach.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
 import { createView } from './world/view.ts';
@@ -13,9 +13,12 @@ import { type Walker, look, move } from './world/walker.ts';
 import { type Work, keepWorking, startWork } from './world/work.ts';
 
 const canvas = find<HTMLCanvasElement>('view');
-// Add ?overhead to the address to see the whole room from above.
-const overhead = new URLSearchParams(location.search).has('overhead');
-document.body.classList.toggle('overhead', overhead);
+// Add ?overhead to the address to see the station from above, and &level=4
+// for the floor plan at that height.
+const query = new URLSearchParams(location.search);
+const overhead = query.has('overhead') ? Number(query.get('level') ?? 0) : undefined;
+document.body.classList.toggle('overhead', overhead !== undefined);
+const { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START, VALVE } = STATION;
 
 const view = createView(canvas, overhead);
 const touch = createTouch(canvas, find('stick'), find('knob'));

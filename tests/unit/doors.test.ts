@@ -1,8 +1,12 @@
 import { expect, test } from 'vitest';
 import player from '../../src/data/player.json' with { type: 'json' };
 import { type Door, SHUT, doorInReach, doorSolids, inDoorway, stepDoor } from '../../src/world/doors.ts';
-import { DOORS, DOOR_SECONDS, FLOORS, SOLIDS } from '../../src/world/layout.ts';
+import { buildLayout } from '../../src/world/layout.ts';
 import { type Walker, walk } from '../../src/world/walker.ts';
+import map from './rooms.json' with { type: 'json' };
+
+// The two small test rooms, so these tests don't move with the station.
+const { DOORS, DOOR_SECONDS, FLOORS, SOLIDS } = buildLayout(map);
 
 const WEST = Math.PI / 2;
 const SOUTH = Math.PI;
