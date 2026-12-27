@@ -73,10 +73,13 @@ Starting numbers, to be tuned:
 - Feeders, fuel bin, fans, furnace heat, smoke, purge and lighting.
 - **Done when:** behaviors 5, 11 and 46 pass.
 
-### 3. Turbine and generator
+### 3. Turbine and generator (done)
 - Check: tests alone.
 - Speed, load, matching the station's supply, the breaker, the safety valves and
   a count of the power sent to the town.
+- Before the breaker closes, the load control runs the turbine up. It settles
+  just above the supply's speed, so the matching dial keeps turning slowly and
+  the player times the breaker.
 - **Done when:** behaviors 6, 8 and 36 pass.
 
 ### 4. Trips and restarts

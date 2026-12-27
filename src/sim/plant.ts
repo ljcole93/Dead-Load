@@ -1,11 +1,13 @@
 // The plant: fuel and air make heat, heat makes steam, and feedwater replaces
-// the water that leaves as steam. Every amount is a share: 1 is full flow or
-// normal pressure, and drum and bin levels run from 0, empty, to 1, full.
+// the water that leaves as steam. The steam turns the turbine, and its generator
+// powers the station and the town. Every amount is a share: 1 is full flow,
+// normal pressure or the supply's speed, and drum and bin levels run from 0,
+// empty, to 1, full.
 import night from '../data/night.json' with { type: 'json' };
 import data from '../data/plant.json' with { type: 'json' };
 
 /** The machines the player can start and stop. */
-export type Machine = 'airFan' | 'exhaustFan' | 'conveyor' | 'feederA' | 'feederB';
+export type Machine = 'airFan' | 'exhaustFan' | 'conveyor' | 'feederA' | 'feederB' | 'backupGenerator';
 
 /** Plain data, so it can be saved. Look at it through readPlant. */
 export interface Plant {
@@ -33,6 +35,15 @@ export interface Plant {
   water: number;
   /** Level added by bubbles as pressure falls, or lost as it rises. */
   swell: number;
+  /** 1 is the speed that matches the station's supply. */
+  turbineSpeed: number;
+  /** How far the generator is ahead of the supply, from -0.5 to 0.5 of a turn. */
+  outOfStep: number;
+  /** Shut while the generator is connected to the station. */
+  breakerClosed: boolean;
+  turbineTripped: boolean;
+  /** Power sent to the town so far, in seconds of full output. */
+  powerSent: number;
 }
 
 /**
@@ -45,7 +56,10 @@ export interface Readings {
   feedwaterDemand: number;
   drumLevel: number;
   steamPressure: number;
+  /** Steam to the turbine. What the safety valves blow off isn't counted. */
   steamFlow: number;
+  /** How far the safety valves are open. They work by themselves. */
+  safetyValves: number;
   feedwaterFlow: number;
   airDemand: number;
   airFlow: number;
@@ -60,6 +74,19 @@ export interface Readings {
   /** 1 once the furnace is purged and safe to light. */
   purgeProgress: number;
   running: Readonly<Record<Machine, boolean>>;
+  /** 1 is the speed that matches the station's supply. */
+  turbineSpeed: number;
+  /** The matching dial, from -0.5 to 0.5 of a turn. Close the breaker near 0. */
+  outOfStep: number;
+  breakerClosed: boolean;
+  turbineTripped: boolean;
+  /** The station's supply is live, from the backup generator or the plant itself. */
+  stationPowered: boolean;
+  generatorOutput: number;
+  /** What the town gets once the station has taken its own share. */
+  townPower: number;
+  /** Power sent to the town so far, in seconds of full output. */
+  powerSent: number;
 }
 
 const PURGE_TICKS = data.purgeSeconds * night.ticksPerSecond;
@@ -80,7 +107,14 @@ export function runningPlant(load: number): Plant {
     fuelDemand: flow,
     feedwaterDemand: flow,
     airDemand: air,
-    running: { airFan: true, exhaustFan: true, conveyor: true, feederA: fireLit, feederB: fireLit },
+    running: {
+      airFan: true,
+      exhaustFan: true,
+      conveyor: true,
+      feederA: fireLit,
+      feederB: fireLit,
+      backupGenerator: true,
+    },
     fuelBin: data.normalBinLevel,
     air,
     fireLit,
@@ -92,10 +126,17 @@ export function runningPlant(load: number): Plant {
     pressure: 1,
     water: data.normalLevel,
     swell: 0,
+    turbineSpeed: 1,
+    outOfStep: 0,
+    breakerClosed: true,
+    turbineTripped: false,
+    powerSent: 0,
   };
 }
 
 // Actions. Each sets a control from 0 to 1, and the plant takes time to follow.
+
+/** Until the breaker is closed, this only runs the turbine up to speed. */
 export const setLoad = (p: Plant, to: number): Plant => ({ ...p, loadDemand: share(to) });
 export const setFuel = (p: Plant, to: number): Plant => ({ ...p, fuelDemand: share(to) });
 export const setFeedwater = (p: Plant, to: number): Plant => ({ ...p, feedwaterDemand: share(to) });
@@ -124,7 +165,40 @@ export const lightFire = (p: Plant): Plant =>
     ? p
     : { ...p, fireLit: true, purgeTicks: 0, fire: Math.max(p.fire, data.lightingFire) };
 
+const stationPowered = (p: Plant): boolean => p.running.backupGenerator || p.breakerClosed;
+
+/** Stops the turbine and cuts it off from the station at once. */
+export const tripTurbine = (p: Plant): Plant => ({
+  ...p,
+  loadDemand: 0,
+  steamValve: 0,
+  breakerClosed: false,
+  turbineTripped: true,
+});
+
+/**
+ * Connects the generator if it is in step with the station's supply, and trips
+ * the turbine if it isn't. With no live supply there is nothing to match.
+ */
+export function closeBreaker(p: Plant): Plant {
+  if (p.breakerClosed || p.turbineTripped || !stationPowered(p)) return p;
+  const inStep =
+    Math.abs(p.turbineSpeed - 1) <= data.matchSpeed && Math.abs(p.outOfStep) <= data.matchTurn;
+  return inStep ? { ...p, breakerClosed: true, turbineSpeed: 1, outOfStep: 0 } : tripTurbine(p);
+}
+
+export const openBreaker = (p: Plant): Plant => ({ ...p, breakerClosed: false });
+
 const steamFlow = (p: Plant): number => p.steamValve * p.pressure;
+
+/** They open by themselves as pressure climbs, and can pass more than a full fire makes. */
+const safetyValves = (p: Plant): number => share((p.pressure - data.safetyOpensAt) / data.safetyRange);
+
+/** Pressure high enough to lift the safety valves also holds some feedwater back. */
+const feedwaterFlow = (p: Plant): number => p.feedwaterValve * (1 - safetyValves(p) * data.feedwaterHeldBack);
+
+const generatorOutput = (p: Plant): number => (p.breakerClosed ? steamFlow(p) : 0);
+const townPower = (p: Plant): number => Math.max(0, generatorOutput(p) - data.stationUse);
 
 /** Each feeder carries half. */
 const fuelFlow = (p: Plant): number =>
@@ -150,7 +224,8 @@ export function readPlant(p: Plant): Readings {
     drumLevel: share(p.water + p.swell),
     steamPressure: p.pressure,
     steamFlow: steamFlow(p),
-    feedwaterFlow: p.feedwaterValve,
+    safetyValves: safetyValves(p),
+    feedwaterFlow: feedwaterFlow(p),
     airDemand: p.airDemand,
     airFlow: p.air,
     fuelFlow: fuelFlow(p),
@@ -160,6 +235,14 @@ export function readPlant(p: Plant): Readings {
     fireLit: p.fireLit,
     purgeProgress: p.purgeTicks / PURGE_TICKS,
     running: p.running,
+    turbineSpeed: p.turbineSpeed,
+    outOfStep: p.outOfStep,
+    breakerClosed: p.breakerClosed,
+    turbineTripped: p.turbineTripped,
+    stationPowered: stationPowered(p),
+    generatorOutput: generatorOutput(p),
+    townPower: townPower(p),
+    powerSent: p.powerSent,
   };
 }
 
@@ -173,9 +256,27 @@ const settle = (value: number, target: number, seconds: number): number =>
 const travel = (value: number, target: number, seconds: number): number =>
   value + Math.min(TICK / seconds, Math.max(-TICK / seconds, target - value));
 
+/** Where the steam valve is heading. */
+function steamValveTarget(p: Plant): number {
+  if (p.turbineTripped) return 0;
+  // With nothing to push against, the turbine takes only the steam it needs to spin.
+  return p.breakerClosed ? p.loadDemand : Math.min(p.loadDemand, data.spinSteam / p.pressure);
+}
+
+/** The station's supply holds a connected turbine at its own speed. */
+function nextSpeed(p: Plant): number {
+  if (p.breakerClosed) return 1;
+  // Left to itself it settles a little fast, so the matching dial keeps turning.
+  const target = data.spinSpeed * share(steamFlow(p) / data.spinSteam);
+  return travel(p.turbineSpeed, target, target > p.turbineSpeed ? data.runUpSeconds : data.coastSeconds);
+}
+
+/** Keeps a turn between -0.5 and 0.5. */
+const wrap = (turn: number): number => turn - Math.round(turn);
+
 /** Advances the plant by exactly one tick. */
 export function stepPlant(p: Plant): Plant {
-  const steam = steamFlow(p);
+  const steam = steamFlow(p) + safetyValves(p) * data.safetyFlow * p.pressure;
   // Making more steam than leaves raises pressure. Taking more lowers it.
   const pressure = Math.max(0, p.pressure + ((p.heat - steam) * TICK) / data.pressureSeconds);
   const pressureRate = (pressure - p.pressure) / TICK;
@@ -194,14 +295,17 @@ export function stepPlant(p: Plant): Plant {
     // The feeders stop with the fire, so no fuel piles up in a dead furnace.
     running: fireLit ? p.running : { ...p.running, feederA: false, feederB: false },
     purgeTicks: purging ? Math.min(PURGE_TICKS, p.purgeTicks + 1) : 0,
-    steamValve: travel(p.steamValve, p.loadDemand, data.steamValveSeconds),
+    steamValve: travel(p.steamValve, steamValveTarget(p), data.steamValveSeconds),
     feedwaterValve: travel(p.feedwaterValve, p.feedwaterDemand, data.feedwaterValveSeconds),
     fire,
     heat: settle(p.heat, p.fire, data.heatSeconds),
     pressure,
-    water: share(p.water + ((p.feedwaterValve - steam) * TICK) / data.drumFillSeconds),
+    water: share(p.water + ((feedwaterFlow(p) - steam) * TICK) / data.drumFillSeconds),
     // Falling pressure lets the water boil up into bubbles. Rising pressure
     // squeezes them out.
     swell: settle(p.swell, -pressureRate * data.swellSize, data.swellSeconds),
+    turbineSpeed: nextSpeed(p),
+    outOfStep: p.breakerClosed ? 0 : wrap(p.outOfStep + (p.turbineSpeed - 1) * data.dialTurnsPerSecond * TICK),
+    powerSent: p.powerSent + townPower(p) * TICK,
   };
 }
