@@ -47,6 +47,13 @@ async function open(width: number, height: number, query = '?sharp'): Promise<Pa
   return page;
 }
 
+/** Three quick taps on the frame counter, sent straight in, so a slow screen can't space them out. */
+async function toggleTestMenu(page: Page): Promise<void> {
+  const box = await page.locator('#fps').boundingBox();
+  if (!box) throw new Error('The frame counter is not on screen');
+  for (let i = 0; i < 3; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 const state = (page: Page): Promise<State> =>
   page.evaluate(() => (window as unknown as { deadLoad: () => State }).deadLoad());
 
@@ -83,6 +90,55 @@ try {
       `${start.calls} draw calls, ${start.triangles} triangles at the start.`,
   );
   await page.close();
+
+  // Step up to the board, make the drum swell, trip the turbine, acknowledge
+  // the alarms and leave.
+  const reader = await open(844, 390);
+  const boardShot = (name: string) => reader.screenshot({ path: `shots/board${name}.png` });
+  const press = (name: string) => reader.getByRole('button', { name, exact: true }).tap();
+  const gauge = async (name: string): Promise<number> =>
+    parseInt((await reader.locator('.panel', { has: reader.getByText(name, { exact: true }) }).locator('.value').textContent()) ?? '', 10);
+  /** Waits until a gauge reads past a number, or gives up and says so. */
+  async function waitForGauge(name: string, wanted: (value: number) => boolean, what: string): Promise<void> {
+    for (let tries = 0; tries < 300; tries++) {
+      if (wanted(await gauge(name))) return;
+      await reader.waitForTimeout(100);
+    }
+    errors.push(`${what}: ${name} reads ${await gauge(name)}%`);
+  }
+  await press('Read board');
+  await reader.waitForTimeout(500);
+  if (!(await reader.locator('#board').isVisible())) errors.push('The board did not open');
+  if (await reader.locator('#handheld').isVisible()) errors.push('The handheld covers the board');
+  await waitForGauge('Drum level', (level) => level === 50, 'The board did not read the plant');
+  await boardShot('');
+  // The test menu opens over the alarms and leaves the trends in view.
+  await toggleTestMenu(reader);
+  await press('Raise load');
+  await waitForGauge('Drum level', (level) => level >= 55, 'Raising load did not swell the drum');
+  await waitForGauge('Drum level', (level) => level <= 53, 'The swell did not pass');
+  await press('Cut load');
+  await press('Cut load');
+  await waitForGauge('Drum level', (level) => level <= 42, 'Cutting load did not shrink the drum');
+  await waitForGauge('Drum level', (level) => level >= 48, 'The shrink did not pass');
+  await boardShot('-swell');
+  await press('Trip turbine');
+  await toggleTestMenu(reader);
+  await reader.waitForTimeout(1000);
+  await boardShot('-trip');
+  const tile = reader.locator('#board .alarm', { hasText: 'Turbine trip' });
+  if (!(await tile.locator('.first').isVisible())) errors.push('The first alarm in the trip was not marked');
+  await press('Acknowledge');
+  await reader.waitForTimeout(500);
+  if ((await reader.locator('#board .alarm.sounding').count()) > 0) errors.push('Acknowledging did not quiet the alarms');
+  await boardShot('-acknowledged');
+  await press('Leave board');
+  await reader.waitForTimeout(500);
+  if (await reader.locator('#board').isVisible()) errors.push('One tap did not leave the board');
+  if (!(await reader.locator('#handheld').getByText('Turbine trip').isVisible())) errors.push('The handheld did not show the newest alarm');
+  await reader.screenshot({ path: 'shots/handheld.png' });
+  console.log('Read the board, saw the drum swell and shrink, tripped the turbine and acknowledged it.');
+  await reader.close();
 
   // Push the left thumb straight up, well past the edge of the stick.
   const runner = await open(844, 390);
@@ -262,7 +318,7 @@ try {
   // Three taps on the frame counter open the test menu.
   const tester = await open(844, 390, '');
   if (await tester.locator('#sliders').isVisible()) errors.push('The test menu was open at the start');
-  for (let i = 0; i < 3; i++) await tester.locator('#fps').tap();
+  await toggleTestMenu(tester);
   if (!(await tester.locator('#sliders').isVisible())) errors.push('Three taps did not open the test menu');
   await tester.waitForTimeout(3000);
   await tester.screenshot({ path: 'shots/test-menu.png' });

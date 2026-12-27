@@ -1,0 +1,8 @@
+{
+  "levelOffNormalBy": 0.17,
+  "levelCriticalBy": 0.3,
+  "levelClearsBy": 0.03,
+  "pressureOffNormalBy": 0.07,
+  "pressureClearsBy": 0.02,
+  "fuelMissing": 0.02
+}

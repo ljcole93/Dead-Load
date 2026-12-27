@@ -1,0 +1,7 @@
+{
+  "startLoad": 0.6,
+  "trendSeconds": 120,
+  "samplesPerSecond": 4,
+  "pressureTrendTop": 1.2,
+  "testLoadStep": 0.3
+}
