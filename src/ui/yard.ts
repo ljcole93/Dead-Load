@@ -1,6 +1,6 @@
 import { NIGHT_TICKS, type World } from '../sim/world.ts';
 
-/** Draws the station yard at night. Placeholder shapes until milestone 7. */
+/** Draws the station yard at night. Replaced by the 3D station in milestone 2. */
 export function drawYard(ctx: CanvasRenderingContext2D, w: number, h: number, world: World): void {
   const progress = world.tick / NIGHT_TICKS;
   const dawn = Math.max(0, (progress - 0.8) / 0.2);

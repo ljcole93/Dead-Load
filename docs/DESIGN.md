@@ -1,24 +1,30 @@
 # Dead Load design
 
 ## Concept
-You run a fictional steam power station through a zombie apocalypse, keeping
-the grid alive while holding the fence. Survive 14 nights to win.
+A 3D first-person survival game set inside a fictional steam power station. You
+walk the plant, run it from the control room, fix it by hand, and keep the dead
+out. Survive 14 nights to win.
 
-The central tradeoff: more megawatts earn more supplies from the town, but the
-noise draws more dead.
+The central tradeoffs:
+- More megawatts earn more supplies from the town, but the noise draws more dead.
+- You can't watch the board, fix equipment and hold a door at the same time.
 
+Platform:
 - Android app on Google Play, playtested as a web page first.
-- Portrait, touch only. Nights last 3 to 5 minutes, with pause.
+- Landscape, touch only: left thumb moves, right thumb looks, buttons to use
+  and attack. Playable offline.
+- Nights last 5 to 8 minutes, with pause.
 
 ## Core loop
 1. Day: repair equipment, spend scrap, assign survivors, scout for fuel.
-2. Night: run the plant in real time while defending the perimeter.
+2. Night: run the plant, answer casualties and defend the station in real time.
 3. Dawn: the town pays in ammo, parts and food based on power delivered.
 4. Repeat: wear accumulates and the hordes get bigger.
 
 ## Systems
-Every system competes for the same two things: attention and station power.
-All plant values are invented. Nothing is taken from a real station.
+Every system competes for the same things: attention, time to walk there, and
+station power. All plant values are invented. Nothing is taken from a real
+station. docs/BEHAVIORS.md says how the plant must react.
 
 | System | What you manage | What goes wrong |
 | --- | --- | --- |
@@ -27,9 +33,35 @@ All plant values are invented. Nothing is taken from a real station.
 | Feedwater | Pumps, control valve | Pump failure, loss of level |
 | Turbine-generator | Load, breaker, sync | Vibration, trip, slow restart |
 | Station power | Priority between plant and defenses | Blackout, black start |
-| Perimeter | Electric fence, lights, turrets | Breaches, ammo shortage |
+| Perimeter | Electric fence, lights, turrets, doors | Breaches, ammo shortage |
 | Crew | Operator, mechanic, guard | Fatigue, injury, loss |
 | Threats | Walkers, runners, brutes, swarms | Attacks on fence, cables, intake |
+
+## Moving and working
+- The control room board shows the whole plant and runs most of it. It can't
+  fix anything.
+- A handheld shows load, pressure, drum level and the newest alarm anywhere.
+- Equipment has hands-on controls: turn a valve, start a pump, throw a breaker,
+  clear a jam, read a gauge. Each takes a few seconds and ties up your hands.
+- Machines give signs you can see and hear: steam, smoke, vibration, a pump
+  winding down. An experienced player finds trouble before the alarm does.
+- A casualty always has a sign, a place, a fix and a price for ignoring it.
+
+## The station
+An invented layout that serves the game. It must not copy any real plant.
+
+| Area | What is there | Why you go |
+| --- | --- | --- |
+| Control room | Board, alarms, safe room | See everything, set load |
+| Turbine hall | Turbine, generator, condenser, oil | Vacuum, vibration, breaker |
+| Boiler house | Boiler, drum platform, feeders, fans | Level, fuel jams, leaks |
+| Pump room | Feed pumps, valves | Loss of feedwater |
+| Electrical room | Switchgear, backup generator | Blackouts, fires, power priority |
+| Fuel yard | Stock, conveyor | Outdoors and exposed |
+| Fence line | Gate, lights, fence | Defense |
+
+Every area has at least two ways in, so the player can't be trapped by one door
+and the dead can't be stopped by one either.
 
 ## Progression
 Scrap buys repairs, spares, automation (auto level control, for one) and
@@ -37,7 +69,8 @@ defenses. Special events include storms, grid demand spikes and instrument
 failures that lie to you.
 
 If scope has to shrink, cut in this order: crew, special events, extra enemy
-types. The plant and one good siege are the game.
+types, number of nights. A small plant that works and one good siege are the
+game.
 
 ## Ads
 The game is free and every ad is optional. A player can watch one at dawn for
@@ -47,20 +80,38 @@ extra supplies, or after a loss to retry the night.
 - All 14 nights must be winnable without watching an ad.
 - With no connection, the offer is hidden.
 
+## Look
+Simple low-poly shapes, few colors, dark nights, strong light from lamps and
+fires. Fog and darkness set the mood and hide distance, which also keeps it
+fast. Alarm red and warning amber are used only for alarms and warnings.
+
 ## Architecture
-- TypeScript and Vite. Canvas for the map, plain DOM for controls. No engine.
+- TypeScript, Vite and Three.js. No physics engine: the player and enemies are
+  simple shapes that collide with walls and boxes.
+- Plain DOM for menus, the handheld and touch buttons, over the 3D view.
 - Capacitor wraps the finished web build for Android. GitHub Actions builds it.
 - Everything ships inside the app and works offline, except ads.
 - Saves are versioned and go through src/storage: browser storage on the web,
   native storage on Android.
 - The simulation runs on a fixed tick with a seeded random generator and no
-  screen code, so scripts can play thousands of nights.
+  screen code, so scripts can play thousands of nights. The 3D world reads it
+  and sends it actions. It never decides how the plant behaves.
+- The layout is data: areas, walls, doors and equipment on a grid, checked by
+  tests. Every piece of equipment must be reachable on foot.
 
 | Folder | Contents |
 | --- | --- |
-| src/sim | Plant physics, trips, wear |
+| src/sim | Plant physics, casualties, trips, wear |
 | src/combat | Enemies, defenses, damage |
 | src/game | Day/night loop, economy |
+| src/world | 3D scene, player movement, collision, interaction |
 | src/storage | Versioned saves |
-| src/ui | Rendering, touch controls, alarms |
-| src/data | Tunable numbers as JSON |
+| src/ui | Board, handheld, touch controls, alarms |
+| src/data | Tunable numbers and the station layout as JSON |
+
+## Speed on a phone
+Starting limits, to be adjusted after testing on a real phone:
+- At least 30 frames a second on the owner's phone.
+- Around 100 draw calls and 100,000 triangles in view.
+- Repeated parts are instanced. Only a few lights are live at once.
+- Lower the resolution before dropping frames.
