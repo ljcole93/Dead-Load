@@ -1,0 +1,19 @@
+{
+  "about": "The new look, which the test menu switches on. Three real-time lamps follow the player from zone to zone.",
+  "lamps": 3,
+  "shadowPixels": 1024,
+  "lampIntensity": 26,
+  "storedStrength": 1.7,
+  "ambientStrength": 2.4,
+  "lampDecay": 1.5,
+  "lampReach": 13,
+  "lampAngle": 1.2,
+  "lampSoftness": 0.7,
+  "fadeSeconds": 0.25,
+  "zoneMargin": 0.6,
+  "movingShadowsPerSecond": 15,
+  "contactOnDirect": 0.45,
+  "leastCaster": 0.012,
+  "casterBlock": { "long": 6, "tall": 4 },
+  "anisotropy": 2
+}

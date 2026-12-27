@@ -107,10 +107,30 @@ body {
 }
 
 #sliders input {
-  height: 28px;
+  height: 26px;
   min-width: 0;
   margin: 0;
   accent-color: var(--text);
+}
+
+#looks {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+}
+
+#sliders #looks input {
+  flex: none;
+  width: 24px;
+}
+
+#newLookState {
+  flex: 1;
+}
+
+#sliders #newLookState {
+  text-align: left;
 }
 
 #stats {

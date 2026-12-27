@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --reporter=dot",
     "balance": "node scripts/balance.ts",
-    "shot": "vite build --logLevel error && node scripts/shot.ts"
+    "shot": "vite build --logLevel error && node scripts/shot.ts",
+    "look": "vite build --logLevel error && node scripts/look.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

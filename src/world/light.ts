@@ -55,11 +55,21 @@ export function shadowBox<T extends Rect & { shape: string; bottom: number; top:
   return { minX, maxX, minZ, maxZ, bottom, top };
 }
 
+/** Light on a surface, with the sky's part kept apart from the lamps'. */
+export interface LightParts {
+  /** How much night sky it gets. */
+  sky: number;
+  /** How much lamp light it gets. */
+  glow: number;
+  /** Which way most of the lamp light comes from. It is short if it comes from all round. */
+  toward: Point;
+}
+
 /**
  * Returns a function giving the light on a surface at a point, facing the way of
- * its normal, as red, green and blue multipliers for the surface's own color.
+ * its normal. The parts are apart so that the lamps can go out on their own.
  */
-export function lighting(lamps: readonly Point[], occluders: readonly Rect[]): (at: Point, normal: Point) => Color {
+export function lightParts(lamps: readonly Point[], occluders: readonly Rect[]): (at: Point, normal: Point) => LightParts {
   const { moon, lamp } = light;
   const reach = lamp.reach;
   // Each lamp only checks what is near enough to stand in its way.
@@ -77,6 +87,7 @@ export function lighting(lamps: readonly Point[], occluders: readonly Rect[]): (
     // Just off the surface, so it doesn't stand in its own light.
     const from = { x: at.x + normal.x * 0.05, y: at.y + normal.y * 0.05, z: at.z + normal.z * 0.05 };
     let glow = 0;
+    const toward = { x: 0, y: 0, z: 0 };
     for (const { at: source, near } of lit) {
       const x = source.x - from.x;
       const y = source.y - from.y;
@@ -87,9 +98,23 @@ export function lighting(lamps: readonly Point[], occluders: readonly Rect[]): (
       const facing = away === 0 ? 1 : (x * normal.x + y * normal.y + z * normal.z) / away;
       const angle = Math.max(0, (facing + lamp.wrap) / (1 + lamp.wrap));
       if (angle === 0 || near.some((o) => blocks(o, from, source))) continue;
-      glow += lamp.strength * angle * (1 - away / reach) ** 1.5;
+      const part = lamp.strength * angle * (1 - away / reach) ** 1.5;
+      glow += part;
+      if (away === 0) continue;
+      toward.x += (part * x) / away;
+      toward.y += (part * y) / away;
+      toward.z += (part * z) / away;
     }
-    glow = Math.min(glow, lamp.most);
-    return [0, 1, 2].map((i) => sky * moon.color[i]! + glow * lamp.color[i]!) as Color;
+    if (glow > 0) for (const axis of ['x', 'y', 'z'] as const) toward[axis] /= glow;
+    return { sky, glow: Math.min(glow, lamp.most), toward };
+  };
+}
+
+/** The same light as red, green and blue multipliers for the surface's own color. */
+export function lighting(lamps: readonly Point[], occluders: readonly Rect[]): (at: Point, normal: Point) => Color {
+  const parts = lightParts(lamps, occluders);
+  return (at, normal) => {
+    const { sky, glow } = parts(at, normal);
+    return [0, 1, 2].map((i) => sky * light.moon.color[i]! + glow * light.lamp.color[i]!) as Color;
   };
 }

@@ -1,0 +1,278 @@
+// The new look's light. A few real-time lamps with shadows serve whichever zone
+// the player is in. Every other lamp, and those same lamps once the player has
+// left, are worked out once and kept in the surfaces.
+import {
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  type MeshLambertMaterial,
+  type MeshStandardMaterial,
+  ShaderChunk,
+  SpotLight,
+  Vector3,
+} from 'three';
+import light from '../data/light.json' with { type: 'json' };
+import look from '../data/look.json' with { type: 'json' };
+import type { Rect } from './collision.ts';
+import { type Point, lightParts } from './light.ts';
+import { type Box, within } from './rooms.ts';
+import { SHADOWS } from './shadows.ts';
+
+export interface KeyLamp extends Point {
+  aim: Point;
+}
+
+/** A part of a room, and the lamps that are lit in real time there. */
+export interface Zone {
+  box: Box;
+  lamps: KeyLamp[];
+}
+
+/** The light in one room, which every surface in it shares. */
+export interface Room {
+  zones: Zone[];
+  /** 1 while the real-time lamps are in the zone, and 0 once its stored light has taken over. */
+  live: { value: number }[];
+  /** Light that is there whatever the lamps do: the night sky, or a room's own dimness. */
+  ambient: { value: Color };
+  /** Stores the light on a shape where it stands, seen from its own normals. */
+  store(shape: BufferGeometry): BufferGeometry;
+}
+
+export interface Lamps {
+  /** The real-time lamps, to go in the scene. */
+  group: Group;
+  room(zones: Zone[], others: readonly Point[], ambient: Color, ambientAt?: (normal: Point) => number): Room;
+  /** Makes a material take the room's light. */
+  paint<T extends MeshStandardMaterial | MeshLambertMaterial>(material: T, room: Room, mute?: { average: Color; keep: number }): T;
+  /** Something lit up in itself, which goes out with the lamps. */
+  glow(color: number): MeshBasicMaterial;
+  /** Stand-ins that cast the shadows of these shapes, without their smallest parts. */
+  cast(shapes: BufferGeometry[]): Group;
+  /** Moves the lamps to the player's zone. Call once a frame. */
+  follow(at: Point, seconds: number, moving: readonly Point[], stirred: boolean): void;
+  /** How brightly every lamp burns: 1 as normal, 0 for a blackout. */
+  power: { value: number };
+}
+
+/**
+ * Three.js works out every lamp's light on every pixel. This leaves out a lamp
+ * where it can't reach or the surface faces away, along with its shadow.
+ */
+export function skipUnlit(chunk: string): string {
+  const spot = chunk.indexOf('getSpotLightInfo( spotLight, geometryPosition, directLight );');
+  if (spot < 0) return chunk;
+  const rest = chunk
+    .slice(spot)
+    .replace(';', ';\n\t\tdirectLight.visible = directLight.visible && liveA + liveB > 0.0 && dot( geometryNormal, directLight.direction ) > 0.0;')
+    .replace('RE_Direct( directLight', 'if ( directLight.visible ) RE_Direct( directLight');
+  return chunk.slice(0, spot) + rest;
+}
+
+export function createLamps(occluders: readonly Rect[]): Lamps {
+  const power = { value: 1 };
+  const lampColor = { value: new Color(...(light.lamp.color as [number, number, number])) };
+  const rooms: Room[] = [];
+  const glows: { material: MeshBasicMaterial; color: Color }[] = [];
+
+  const group = new Group();
+  const pool = Array.from({ length: look.lamps }, () => {
+    const lamp = new SpotLight(lampColor.value, 0, look.lampReach, look.lampAngle, look.lampSoftness, look.lampDecay);
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(look.shadowPixels, look.shadowPixels);
+    lamp.shadow.bias = -0.0015;
+    lamp.shadow.normalBias = 0.03;
+    lamp.shadow.camera.near = 0.15;
+    // Most of what casts a shadow never moves, so each map is kept until told.
+    lamp.shadow.autoUpdate = false;
+    lamp.shadow.camera.layers.set(SHADOWS);
+    group.add(lamp, lamp.target);
+    return lamp;
+  });
+
+  let now: { room: Room; index: number } | undefined;
+  let level = 0;
+  let sinceMoving = 0;
+  let turn = 0;
+
+  /** The zone the player stands in, or else the nearest. */
+  function nearest(at: Point): { room: Room; index: number } | undefined {
+    let best: { room: Room; index: number } | undefined;
+    let least = Infinity;
+    for (const room of rooms) {
+      room.zones.forEach(({ box }, index) => {
+        const away = Math.hypot(
+          Math.max(0, box.minX - at.x, at.x - box.maxX),
+          Math.max(0, box.bottom - at.y, at.y - box.top),
+          Math.max(0, box.minZ - at.z, at.z - box.maxZ),
+        );
+        if (away < least) [least, best] = [away, { room, index }];
+      });
+    }
+    return best;
+  }
+
+  return {
+    group,
+    power,
+    room(zones, others, ambient, ambientAt) {
+      const still = lightParts(others, occluders);
+      const keyed = zones.map((zone) => lightParts(zone.lamps, occluders));
+      const room: Room = {
+        zones,
+        live: [{ value: 0 }, { value: 0 }],
+        ambient: { value: ambient },
+        store(shape) {
+          const at = shape.getAttribute('position');
+          const normal = shape.getAttribute('normal');
+          const stored = new Float32Array(at.count * 4);
+          const from = new Float32Array(at.count * 3);
+          const point = new Vector3();
+          const facing = new Vector3();
+          const known = new Map<string, readonly [number, number, number, number, number, number, number]>();
+          for (let i = 0; i < at.count; i++) {
+            point.fromBufferAttribute(at, i);
+            facing.fromBufferAttribute(normal, i);
+            // Light changes slowly, so points a hand apart can share it.
+            const key = `${Math.round(point.x * 6)},${Math.round(point.y * 6)},${Math.round(point.z * 6)},${Math.round(facing.x * 3)},${Math.round(facing.y * 3)},${Math.round(facing.z * 3)}`;
+            let found = known.get(key);
+            if (!found) {
+              const base = still(point, facing);
+              const keys = keyed.map((part) => part(point, facing));
+              const all = [base, ...keys];
+              const sum = all.reduce((total, p) => total + p.glow, 0) || 1;
+              const way = (axis: 'x' | 'y' | 'z') => all.reduce((total, p) => total + p.toward[axis] * p.glow, 0) / sum;
+              found = [ambientAt ? ambientAt(facing) : base.sky, base.glow, keys[0]?.glow ?? 0, keys[1]?.glow ?? 0, way('x'), way('y'), way('z')];
+              known.set(key, found);
+            }
+            stored.set(found.slice(0, 4), i * 4);
+            from.set(found.slice(4), i * 3);
+          }
+          return shape.setAttribute('stored', new Float32BufferAttribute(stored, 4)).setAttribute('toward', new Float32BufferAttribute(from, 3));
+        },
+      };
+      rooms.push(room);
+      return room;
+    },
+
+    paint(material, room, mute) {
+      const [liveA, liveB] = room.live;
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, { liveA, liveB, lampPower: power, lampColor, ambientColor: room.ambient });
+        if (mute) Object.assign(shader.uniforms, { muteTo: { value: mute.average }, muteKeep: { value: mute.keep } });
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec4 stored;\nattribute vec3 toward;\nvarying vec4 vStored;\nvarying vec3 vToward;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStored = stored;\nvToward = (viewMatrix * vec4(toward, 0.0)).xyz;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nvarying vec4 vStored;\nvarying vec3 vToward;\nuniform float liveA;\nuniform float liveB;\nuniform float lampPower;\nuniform vec3 lampColor;\nuniform vec3 ambientColor;\nuniform vec3 muteTo;\nuniform float muteKeep;',
+          )
+          .replace('#include <map_fragment>', `#include <map_fragment>\n${mute ? 'diffuseColor.rgb = mix(muteTo, diffuseColor.rgb, muteKeep);' : ''}`)
+          .replace('#include <lights_fragment_begin>', skipUnlit(ShaderChunk.lights_fragment_begin))
+          .replace(
+            '#include <lights_fragment_end>',
+            `#include <lights_fragment_end>
+            {
+              #ifdef USE_COLOR_ALPHA
+                float shut = vColor.a;
+              #else
+                float shut = 1.0;
+              #endif
+              float real = max(liveA, liveB) * mix(1.0, shut, ${look.contactOnDirect.toFixed(2)});
+              reflectedLight.directDiffuse *= real;
+              reflectedLight.directSpecular *= real;
+              float lamps = vStored.y + vStored.z * (1.0 - liveA) + vStored.w * (1.0 - liveB);
+              #ifdef USE_NORMALMAP
+                // Stored light still comes from somewhere, so bumps can show in it.
+                float flatOn = dot(nonPerturbedNormal, vToward);
+                lamps *= clamp(1.0 + (dot(normal, vToward) - flatOn) * 1.4, 0.35, 1.8);
+              #endif
+              reflectedLight.indirectDiffuse += diffuseColor.rgb * shut * (ambientColor * vStored.x * ${look.ambientStrength.toFixed(2)} + lampColor * lampPower * lamps * ${look.storedStrength.toFixed(2)});
+            }`,
+          );
+      };
+      material.customProgramCacheKey = () => `room ${mute ? 'muted' : ''}`;
+      return material;
+    },
+
+    glow(color) {
+      const material = new MeshBasicMaterial({ color, toneMapped: false });
+      glows.push({ material, color: material.color.clone() });
+      return material;
+    },
+
+    cast(shapes) {
+      // In blocks, so that each lamp draws only those it can reach.
+      const blocks = new Map<string, number[]>();
+      const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+      const [across, up] = [new Vector3(), new Vector3()];
+      for (const shape of shapes) {
+        const at = shape.getAttribute('position');
+        const count = shape.index?.count ?? at.count;
+        const corner = (i: number) => shape.index?.getX(i) ?? i;
+        for (let i = 0; i < count; i += 3) {
+          a.fromBufferAttribute(at, corner(i));
+          b.fromBufferAttribute(at, corner(i + 1));
+          c.fromBufferAttribute(at, corner(i + 2));
+          const area = across.subVectors(b, a).cross(up.subVectors(c, a)).length() / 2;
+          if (area < look.leastCaster) continue;
+          const key = `${Math.floor((a.y + b.y + c.y) / 3 / look.casterBlock.tall)},${Math.floor((a.z + b.z + c.z) / 3 / look.casterBlock.long)}`;
+          let block = blocks.get(key);
+          if (!block) blocks.set(key, (block = []));
+          block.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+        }
+      }
+      const group = new Group();
+      const unseen = new MeshBasicMaterial();
+      for (const block of blocks.values()) {
+        const mesh = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(block, 3)), unseen);
+        mesh.castShadow = true;
+        mesh.layers.set(SHADOWS);
+        group.add(mesh);
+      }
+      return group;
+    },
+
+    follow(at, seconds, moving, stirred) {
+      const here = now && within(now.room.zones[now.index]!.box, at.x, at.y, at.z, look.zoneMargin);
+      const want = here ? now : nearest(at);
+      const settled = now !== undefined && want !== undefined && want.room === now.room && want.index === now.index;
+      const step = seconds / look.fadeSeconds;
+      if (settled) level = Math.min(1, level + step);
+      else if (now && level > 0) level = Math.max(0, level - step);
+      else {
+        now = want;
+        now?.room.zones[now.index]!.lamps.forEach((key, i) => {
+          const lamp = pool[i];
+          if (!lamp) return;
+          lamp.position.set(key.x, key.y, key.z);
+          lamp.target.position.set(key.aim.x, key.aim.y, key.aim.z);
+          lamp.updateMatrixWorld();
+          lamp.target.updateMatrixWorld();
+          lamp.shadow.needsUpdate = true;
+        });
+      }
+      for (const room of rooms) room.live.forEach((live, i) => (live.value = now?.room === room && now.index === i ? level : 0));
+      for (const lamp of pool) lamp.intensity = look.lampIntensity * power.value;
+      for (const { material, color } of glows) material.color.copy(color).multiplyScalar(Math.max(0.02, power.value));
+      if (stirred) for (const lamp of pool) lamp.shadow.needsUpdate = true;
+
+      // Shadows of things that move are caught up on one lamp at a time.
+      sinceMoving += seconds;
+      if (moving.length > 0 && sinceMoving >= 1 / look.movingShadowsPerSecond) {
+        sinceMoving = 0;
+        for (let i = 0; i < pool.length; i++) {
+          turn = (turn + 1) % pool.length;
+          const lamp = pool[turn]!;
+          if (!moving.some((m) => Math.hypot(m.x - lamp.position.x, m.y - lamp.position.y, m.z - lamp.position.z) < look.lampReach * 0.7)) continue;
+          lamp.shadow.needsUpdate = true;
+          break;
+        }
+      }
+    },
+  };
+}

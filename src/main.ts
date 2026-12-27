@@ -6,7 +6,7 @@ import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
 import { readPlant, stepPlant } from './sim/plant.ts';
 import { SHUT_VALVE, startTurning, stepValve, stopTurning, valvePosition } from './sim/valve.ts';
 import { createBoard } from './ui/board.ts';
-import { createFrameCounter, createSliders, createStaminaBar, createUseButton, createValveGauge, setUpFullScreen, setUpTestMenu } from './ui/controls.ts';
+import { createFrameCounter, createLookSwitches, createSliders, createStaminaBar, createUseButton, createValveGauge, setUpFullScreen, setUpTestMenu } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createHandheld } from './ui/handheld.ts';
 import { createTestPlant, startingPlant } from './ui/testPlant.ts';
@@ -43,6 +43,16 @@ const sharp = query.has('sharp');
 let drawn = FULL_RESOLUTION;
 
 let walker: Walker = { ...START, pitch: 0 };
+// Add ?at=x,z,height,turn,tilt to stand somewhere else, for taking pictures.
+// The turn and tilt are in degrees.
+const [atX, atZ, atHeight, atTurn, atTilt] = (query.get('at') ?? '').split(',').map(Number);
+if (atX !== undefined && atZ !== undefined) {
+  walker = { x: atX, z: atZ, y: atHeight ?? 0, yaw: ((atTurn ?? 0) * Math.PI) / 180, pitch: ((atTilt ?? 0) * Math.PI) / 180 };
+}
+// The new look and its zombies are switched in the test menu, or with ?new and ?zombies.
+const looks = createLookSwitches(query.has('new'), query.has('zombies'));
+// Add ?dark to see the new look with its lamps out.
+if (query.has('dark')) view.power(0);
 let stamina = FULL_STAMINA;
 let doors: Door[] = DOORS.map(() => SHUT);
 /** What the Use button would work: a door by its number, the valve or the board. */
@@ -165,11 +175,13 @@ function frame(now: number): void {
   showValve(work || reachable === 'valve' ? open : undefined);
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);
-  view.draw(walker, settings.fieldOfView, doors, open);
+  view.show(looks.newLook, looks.zombies);
+  view.draw(walker, settings.fieldOfView, doors, open, seconds);
   if (!menu.hidden) {
     const { calls, triangles } = view.counts();
     const text = `Resolution ${Math.round(drawn.scale * 100)}% · ${calls} draw calls · ${triangles} triangles`;
     if (stats.textContent !== text) stats.textContent = text;
+    looks.report(view.look());
   }
   countFrame(now);
   requestAnimationFrame(frame);
@@ -177,4 +189,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: valvePosition(valve), scale: drawn.scale, ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: valvePosition(valve), scale: drawn.scale, look: view.look(), ...view.counts() }) });

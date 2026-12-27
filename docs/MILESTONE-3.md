@@ -162,6 +162,11 @@ Starting numbers, to be tuned:
 - Starting the backup generator. Station lamps go dark without power, and a few
   emergency lamps run on the batteries. Lamp light is worked out once when the
   station is drawn, so this needs a second, dark version of it.
+- The new look already keeps lamp light apart, so there one number dims every
+  lamp (`power` in `src/world/new-look.ts`; add `?new&dark` to the address to see
+  it). The plain look still needs its dark version. Pick the look before starting.
+- Emergency lamps: reuse the three real-time lamps, or work them out once as a
+  third part of the stored light. Don't add more real-time lamps.
 - **Done when:** you can black out the station, find your way and bring the
   lights back.
 

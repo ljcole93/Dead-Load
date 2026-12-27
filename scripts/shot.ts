@@ -27,6 +27,7 @@ interface State {
   triangles: number;
   stamina: number;
   valve: number;
+  look: string;
 }
 
 // Pictures are taken at full resolution, however slow this screen is.
@@ -327,6 +328,18 @@ try {
   await tester.waitForTimeout(3000);
   await tester.screenshot({ path: 'shots/test-menu.png' });
   console.log(`Test menu: ${await tester.locator('#stats').textContent()}`);
+  // The new look and the zombies start off. Asking for zombies turns both on.
+  const [look, zombies] = [tester.locator('#newLook'), tester.locator('#zombies')];
+  if ((await look.isChecked()) || (await zombies.isChecked())) errors.push('The new look was on at the start');
+  await zombies.check();
+  if (!(await look.isChecked())) errors.push('Asking for zombies did not turn on the new look');
+  await tester.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
+  await tester.waitForTimeout(2000);
+  await tester.screenshot({ path: 'shots/test-menu-new.png' });
+  console.log(`New look: ${await tester.locator('#stats').textContent()}`);
+  await look.uncheck();
+  await tester.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'plain', undefined, { timeout: 10000 });
+  if (await zombies.isChecked()) errors.push('The zombies stayed on in the plain look');
   await tester.close();
 
   const upright = await open(390, 844);

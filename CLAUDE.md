@@ -8,6 +8,7 @@ Android; the web build is for playtests.
 - npm test (prints failures only)
 - npm run balance (scripted nights, short summary)
 - npm run shot (phone-size screenshot, saved to shots/)
+- npm run look (old and new look side by side, with draw calls and triangles)
 
 ## Rules
 - Read only the section of docs/DESIGN.md your task needs.
@@ -18,7 +19,8 @@ Android; the web build is for playtests.
   in code, and never a copy of a real plant.
 - Tunable numbers live in src/data. Saves go through the storage module.
 - All plant values are fictional. Never ask for or add real plant data.
-- Original names, art and sound only. Log every asset in docs/ASSETS.md.
+- Original names and sound only. Art is original or CC0, with no real brands and
+  muted textures. Log every asset and its license in docs/ASSETS.md.
 - No network calls, accounts or analytics. One exception: the ad module in
   milestone 8. Test ads only until I say otherwise.
 - This repo is public. Never commit a key, password or signing file.

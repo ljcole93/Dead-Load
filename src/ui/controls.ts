@@ -55,6 +55,41 @@ export function createSliders(): Settings {
   return settings;
 }
 
+export interface LookSwitches {
+  readonly newLook: boolean;
+  readonly zombies: boolean;
+  /** Shows what the new look is up to beside its switch. */
+  report(state: 'plain' | 'loading' | 'new' | 'failed'): void;
+}
+
+/** The test menu's switches for the new look, and for the zombies standing in it. */
+export function createLookSwitches(newLook: boolean, zombies: boolean): LookSwitches {
+  const look = find<HTMLInputElement>('newLook');
+  const dead = find<HTMLInputElement>('zombies');
+  const lookState = find('newLookState');
+  look.checked = newLook;
+  dead.checked = zombies;
+  // The zombies are only made for the new look, so asking for them turns it on.
+  dead.addEventListener('change', () => {
+    if (dead.checked) look.checked = true;
+  });
+  look.addEventListener('change', () => {
+    if (!look.checked) dead.checked = false;
+  });
+  const words = { plain: 'Off', loading: 'Loading', new: 'On', failed: 'Failed' };
+  return {
+    get newLook() {
+      return look.checked;
+    },
+    get zombies() {
+      return dead.checked;
+    },
+    report(state) {
+      if (lookState.textContent !== words[state]) lookState.textContent = words[state];
+    },
+  };
+}
+
 /** The bar is on screen only while some stamina is missing. */
 export function createStaminaBar(bar: HTMLElement, fill: HTMLElement): (stamina: Stamina) => void {
   return ({ level, spent }) => {
