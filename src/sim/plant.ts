@@ -25,7 +25,7 @@ export interface Plant {
   /** How far open each valve is. They take time to travel. */
   steamValve: number;
   feedwaterValve: number;
-  /** How hard the fire burns, and how much of its heat has reached the water. */
+  /** Heat from the fire, and how much of it has reached the water. */
   fire: number;
   heat: number;
   pressure: number;
@@ -52,7 +52,7 @@ export interface Readings {
   /** Fuel reaching the furnace, which is less than demand if a feeder stops. */
   fuelFlow: number;
   fuelBinLevel: number;
-  /** How hard the fire is burning. */
+  /** Heat from the fire. Too little air or too much lowers it. */
   furnaceHeat: number;
   /** Fuel going up the stack unburned. 0 is a clear stack. */
   smoke: number;
@@ -74,7 +74,7 @@ export function runningPlant(load: number): Plant {
   const flow = share(load);
   // With no load there is no fire, only a hot boiler.
   const fireLit = flow > data.fireOutBelow;
-  const air = share(flow * data.airForFullFuel * (1 + data.spareAir));
+  const air = goodAir(flow);
   return {
     loadDemand: flow,
     fuelDemand: flow,
@@ -133,6 +133,15 @@ const fuelFlow = (p: Plant): number =>
 /** Fuel that finds enough air to burn. The rest leaves as smoke. */
 const burning = (p: Plant): number => (p.fireLit ? Math.min(fuelFlow(p), p.air / data.airForFullFuel) : 0);
 
+/** The air that burns this much fuel cleanly, with the usual amount to spare. */
+const goodAir = (fuel: number): number => share(fuel * data.airForFullFuel * (1 + data.spareAir));
+
+/** Heat left in the furnace. Any air past the good amount carries some up the stack. */
+function heatMade(p: Plant): number {
+  const extraAir = Math.max(0, p.air - goodAir(fuelFlow(p)));
+  return burning(p) * Math.max(0, 1 - extraAir * data.extraAirLoss);
+}
+
 export function readPlant(p: Plant): Readings {
   return {
     loadDemand: p.loadDemand,
@@ -173,7 +182,7 @@ export function stepPlant(p: Plant): Plant {
   // One fan pushes air in and the other pulls it out, so it takes both.
   const airTarget = p.running.airFan && p.running.exhaustFan ? p.airDemand : 0;
   // Two delays in a row, so new fuel barely shows at first.
-  const fire = settle(p.fire, burning(p), data.fireSeconds);
+  const fire = settle(p.fire, heatMade(p), data.fireSeconds);
   const fireLit = p.fireLit && fire >= data.fireOutBelow;
   const purging = p.purgeTicks > 0 && p.air >= data.purgeAir;
   const belt = p.running.conveyor ? data.conveyorFlow : 0;

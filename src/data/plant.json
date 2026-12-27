@@ -11,6 +11,7 @@
   "airSeconds": 5,
   "airForFullFuel": 0.75,
   "spareAir": 0.25,
+  "extraAirLoss": 0.3,
   "purgeAir": 0.4,
   "purgeSeconds": 10,
   "lightingFire": 0.2,

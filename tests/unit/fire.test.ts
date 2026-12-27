@@ -38,6 +38,13 @@ test('full air is enough for full fuel', () => {
   expect(readPlant(run(setAir(runningPlant(1), 1), 60)).smoke).toBe(0);
 });
 
+test('too much air wastes heat but never blows a fire out', () => {
+  const small = run(setAir(runningPlant(0.1), 1), 300);
+  expect(readPlant(small).fireLit).toBe(true);
+  expect(readPlant(small).furnaceHeat).toBeGreaterThan(0.05);
+  expect(readPlant(small).furnaceHeat).toBeLessThan(0.09);
+});
+
 test('smoke clears once the air catches up', () => {
   const smoking = run(setFuel(runningPlant(0.5), 1), 5);
   expect(readPlant(smoking).smoke).toBeGreaterThan(0.1);

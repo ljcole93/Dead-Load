@@ -17,6 +17,7 @@ import {
 /** The smallest change on a gauge that a player would notice on a phone. */
 const VISIBLE = 0.03;
 
+const pressure = (p: Plant): number => readPlant(p).steamPressure;
 const furnace = (p: Plant): number => readPlant(p).furnaceHeat;
 /** The air a steady plant uses at this load. */
 const airAt = (load: number): number => readPlant(runningPlant(load)).airDemand;
@@ -49,6 +50,19 @@ test('Too little air for the fuel makes smoke and wastes heat. Air goes up befor
   expect(thickestSmoke(airCutFirst, 15)).toBeGreaterThan(VISIBLE);
   expect(thickestSmoke(setFuel(high, 0.5), 10)).toBeLessThan(VISIBLE / 3);
   expect(thickestSmoke(fuelCutFirst, 15)).toBeLessThan(VISIBLE / 3);
+});
+
+test('Too much air carries heat up the stack.', () => {
+  const before = runningPlant(0.5);
+  const windy = after(setAir(before, 1), 60);
+  // The same fuel burns with a clear stack, but less of its heat stays.
+  expect(readPlant(windy).fuelFlow).toBeCloseTo(readPlant(before).fuelFlow);
+  expect(thickestSmoke(setAir(before, 1), 60)).toBeLessThan(VISIBLE / 3);
+  expect(furnace(windy)).toBeLessThan(furnace(before) - VISIBLE);
+  expect(pressure(windy)).toBeLessThan(pressure(before) - VISIBLE);
+
+  const trimmed = after(setAir(windy, airAt(0.5)), 30);
+  expect(furnace(trimmed)).toBeGreaterThan(furnace(windy) + VISIBLE);
 });
 
 test("The boiler can't be relit until the furnace has been purged with air.", () => {
