@@ -1,7 +1,10 @@
 {
   "normalLevel": 0.5,
   "drumFillSeconds": 120,
+  "lowLevelTrip": 0.1,
+  "highLevelTrip": 0.9,
   "pressureSeconds": 30,
+  "coolSeconds": 300,
   "fireSeconds": 5,
   "heatSeconds": 8,
   "swellSize": 11,

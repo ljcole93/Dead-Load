@@ -17,8 +17,8 @@ function run(plant: Plant, seconds: number): Plant {
   return plant;
 }
 
-test('a steady plant stays where it is at any load', () => {
-  for (const load of [0, 0.3, 0.6, 1]) {
+test('a steady plant with a fire stays where it is at any load', () => {
+  for (const load of [0.1, 0.3, 0.6, 1]) {
     const now = readPlant(run(runningPlant(load), 300));
     expect(now.steamPressure).toBeCloseTo(1);
     expect(now.drumLevel).toBeCloseTo(0.5);
@@ -75,9 +75,10 @@ test('losing the fire shrinks the drum level, even while the steam valve stays o
   }
 });
 
-test('the drum can run empty or fill up at any fire', () => {
+test('the drum can run nearly empty or fill up at any fire', () => {
+  // The boiler trips first, and what little steam is left takes the rest.
   for (const load of [0.1, 1]) {
-    expect(readPlant(run(setFeedwater(runningPlant(load), 0), 1200)).drumLevel).toBeCloseTo(0);
+    expect(readPlant(run(setFeedwater(runningPlant(load), 0), 1200)).drumLevel).toBeLessThan(0.05);
   }
   for (const load of [0, 0.5]) {
     expect(readPlant(run(setFeedwater(runningPlant(load), 1), 600)).drumLevel).toBeCloseTo(1);

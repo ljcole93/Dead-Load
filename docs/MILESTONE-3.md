@@ -84,7 +84,7 @@ Starting numbers, to be tuned:
   overspeed.
 - **Done when:** behaviors 6, 8 and 36 pass.
 
-### 4. Trips and restarts
+### 4. Trips and restarts (done)
 - Check: tests alone.
 - Boiler and turbine trips, stored heat, and hot and cold restarts.
 - A step taken too early is refused, and the plant says why.
