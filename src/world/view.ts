@@ -1,5 +1,6 @@
 // Draws the map. It reads where the player is and decides nothing.
 import {
+  ACESFilmicToneMapping,
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
@@ -38,7 +39,7 @@ import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { lighting, shadowBox } from './light.ts';
-import { addPeople } from './people.ts';
+import { REPLACED, atRoom, buildRoom, inRoom } from './room.ts';
 import type { Walker } from './walker.ts';
 
 const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, pipe: 0x6b7f72, wheel: 0xd5d9db, equipment: 0x9a9fa3, steel: 0x7e868c };
@@ -254,7 +255,7 @@ function signBoard(text: string, exit: boolean): { paint: MeshBasicMaterial; wid
   const map = new CanvasTexture(board);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
-  return { paint: new MeshBasicMaterial({ map, vertexColors: true }), width: (SIGN.height * board.width) / board.height };
+  return { paint: new MeshBasicMaterial({ map, vertexColors: true, toneMapped: false }), width: (SIGN.height * board.width) / board.height };
 }
 
 /** Signs that say the same thing are drawn together. */
@@ -324,8 +325,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
 
   // One material for everything lit: the light is already in the colors, so the
   // brightness slider only has to scale it.
-  const solid = new MeshBasicMaterial({ vertexColors: true });
-  const edge = new LineBasicMaterial({ color: LINES });
+  const solid = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const edge = new LineBasicMaterial({ color: LINES, toneMapped: false });
   const lettering: MeshBasicMaterial[] = [];
 
   /** Colors each corner of a shape by the light that falls there. */
@@ -415,6 +416,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   for (const stair of STAIRS) if ((stair.base ?? 0) < cut - 1) keep('stair', true, ...steps(stair));
   for (const e of EQUIPMENT) {
     if (overhead && (e.bottom >= cut || (e.high && e.bottom >= level + 2))) continue;
+    if (!overhead && REPLACED.has(e.name)) continue;
     keep(e.shape === 'box' ? 'equipment' : 'steel', true, machine(e, Math.min(cut, e.top)));
   }
   if (!overhead) {
@@ -447,6 +449,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   // Lamps indoors hang on a rod from whatever is over them.
   if (!overhead) {
     for (const lamp of LAMPS) {
+      if (inRoom(lamp)) continue;
       const above = [...DECKS.map((d) => ({ ...d, under: (d.top ?? 0) - DECK_THICKNESS })), ...ROOFS.map((r) => ({ ...r, under: WALL_HEIGHT }))]
         .filter((c) => lamp.x > c.minX && lamp.x < c.maxX && lamp.z > c.minZ && lamp.z < c.maxZ && c.under > lamp.y)
         .map((c) => c.under);
@@ -454,7 +457,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     }
   }
   // Posts are all one shape, stretched and lit one by one.
-  const paintwork = new MeshBasicMaterial();
+  const paintwork = new MeshBasicMaterial({ toneMapped: false });
   const unit = new BoxGeometry(1, 1, 1);
   const size = new Matrix4();
   for (const [kind, posts] of Object.entries(uprights)) {
@@ -470,20 +473,31 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   }
 
   // The lamps themselves, which glow whatever the brightness.
-  const bulbs = LAMPS.filter((l) => !overhead || (l.y >= level && l.y < cut + 2));
+  const bulbs = LAMPS.filter((l) => (overhead ? l.y >= level && l.y < cut + 2 : !inRoom(l)));
   if (bulbs.length > 0) {
-    const mesh = new InstancedMesh(unit, new MeshBasicMaterial({ color: BULB }), bulbs.length);
+    const mesh = new InstancedMesh(unit, new MeshBasicMaterial({ color: BULB, toneMapped: false }), bulbs.length);
     bulbs.forEach(({ x, y, z }, i) => mesh.setMatrixAt(i, size.makeScale(0.35, 0.15, 0.35).setPosition(x, overhead ? level + 0.1 : y, z)));
     scene.add(mesh);
   }
 
   // Stars stay the same way off wherever the player walks.
-  const starry = new Points(stars(), new PointsMaterial({ color: 0xcfd8ea, size: sky.starPixels, sizeAttenuation: false, fog: false }));
+  const starry = new Points(stars(), new PointsMaterial({ color: 0xcfd8ea, size: sky.starPixels, sizeAttenuation: false, fog: false, toneMapped: false }));
   starry.visible = !overhead;
   scene.add(starry);
+  // The plan from above keeps the plain look, which shows the layout best.
+  const dressed = overhead ? undefined : buildRoom(scene);
+  if (dressed) {
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true;
+    // Nothing that casts a shadow ever moves, so they are worked out once.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+  }
   const leaves = DOORS.map((door) => {
     if (door.bottom >= cut) return undefined;
-    return add(slab(door, door.bottom, Math.min(cut, door.top)), COLORS['door']!, true);
+    const leaf = add(slab(door, door.bottom, Math.min(cut, door.top)), COLORS['door']!, true);
+    if (dressed && atRoom(door)) leaf.material = dressed.door;
+    return leaf;
   });
 
   // The valve: a pipe up the wall, a short stem and the wheel on the end of it.
@@ -506,8 +520,6 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   wheel.rotation.order = 'YXZ';
   wheel.rotation.y = facing;
 
-  const stirPeople = overhead ? undefined : addPeople(scene, solid, shade, CELL);
-
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);
   eye.rotation.order = 'YXZ';
 
@@ -528,6 +540,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       solid.color.setScalar(brightness);
       paintwork.color.setScalar(brightness);
       for (const sign of lettering) sign.color.setScalar(brightness);
+      renderer.toneMappingExposure = brightness;
       fog.far = fogFar;
     },
     draw(walker, fieldOfView, doors, valveOpen) {
@@ -545,7 +558,6 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       eye.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eye.rotation.set(walker.pitch, walker.yaw, 0);
       starry.position.copy(eye.position);
-      stirPeople?.();
       renderer.render(scene, eye);
     },
     resize(width, height, pixelRatio) {
