@@ -1,0 +1,10 @@
+node_modules/
+dist/
+shots/
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+CLAUDE.local.md
+.claude/settings.local.json
