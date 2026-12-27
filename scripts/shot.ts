@@ -18,6 +18,7 @@ const errors: string[] = [];
 
 interface State {
   x: number;
+  y: number;
   z: number;
   yaw: number;
   pitch: number;
@@ -62,7 +63,7 @@ try {
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'shots/walking.png' });
   const moved = await state(page);
-  // Keep pushing long enough to cross the room twice.
+  // Keep pushing long enough to cross the map.
   await page.waitForTimeout(8000);
   const end = await state(page);
   await touch('touchEnd', []);
@@ -71,7 +72,7 @@ try {
   if (moved.yaw === start.yaw) errors.push('The right thumb did not look');
   const r = player.radius - 1e-6;
   if (end.x < r || end.z < r || end.x > ROOM_WIDTH - r || end.z > ROOM_DEPTH - r) {
-    errors.push(`The player left the room: ${end.x}, ${end.z}`);
+    errors.push(`The player left the map: ${end.x}, ${end.z}`);
   }
   console.log(
     `Walked from (${start.x.toFixed(1)}, ${start.z.toFixed(1)}) to (${end.x.toFixed(1)}, ${end.z.toFixed(1)}). ` +
@@ -112,15 +113,60 @@ try {
     timeout: 30000,
   });
   console.log(
-    `Sprinted ${(sprinting.x - before.x).toFixed(1)} m in about a second, emptied the bar and refilled it.`,
+    `Sprinted ${Math.hypot(sprinting.x - before.x, sprinting.z - before.z).toFixed(1)} m in about a second, emptied the bar and refilled it.`,
   );
   await runner.close();
+
+  // Up one stairway, along the landing and down the other, by thumb.
+  const climber = await open(844, 390);
+  const hand = await climber.context().newCDPSession(climber);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: [number, number]) =>
+    hand.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: point ? [{ id: 1, x: point[0], y: point[1] }] : [],
+    });
+  async function forwardUntil(done: string): Promise<void> {
+    await send('touchStart', [150, 300]);
+    await send('touchMove', [150, 245]);
+    await climber.waitForFunction(done, undefined, { timeout: 30000 });
+    await send('touchEnd');
+  }
+  /** Drags the right thumb. Positive turns right. */
+  async function turn(degrees: number): Promise<void> {
+    const pixels = degrees / player.lookDegreesPerPixel;
+    const from = 640 - pixels / 2;
+    await send('touchStart', [from, 200]);
+    await send('touchMove', [from + pixels, 200]);
+    await send('touchEnd');
+    await climber.waitForTimeout(300);
+  }
+  const where = 'window.deadLoad()';
+  await forwardUntil(`${where}.y > 1`);
+  await climber.screenshot({ path: 'shots/stairs.png' });
+  await forwardUntil(`${where}.z < 0.5`);
+  await turn(90);
+  await forwardUntil(`${where}.x > 6`);
+  await turn(60);
+  await climber.screenshot({ path: 'shots/landing.png' });
+  await turn(-60);
+  await forwardUntil(`${where}.x > 13.4`);
+  const top = await state(climber);
+  await turn(90);
+  await forwardUntil(`${where}.z > 8`);
+  const bottom = await state(climber);
+  if (Math.abs(top.y - 2.5) > 0.01) errors.push(`Not on the landing: ${top.y}`);
+  if (bottom.y !== 0) errors.push(`Not back on the ground: ${bottom.y}`);
+  console.log(
+    `Climbed to ${top.y.toFixed(1)} m, crossed to x ${top.x.toFixed(1)} and came down to ${bottom.y.toFixed(1)} m. ` +
+      `${top.calls} draw calls and ${top.triangles} triangles at the far end.`,
+  );
+  await climber.close();
 
   const above = await open(844, 390, '?overhead');
   await above.screenshot({ path: 'shots/overhead.png' });
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });
-  console.log('Saved room, walking, sprinting, spent, refilling, overhead and portrait pictures in shots/');
+  console.log('Saved room, walking, sprinting, spent, refilling, stairs, landing, overhead and portrait pictures in shots/');
 } finally {
   await browser.close();
   await server.close();

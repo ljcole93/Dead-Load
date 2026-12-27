@@ -5,6 +5,8 @@ import { type Stamina, stepStamina } from './stamina.ts';
 
 export interface Walker {
   x: number;
+  /** Height of the feet above the ground. */
+  y: number;
   z: number;
   /** Radians. 0 faces toward negative z and a positive turn is to the left. */
   yaw: number;
@@ -59,13 +61,14 @@ export function walk(
   speed: number,
   seconds: number,
   solids: readonly Rect[],
+  floors: readonly Rect[] = [],
 ): Walker {
   const distance = speed * seconds;
   const sin = Math.sin(walker.yaw);
   const cos = Math.cos(walker.yaw);
   const dx = (stick.right * cos - stick.forward * sin) * distance;
   const dz = (-stick.right * sin - stick.forward * cos) * distance;
-  return { ...walker, ...slide(walker, dx, dz, player.radius, solids) };
+  return { ...walker, ...slide(walker, dx, dz, player.radius, solids, floors) };
 }
 
 /** One frame on foot: sprints while the stamina lasts and walks the rest. */
@@ -76,9 +79,10 @@ export function move(
   settings: { walkSpeed: number; sprintSpeed: number; staminaSeconds: number },
   seconds: number,
   solids: readonly Rect[],
+  floors: readonly Rect[] = [],
 ): { walker: Walker; stamina: Stamina } {
   const step = stepStamina(stamina, input.sprint, seconds, settings.staminaSeconds);
-  const sprinted = walk(walker, input.stick, settings.sprintSpeed, step.sprintSeconds, solids);
-  const walked = walk(sprinted, input.stick, settings.walkSpeed, seconds - step.sprintSeconds, solids);
+  const sprinted = walk(walker, input.stick, settings.sprintSpeed, step.sprintSeconds, solids, floors);
+  const walked = walk(sprinted, input.stick, settings.walkSpeed, seconds - step.sprintSeconds, solids, floors);
   return { walker: walked, stamina: step.stamina };
 }

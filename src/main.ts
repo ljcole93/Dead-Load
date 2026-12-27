@@ -2,7 +2,7 @@ import './ui/style.css';
 import { createFrameCounter, createSliders, createStaminaBar, setUpFullScreen } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createTouch } from './ui/touch.ts';
-import { SOLIDS, START } from './world/layout.ts';
+import { FLOORS, SOLIDS, START } from './world/layout.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
 import { createView } from './world/view.ts';
 import { type Walker, look, move } from './world/walker.ts';
@@ -41,7 +41,7 @@ function frame(now: number): void {
   const { dx, dy } = touch.takeLook();
   walker = look(walker, dx, dy, settings.lookSpeed);
   const input = { stick: touch.stick(), sprint: touch.sprint() };
-  ({ walker, stamina } = move(walker, stamina, input, settings, seconds, SOLIDS));
+  ({ walker, stamina } = move(walker, stamina, input, settings, seconds, SOLIDS, FLOORS));
   showStamina(stamina);
   view.draw(walker, settings.fieldOfView);
   countFrame(now);
