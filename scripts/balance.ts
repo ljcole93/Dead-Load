@@ -1,10 +1,11 @@
-// Plays many nights and one shift at the plant without a screen, and prints a
-// short summary.
+// Plays many nights and shifts at the plant without a screen, and prints a short
+// summary.
 // Usage: npm run balance -- 5000
 import { createWorld, isDawn, step } from '../src/sim/world.ts';
-import { runShift } from './operator.ts';
+import { runShift, type Shift } from './operator.ts';
 
 const SHIFT_MINUTES = 10;
+const SHIFTS_WITH_CASUALTIES = 100;
 
 const nights = Number(process.argv[2] ?? 1000);
 if (!Number.isInteger(nights) || nights < 1) {
@@ -22,7 +23,7 @@ for (let seed = 1; seed <= nights; seed++) {
 const seconds = (performance.now() - started) / 1000;
 console.log(`${nights} nights in ${seconds.toFixed(1)}s. Survived: ${survived} (nothing can kill you yet).`);
 
-// Nothing in the plant is random yet, so every shift would be the same.
+// Only casualties are random, so without them every shift is the same.
 const shift = runShift(SHIFT_MINUTES * 60);
 const at = (s: number): string =>
   s === Infinity ? 'never' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -32,4 +33,12 @@ console.log(
     `Full load: ${at(shift.fullLoad)}. Trips: ${shift.trips}. ` +
     `Drum level: ${percent(shift.lowestLevel)} to ${percent(shift.highestLevel)}. ` +
     `Wear: ${percent(shift.wear)}. Power sent: ${Math.round(shift.powerSent)} seconds of full output.`,
+);
+
+const shifts = Array.from({ length: SHIFTS_WITH_CASUALTIES }, (_, i) => runShift(SHIFT_MINUTES * 60, i + 1));
+const average = (pick: (s: Shift) => number): number => shifts.reduce((sum, s) => sum + pick(s), 0) / shifts.length;
+console.log(
+  `With casualties, average of ${SHIFTS_WITH_CASUALTIES} shifts. Casualties: ${average((s) => s.casualties).toFixed(1)}. ` +
+    `Trips: ${average((s) => s.trips).toFixed(1)}. Power sent: ${Math.round(average((s) => s.powerSent))} ` +
+    `(worst ${Math.round(Math.min(...shifts.map((s) => s.powerSent)))}).`,
 );

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { breakDown, EQUIPMENT, fix } from '../../src/sim/casualties.ts';
 import {
   closeBreaker,
   coldPlant,
@@ -43,9 +44,12 @@ const boilerTripped = (p: Plant): boolean => readPlant(p).boilerTripped;
 const turbineTripped = (p: Plant): boolean => readPlant(p).turbineTripped;
 const backInService = (p: Plant): boolean => readPlant(p).fireLit && readPlant(p).townPower > 0.03;
 
-/** Presses every step as soon as the plant allows it, and keeps the drum level steady. */
+/** Fixes everything, presses every step as soon as the plant allows it, and keeps the drum level steady. */
 function operate(p: Plant): Plant {
   const now = readPlant(p);
+  if (p.broken.chuteA) p = stopMachine(p, 'feederA');
+  if (p.broken.chuteB) p = stopMachine(p, 'feederB');
+  for (const equipment of EQUIPMENT) p = fix(p, equipment);
   // The backup generator goes first, or the rest are refused.
   for (const machine of ['backupGenerator', 'airFan', 'exhaustFan', 'feedPumpA', 'conveyor'] as const) {
     p = startMachine(p, machine);
@@ -89,6 +93,7 @@ const MISTAKES: ((p: Plant) => Plant)[] = [
   (p) => stopMachine(p, 'feederB'),
   (p) => stopMachine(p, 'conveyor'),
   (p) => stopMachine(p, 'backupGenerator'),
+  ...EQUIPMENT.map((equipment) => (p: Plant): Plant => breakDown(p, equipment)),
 ];
 
 /** The plant after each of this many random presses, a few seconds apart. */
@@ -198,7 +203,7 @@ test('a refused step changes nothing, whatever state the plant is in', () => {
   expect(refusals.size).toBeGreaterThanOrEqual(15);
 });
 
-test('no run of mistakes is a dead end', () => {
+test('no run of mistakes and casualties is a dead end', () => {
   for (let seed = 1; seed <= 40; seed++) {
     const wrecked = mash(seed, 60).at(-1)!;
     expect(secondsUntil(wrecked, backInService, operate), `seed ${seed}`).toBeLessThan(600);

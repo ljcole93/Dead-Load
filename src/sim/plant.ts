@@ -17,6 +17,9 @@ export type Machine =
   | 'feederB'
   | 'backupGenerator';
 
+/** What can go wrong by itself, each in its own way. A chute is above the feeder with its letter. */
+export type Equipment = 'feedPumpA' | 'feedPumpB' | 'feedwaterValve' | 'chuteA' | 'chuteB' | 'airFan' | 'exhaustFan';
+
 /** The steps the plant can refuse. A machine's name means starting it. */
 export type Step =
   | Machine
@@ -38,6 +41,8 @@ export interface Plant {
   levelControl: boolean;
   airDemand: number;
   running: Readonly<Record<Machine, boolean>>;
+  /** Tripped, stuck or plugged, until someone puts it right by hand. */
+  broken: Readonly<Record<Equipment, boolean>>;
   /** Charge left in the batteries. They run down in the dark and refill with the supply. */
   battery: number;
   /** Fuel waiting above the feeders. */
@@ -93,6 +98,8 @@ export interface Readings {
   airFlow: number;
   /** Fuel reaching the furnace, which is less than demand if a feeder stops. */
   fuelFlow: number;
+  /** Fuel through each feeder. One that turns with none has a plugged chute above it. */
+  feederFlow: Readonly<Record<'feederA' | 'feederB', number>>;
   fuelBinLevel: number;
   /** Heat from the fire. Too little air or too much lowers it. */
   furnaceHeat: number;
@@ -128,6 +135,16 @@ const PURGE_TICKS = data.purgeSeconds * night.ticksPerSecond;
 
 const share = (value: number): number => Math.min(1, Math.max(0, value));
 
+const NOTHING_BROKEN: Plant['broken'] = {
+  feedPumpA: false,
+  feedPumpB: false,
+  feedwaterValve: false,
+  chuteA: false,
+  chuteB: false,
+  airFan: false,
+  exhaustFan: false,
+};
+
 /**
  * A steady plant at this load, with every control worked by hand and nothing
  * due to go wrong. The locked tests start here, so keep it that way.
@@ -155,6 +172,7 @@ export function runningPlant(load: number): Plant {
       feederB: fireLit,
       backupGenerator: true,
     },
+    broken: NOTHING_BROKEN,
     battery: 1,
     fuelBin: data.normalBinLevel,
     air,
@@ -209,6 +227,9 @@ const stationPowered = (p: Plant): boolean =>
 
 const feedPumpOn = (p: Plant): boolean => p.running.feedPumpA || p.running.feedPumpB;
 
+/** One fan pushes air in and the other pulls it out, so it takes both. */
+const fansOn = (p: Plant): boolean => p.running.airFan && p.running.exhaustFan;
+
 /** Everything here is refused in the dark. The breaker is too, in its own words. */
 const NEEDS_POWER: ReadonlySet<Step> = new Set<Step>([
   'airFan',
@@ -229,8 +250,10 @@ const NO_POWER = 'The station has no power. Start the backup generator.';
 const drumLevel = (p: Plant): number => share(p.water + p.swell);
 
 function boilerTripCause(p: Plant): string | undefined {
-  // Losing power trips a lit boiler. One with no fire has nothing to trip.
-  if (!stationPowered(p) && (p.fireLit || p.boilerTripped)) return NO_POWER;
+  // Losing power or a fan trips a lit boiler. One with no fire has nothing to trip.
+  const canTrip = p.fireLit || p.boilerTripped;
+  if (canTrip && !stationPowered(p)) return NO_POWER;
+  if (canTrip && !fansOn(p)) return 'The furnace has no draft. Start both fans.';
   if (drumLevel(p) <= data.lowLevelTrip) return 'Drum level is too low. Add feedwater.';
   return undefined;
 }
@@ -252,6 +275,11 @@ export function whyNot(p: Plant, step: Step): string | undefined {
       return p.boilerTripped ? 'The boiler has tripped. Reset it first.' : undefined;
     case 'setLoad':
       return p.turbineTripped ? 'The turbine has tripped. Reset it first.' : undefined;
+    case 'airFan':
+    case 'exhaustFan':
+    case 'feedPumpA':
+    case 'feedPumpB':
+      return p.broken[step] ? 'It has tripped. Reset it by hand, at the machine.' : undefined;
     case 'startPurge':
       if (p.fireLit) return 'The fire is lit. Put it out first.';
       if (p.purgeTicks > 0) return p.purgeTicks < PURGE_TICKS ? 'The purge is already running.' : 'The furnace is already purged.';
@@ -298,6 +326,12 @@ export const setFeedwater = (p: Plant, to: number): Plant => ({
 /** Hands the feedwater to the level controller, or takes it back, right where it is set. */
 export const setLevelControl = (p: Plant, on: boolean): Plant => ({ ...p, levelControl: on });
 export const setAir = (p: Plant, to: number): Plant => ({ ...p, airDemand: share(to) });
+
+/**
+ * Works the feedwater valve by its handwheel, which moves it even when it is
+ * stuck. One that isn't stuck goes straight back to where the board has it.
+ */
+export const turnFeedwaterValve = (p: Plant, to: number): Plant => ({ ...p, feedwaterValve: feedwaterSetting(to) });
 
 /** Only the backup generator starts in the dark. A feeder also needs a fire to feed. */
 export const startMachine = (p: Plant, machine: Machine): Plant =>
@@ -374,9 +408,19 @@ const generatorOutput = (p: Plant): number =>
   p.breakerClosed ? Math.max(0, steamFlow(p) - data.spinSteam) / (1 - data.spinSteam) : 0;
 const townPower = (p: Plant): number => Math.max(0, generatorOutput(p) - data.stationUse);
 
-/** Each feeder carries half. */
-const fuelFlow = (p: Plant): number =>
-  p.fuelBin > 0 ? (p.fuelDemand * (Number(p.running.feederA) + Number(p.running.feederB))) / 2 : 0;
+/** Each feeder carries half, unless it is stopped or the chute above it is plugged. */
+function feederFlow(p: Plant): Readings['feederFlow'] {
+  const half = p.fuelBin > 0 ? p.fuelDemand / 2 : 0;
+  return {
+    feederA: p.running.feederA && !p.broken.chuteA ? half : 0,
+    feederB: p.running.feederB && !p.broken.chuteB ? half : 0,
+  };
+}
+
+function fuelFlow(p: Plant): number {
+  const { feederA, feederB } = feederFlow(p);
+  return feederA + feederB;
+}
 
 /** Fuel that finds enough air to burn. The rest leaves as smoke. */
 const burning = (p: Plant): number => (p.fireLit ? Math.min(fuelFlow(p), p.air / data.airForFullFuel) : 0);
@@ -413,6 +457,7 @@ export function readPlant(p: Plant): Readings {
     airDemand: p.airDemand,
     airFlow: p.air,
     fuelFlow: fuelFlow(p),
+    feederFlow: feederFlow(p),
     fuelBinLevel: p.fuelBin,
     furnaceHeat: p.fire,
     smoke: fuelFlow(p) - burning(p),
@@ -487,8 +532,7 @@ export function stepPlant(p: Plant): Plant {
   // Making more steam than leaves raises pressure. Taking more lowers it.
   const pressure = Math.max(0, p.pressure + ((p.heat - steam) / data.pressureSeconds - cooling) * TICK);
   const pressureRate = (pressure - p.pressure) / TICK;
-  // One fan pushes air in and the other pulls it out, so it takes both.
-  const airTarget = p.running.airFan && p.running.exhaustFan ? p.airDemand : 0;
+  const airTarget = fansOn(p) ? p.airDemand : 0;
   // Two delays in a row, so new fuel barely shows at first.
   const fire = settle(p.fire, heatMade(p), data.fireSeconds);
   const fireLit = p.fireLit && fire >= data.fireOutBelow;
@@ -506,7 +550,9 @@ export function stepPlant(p: Plant): Plant {
     running: fireLit ? p.running : { ...p.running, feederA: false, feederB: false },
     purgeTicks: purging ? Math.min(PURGE_TICKS, p.purgeTicks + 1) : 0,
     steamValve: travel(p.steamValve, steamValveTarget(p), data.steamValveSeconds),
-    feedwaterValve: travel(p.feedwaterValve, p.feedwaterDemand, data.feedwaterValveSeconds),
+    feedwaterValve: p.broken.feedwaterValve
+      ? p.feedwaterValve
+      : travel(p.feedwaterValve, p.feedwaterDemand, data.feedwaterValveSeconds),
     fire,
     heat: settle(p.heat, p.fire, data.heatSeconds),
     pressure,

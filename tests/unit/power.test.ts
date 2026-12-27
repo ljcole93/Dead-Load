@@ -58,7 +58,10 @@ test('a blackout trips the boiler, which stays tripped until the power is back',
   expect(whyNot(dark, 'resetBoiler')).toMatch(/no power/);
   expect(resetBoiler(dark)).toBe(dark);
   const live = startMachine(dark, 'backupGenerator');
-  expect(readPlant(resetBoiler(live)).boilerTripped).toBe(false);
+  // The fans stopped with the power, and the boiler can't be reset without a draft.
+  expect(whyNot(live, 'resetBoiler')).toMatch(/draft/);
+  const drafty = startMachine(startMachine(live, 'airFan'), 'exhaustFan');
+  expect(readPlant(resetBoiler(drafty)).boilerTripped).toBe(false);
 });
 
 test('losing power with no fire lit trips nothing', () => {
