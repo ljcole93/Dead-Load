@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   closeBreaker,
+  coldPlant,
   lightFire,
   type Plant,
   readPlant,
@@ -44,7 +45,10 @@ const backInService = (p: Plant): boolean => readPlant(p).fireLit && readPlant(p
 /** Presses every step as soon as the plant allows it, and keeps the drum level steady. */
 function operate(p: Plant): Plant {
   const now = readPlant(p);
-  for (const machine of ['airFan', 'exhaustFan', 'conveyor', 'backupGenerator'] as const) p = startMachine(p, machine);
+  // The backup generator goes first, or the rest are refused.
+  for (const machine of ['backupGenerator', 'airFan', 'exhaustFan', 'feedPumpA', 'conveyor'] as const) {
+    p = startMachine(p, machine);
+  }
   p = lightFire(startPurge(setAir(resetTurbine(resetBoiler(p)), 0.8)));
   p = setFuel(startMachine(startMachine(p, 'feederA'), 'feederB'), 0.5);
   p = setFeedwater(p, now.steamFlow + 4 * (0.5 - now.drumLevel));
@@ -57,6 +61,8 @@ function operate(p: Plant): Plant {
 const STEPS: Record<Step, (p: Plant) => Plant> = {
   airFan: (p) => startMachine(p, 'airFan'),
   exhaustFan: (p) => startMachine(p, 'exhaustFan'),
+  feedPumpA: (p) => startMachine(p, 'feedPumpA'),
+  feedPumpB: (p) => startMachine(p, 'feedPumpB'),
   conveyor: (p) => startMachine(p, 'conveyor'),
   feederA: (p) => startMachine(p, 'feederA'),
   feederB: (p) => startMachine(p, 'feederB'),
@@ -77,6 +83,7 @@ const MISTAKES: ((p: Plant) => Plant)[] = [
   (p) => setAir(p, 0),
   (p) => setAir(p, 1),
   (p) => stopMachine(p, 'airFan'),
+  (p) => stopMachine(p, 'feedPumpA'),
   (p) => stopMachine(p, 'feederB'),
   (p) => stopMachine(p, 'conveyor'),
   (p) => stopMachine(p, 'backupGenerator'),
@@ -169,6 +176,8 @@ test('a quick operator is back within a minute while hot, and within three from 
   const out = setFeedwater(tripTurbine(tripBoiler(runningPlant(0.6))), 0);
   expect(secondsUntil(run(out, 30), backInService, operate)).toBeLessThan(60);
   expect(secondsUntil(run(out, 3600), backInService, operate)).toBeLessThan(180);
+  // Dark as well, which adds the backup generator, the fans and the feed pump.
+  expect(secondsUntil(coldPlant(), backInService, operate)).toBeLessThan(180);
 });
 
 test('a refused step changes nothing, whatever state the plant is in', () => {

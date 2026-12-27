@@ -9,6 +9,7 @@
   "heatSeconds": 8,
   "swellSize": 11,
   "fireSwell": 0.4,
+  "warmSwell": 0.15,
   "swellSeconds": 3,
   "steamValveSeconds": 5,
   "feedwaterValveSeconds": 5,
@@ -37,5 +38,7 @@
   "dialTurnsPerSecond": 10,
   "matchSpeed": 0.03,
   "matchTurn": 0.1,
-  "stationUse": 0.05
+  "stationUse": 0.05,
+  "batterySeconds": 300,
+  "batteryChargeSeconds": 600
 }

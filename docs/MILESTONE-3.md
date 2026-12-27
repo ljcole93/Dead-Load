@@ -90,9 +90,17 @@ Starting numbers, to be tuned:
 - A step taken too early is refused, and the plant says why.
 - **Done when:** behaviors 9, 10, 12 and 37 pass.
 
-### 5. Station power and cold start
+### 5. Station power and cold start (done)
 - Check: tests alone.
 - Batteries, the backup generator, and what each machine needs to run.
+- Fans, feed pumps, feeders and the conveyor need the station's supply. The
+  backup generator holds it up, or the plant does while it makes more than the
+  station uses.
+- Losing the supply stops every machine and trips a lit boiler. Machines stay
+  stopped until the player starts them again.
+- The batteries only run the gauges and emergency lamps. The backup generator
+  starts by hand even when they are flat.
+- A purge needs a feed pump running, so the boiler always has water before fire.
 - **Done when:** behaviors 13, 35 and 38 pass.
 
 ### 6. Level controller and wear
