@@ -1,9 +1,15 @@
 import './ui/style.css';
+import boardData from './data/board.json' with { type: 'json' };
 import night from './data/night.json' with { type: 'json' };
 import resolution from './data/resolution.json' with { type: 'json' };
+import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
+import { readPlant, stepPlant } from './sim/plant.ts';
 import { SHUT_VALVE, startTurning, stepValve, stopTurning, valvePosition } from './sim/valve.ts';
+import { createBoard } from './ui/board.ts';
 import { createFrameCounter, createSliders, createStaminaBar, createUseButton, createValveGauge, setUpFullScreen, setUpTestMenu } from './ui/controls.ts';
 import { find } from './ui/find.ts';
+import { createHandheld } from './ui/handheld.ts';
+import { createTestPlant, startingPlant } from './ui/testPlant.ts';
 import { createTouch } from './ui/touch.ts';
 import { SHUT, type Door, doorInReach, doorSolids, stepDoor } from './world/doors.ts';
 import { STATION } from './world/layout.ts';
@@ -20,7 +26,8 @@ const canvas = find<HTMLCanvasElement>('view');
 const query = new URLSearchParams(location.search);
 const overhead = query.has('overhead') ? Number(query.get('level') ?? 0) : undefined;
 document.body.classList.toggle('overhead', overhead !== undefined);
-const { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START, VALVE } = STATION;
+const { DOORS, DOOR_SECONDS, EQUIPMENT, FLOORS, SOLIDS, START, VALVE } = STATION;
+const BOARD = EQUIPMENT.find((e) => e.name === 'Board')!;
 
 const view = createView(canvas, overhead);
 const touch = createTouch(canvas, find('stick'), find('knob'));
@@ -28,8 +35,8 @@ const settings = createSliders();
 const countFrame = createFrameCounter(find('fps'));
 const showStamina = createStaminaBar(find('stamina'), find('staminaFill'));
 setUpFullScreen(find<HTMLButtonElement>('fullscreen'));
-setUpTestMenu(find('fps'), find('sliders'));
-const menu = find('sliders');
+const menu = find('testMenu');
+setUpTestMenu(find('fps'), menu);
 const stats = find('stats');
 // Add ?sharp to the address to hold full resolution, for taking pictures.
 const sharp = query.has('sharp');
@@ -38,7 +45,9 @@ let drawn = FULL_RESOLUTION;
 let walker: Walker = { ...START, pitch: 0 };
 let stamina = FULL_STAMINA;
 let doors: Door[] = DOORS.map(() => SHUT);
-let reachable: number | 'valve' | undefined;
+/** What the Use button would work: a door by its number, the valve or the board. */
+type Usable = number | 'valve' | 'board';
+let reachable: Usable | undefined;
 let valve = SHUT_VALVE;
 let valveBefore = valve;
 /** Set while the player's hands are on the valve. */
@@ -46,23 +55,57 @@ let work: Work | undefined;
 // The simulation moves in fixed ticks. This is time not yet given to it.
 const TICK = 1 / night.ticksPerSecond;
 let owed = 0;
+let plant = startingPlant();
+let alarms = NO_ALARMS;
+let atBoard = false;
+/** Ticks until the gauges are read again. */
+let untilSample = 0;
+const showHandheld = createHandheld(find('handheld'));
+const board = createBoard(find('board'), find('fps'), () => (alarms = acknowledge(alarms)), leaveBoard);
+createTestPlant(find('testPlant'), (action) => (plant = action(plant)));
+
+function openBoard(): void {
+  atBoard = true;
+  // A thumb still on the stick must not keep walking.
+  touch.release();
+  board.open();
+  board.show(readPlant(plant), alarms);
+}
+/** The player taps to leave. Anything that reaches them there can call this too. */
+function leaveBoard(): void {
+  atBoard = false;
+  board.close();
+}
 const showValve = createValveGauge(find('valve'), find('valveLabel'), find('valveFill'));
 const showUse = createUseButton(find<HTMLButtonElement>('use'), () => {
   if (reachable === 'valve') {
     valve = startTurning(valve);
     work = startWork(walker, VALVE);
     reachable = undefined;
+  } else if (reachable === 'board') {
+    openBoard();
   } else if (reachable !== undefined) {
     doors = doors.map((door, i) => (i === reachable ? { ...door, open: !door.open } : door));
   }
 });
 
-/** The door or valve the Use button would work, whichever is nearer. */
-function inReach(): number | 'valve' | undefined {
+/** Whatever the Use button would work, the nearest if there are several. */
+function inReach(): Usable | undefined {
   const door = doorInReach(walker, DOORS, doors, SOLIDS);
-  const toValve = reachTo(walker, VALVE, SOLIDS);
-  if (toValve === undefined) return door;
-  return door !== undefined && reachTo(walker, DOORS[door]!, SOLIDS)! < toValve ? door : 'valve';
+  let nearest: Usable | undefined = door;
+  let distance = door === undefined ? Infinity : reachTo(walker, DOORS[door]!, SOLIDS)!;
+  for (const [name, at] of [['valve', VALVE], ['board', BOARD]] as const) {
+    const to = reachTo(walker, at, SOLIDS) ?? Infinity;
+    if (to < distance) [nearest, distance] = [name, to];
+  }
+  return nearest;
+}
+
+function useLabel(): string | undefined {
+  if (reachable === undefined) return undefined;
+  if (reachable === 'valve') return valve.opening ? 'Open valve' : 'Close valve';
+  if (reachable === 'board') return 'Read board';
+  return doors[reachable]!.open ? 'Shut door' : 'Open door';
 }
 let last = performance.now();
 
@@ -103,19 +146,22 @@ function frame(now: number): void {
   for (owed += seconds; owed >= TICK; owed -= TICK) {
     valveBefore = valve;
     valve = stepValve(valve);
+    plant = stepPlant(plant);
+    alarms = stepAlarms(alarms, readPlant(plant));
+    if (untilSample-- > 0) continue;
+    untilSample = night.ticksPerSecond / boardData.samplesPerSecond - 1;
+    const now = readPlant(plant);
+    board.record(now);
+    board.show(now, alarms);
+    showHandheld(now, alarms);
   }
   if (!valve.turning) work = undefined;
   // Drawn between the last two ticks, so the wheel turns smoothly.
   const was = valvePosition(valveBefore);
   const open = was + (valvePosition(valve) - was) * (owed / TICK);
 
-  reachable = work ? undefined : inReach();
-  showUse(
-    reachable === undefined ? undefined
-    : reachable === 'valve' ? (valve.opening ? 'Open valve' : 'Close valve')
-    : doors[reachable]!.open ? 'Shut door'
-    : 'Open door',
-  );
+  reachable = work || atBoard ? undefined : inReach();
+  showUse(useLabel());
   showValve(work || reachable === 'valve' ? open : undefined);
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);

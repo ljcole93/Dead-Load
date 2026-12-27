@@ -3,6 +3,10 @@
   --panel: rgb(16 23 26 / 75%);
   --line: #56646a;
   --text: #dfe6e3;
+  --dim: #a3b0b3;
+  /* Only for alarms and warnings. */
+  --red: #c42f1f;
+  --amber: #f0a81c;
 }
 
 * {
@@ -64,6 +68,7 @@ body {
   touch-action: manipulation;
 }
 
+/* Over the handheld, to stay clear of the Use button. */
 #sliders {
   top: calc(env(safe-area-inset-top) + 8px);
   right: calc(env(safe-area-inset-right) + 8px);
@@ -72,6 +77,33 @@ body {
   align-items: center;
   gap: 0 8px;
   padding: 4px 10px;
+  background: #10171a;
+}
+
+#testPlant {
+  top: calc(env(safe-area-inset-top) + 72px);
+  left: calc(env(safe-area-inset-left) + 8px);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 306px;
+  padding: 6px;
+}
+
+.press {
+  min-height: 44px;
+  padding: 0 4px;
+  background: #2b373c;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  touch-action: none;
+}
+
+.press:active {
+  background: var(--line);
 }
 
 #sliders input {
@@ -163,13 +195,292 @@ body {
   background: rgb(223 230 227 / 55%);
 }
 
+.label {
+  color: var(--dim);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+#handheld {
+  top: calc(env(safe-area-inset-top) + 8px);
+  right: calc(env(safe-area-inset-right) + 8px);
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  height: 54px;
+  padding: 5px 5px 5px 12px;
+  pointer-events: none;
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 58px;
+}
+
+#handheld .alarm {
+  width: 122px;
+}
+
+/* An alarm window: dark until its alarm comes on, and flashing until someone
+   acknowledges it. */
+.alarm {
+  --color: var(--amber);
+  --ink: #17130a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 0;
+  padding: 2px 8px;
+  overflow: hidden;
+  background: #1a2226;
+  border: 2px solid #34424a;
+  border-radius: 6px;
+  color: var(--dim);
+  font-size: 0.875rem;
+  line-height: 1.15;
+}
+
+.alarm.red {
+  --color: var(--red);
+  --ink: #fff;
+}
+
+.alarm.lit {
+  background: var(--color);
+  border-color: var(--color);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.alarm.sounding {
+  animation: flash 0.8s steps(1) infinite;
+}
+
+@keyframes flash {
+  50% {
+    background: #1a2226;
+    color: var(--text);
+  }
+}
+
+/* It stays on the window even after the alarm itself goes out. */
+.first {
+  display: none;
+  flex: none;
+  padding: 2px 6px;
+  background: #fff;
+  border-radius: 4px;
+  color: #17130a;
+  font-size: 0.8125rem;
+}
+
+.isFirst .first {
+  display: block;
+}
+
+#board {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 306px;
+  gap: 6px;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px)
+    calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
+  /* The room still shows through, dimly. */
+  background: rgb(9 13 15 / 40%);
+  touch-action: none;
+}
+
+.panel {
+  background: rgb(16 23 26 / 68%);
+  border: 1px solid #34424a;
+  border-radius: 6px;
+}
+
+.trends {
+  display: grid;
+  grid-template-rows: 1.6fr 1fr 1fr;
+  gap: 6px;
+  min-height: 0;
+}
+
+.trend {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 0 10px;
+}
+
+.trend .value {
+  font-size: 2.125rem;
+}
+
+.chart {
+  position: relative;
+  min-height: 0;
+  margin: 4px 4px 4px 0;
+}
+
+.chart canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.chart span {
+  position: absolute;
+  left: 4px;
+  color: var(--dim);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.chart .top {
+  top: 2px;
+}
+
+.chart .bottom {
+  bottom: 2px;
+}
+
+.chart .time {
+  top: 2px;
+  right: 12px;
+  left: auto;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.alarms {
+  display: grid;
+  flex: 1;
+  grid-auto-flow: column;
+  grid-template: repeat(4, minmax(0, 1fr)) / 1fr 1fr;
+  gap: 6px;
+  min-height: 0;
+}
+
+.alarms .press {
+  min-height: 0;
+  font-weight: 600;
+}
+
+.bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.town {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 4px 10px;
+}
+
+.town .value {
+  grid-row: span 2;
+}
+
+.gauges {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px 6px;
+}
+
+.bar {
+  height: 4px;
+  margin-top: 3px;
+  overflow: hidden;
+  background: #34424a;
+  border-radius: 2px;
+}
+
+.fill {
+  height: 100%;
+  background: var(--text);
+}
+
+/* At the board only the board is on screen, with the test menu's plant buttons
+   over the alarms if they were left open. */
+body.atBoard > .hud,
+body.atBoard #sliders {
+  visibility: hidden;
+}
+
+body.atBoard #testPlant {
+  top: calc(env(safe-area-inset-top) + 8px);
+  right: calc(env(safe-area-inset-right) + 8px);
+  left: auto;
+  background: #10171a;
+}
+
+#board #fps {
+  position: static;
+  align-self: flex-start;
+  min-height: 0;
+  margin-top: auto;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--dim);
+}
+
+@media (max-width: 760px) {
+  #board {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+
+  .gauge {
+    padding: 4px 3px 6px;
+  }
+
+  .gauge .label {
+    font-size: 0.75rem;
+  }
+
+  .gauge .value {
+    font-size: 1.25rem;
+  }
+}
+
+#board[hidden],
+#testMenu[hidden],
 #stick[hidden],
 #stamina[hidden],
 #use[hidden],
 #valve[hidden],
-#sliders[hidden],
 body.overhead .hud,
-body.overhead #sliders,
+body.overhead #handheld,
 body.overhead #rotate {
   display: none;
 }
@@ -182,7 +493,7 @@ body.overhead #rotate {
   #rotate {
     position: fixed;
     inset: 0;
-    z-index: 1;
+    z-index: 6;
     display: grid;
     place-items: center;
     background: #14181b;
@@ -192,6 +503,7 @@ body.overhead #rotate {
   #fullscreen {
     top: 60%;
     left: 50%;
+    z-index: 7;
     translate: -50% 0;
   }
 }

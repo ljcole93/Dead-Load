@@ -122,6 +122,8 @@ export interface Readings {
   stationPowered: boolean;
   /** Runs the gauges and emergency lamps in the dark. Nothing needs it to start. */
   batteryCharge: number;
+  /** False once the station is dark and its batteries are flat too. The board and the handheld then show nothing. */
+  gaugesLive: boolean;
   generatorOutput: number;
   /** What the town gets once the station has taken its own share. */
   townPower: number;
@@ -471,6 +473,7 @@ export function readPlant(p: Plant): Readings {
     turbineTripped: p.turbineTripped,
     stationPowered: stationPowered(p),
     batteryCharge: p.battery,
+    gaugesLive: stationPowered(p) || p.battery > 0,
     generatorOutput: generatorOutput(p),
     townPower: townPower(p),
     powerSent: p.powerSent,
