@@ -34,7 +34,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 - Pushing the left stick past its edge sprints at 5 m/s, mostly forward only.
   Easing back returns to a walk.
 - A stamina bar appears when it isn't full. Sprint lasts 6 seconds and refills
-  in 10. If emptied, there is no sprint until it is 25% full.
+  in 10. If emptied, there is no sprint until it is full again.
 - Test sliders for sprint speed and stamina length.
 - **Done when:** you can sprint and ease back to a walk without doing either by
   accident, and report the slider numbers you like.

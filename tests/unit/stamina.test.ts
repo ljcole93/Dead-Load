@@ -30,11 +30,11 @@ test('an empty bar is full again after 10 seconds', () => {
   expect(run(empty, false, 10).stamina).toEqual(FULL_STAMINA);
 });
 
-test('once emptied there is no sprint until the bar is a quarter full', () => {
-  const early = run(empty, true, 2.4);
+test('once emptied there is no sprint until the bar is full again', () => {
+  const early = run(empty, true, 9.9);
   expect(early.sprinted).toBe(0);
   expect(early.stamina.spent).toBe(true);
-  const recovered = run(empty, false, 2.5).stamina;
+  const recovered = run(empty, false, 10).stamina;
   expect(recovered.spent).toBe(false);
   expect(run(recovered, true, 0.5).sprinted).toBeCloseTo(0.5);
 });
