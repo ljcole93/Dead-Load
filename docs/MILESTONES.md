@@ -15,8 +15,8 @@ the next starts.
 4. Siege: one enemy type, fence, doors, one weapon. Done when one night can be
    won or lost, and you want to replay it. If it isn't fun, fix that before
    adding anything.
-5. Loop: day phase, economy, town and plant upgrades, saves. Done when three
-   nights play through.
+5. Loop: day phase, economy, fuel deliveries, town and plant upgrades, saves.
+   Done when three nights play through.
 6. Android shell: the same game installed on a phone as an app. Done when saves
    survive closing it and it runs in airplane mode.
 7. Depth: the rest of the casualties, more enemies, armed guards and other crew,

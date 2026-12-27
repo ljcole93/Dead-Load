@@ -24,7 +24,7 @@ Platform:
 - Nights last 5 to 8 minutes, with pause.
 
 ## Core loop
-1. Day: repair equipment, spend scrap, assign survivors, scout for fuel.
+1. Day: repair equipment, spend scrap, assign survivors, meet the fuel truck.
 2. Night: run the plant, answer casualties and defend the station in real time.
 3. Dawn: the town pays in ammo, parts and food based on power delivered.
 4. Repeat: wear accumulates and the hordes get bigger.
@@ -44,6 +44,23 @@ station. docs/BEHAVIORS.md says how the plant must react.
 | Perimeter | Electric fence, lights, turrets, doors | Breaches, ammo shortage |
 | Crew | Operator, mechanic, guard | Fatigue, injury, loss |
 | Threats | Walkers, runners, brutes, swarms | Attacks on fence, cables, intake |
+
+## Fuel
+The plant burns chipped waste wood that the town gathers from trees, pallets and
+wrecked houses. It gets wet, jams and leaves ash.
+
+- **Delivery:** by day, a town truck comes in through the gate and drives around
+  the building to the fuel yard.
+- **How much:** the more power sent to the town the night before, the more fuel
+  arrives. There is always a minimum load, so one bad night can't leave
+  the plant with nothing to burn.
+- **Wet or dry:** loads that come in the rain go on the wet pile. The rest go on
+  the dry pile.
+- **At night:** the conveyor feeds the bin by itself and the pile shrinks, faster
+  at high load. The player only goes out to clear a jam or switch piles.
+
+The truck, the deliveries and the shrinking pile come with the day phase in
+milestone 5.
 
 ## Moving and working
 - The control room board shows the whole plant and runs most of it. It can't
@@ -71,7 +88,7 @@ An invented layout that serves the game. It must not copy any real plant.
 | Boiler house | Boiler, drum platform, feeders, fans | Level, fuel jams, leaks |
 | Pump room | Feed pumps, valves | Loss of feedwater |
 | Electrical room | Switchgear, backup generator | Blackouts, fires, power priority |
-| Fuel yard | Stock, conveyor | Outdoors and exposed |
+| Fuel yard | Dry and wet wood piles, conveyor | Outdoors and exposed |
 | Fence line | Gate, lights, fence | Defense |
 
 Every area has at least two ways in, so the player can't be trapped by one door
