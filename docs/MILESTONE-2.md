@@ -45,6 +45,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
   railings and two stairways.
 - **Done when:** you can go up one stairway, along the landing and down the
   other without falling, sticking or jolting.
+- **Passed** on the owner's phone at 120 frames a second.
 
 ### 3. Doors and the Use button
 - Use appears when the player is close to something and facing it, and says what

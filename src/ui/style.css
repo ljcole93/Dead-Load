@@ -102,6 +102,18 @@ body {
   background: var(--line);
 }
 
+#use {
+  right: calc(env(safe-area-inset-right) + 32px);
+  bottom: calc(env(safe-area-inset-bottom) + 72px);
+  min-width: 120px;
+  min-height: 64px;
+  padding: 0 20px;
+  color: inherit;
+  font: inherit;
+  font-size: 1.125rem;
+  touch-action: none;
+}
+
 #stick {
   position: fixed;
   translate: -50% -50%;
@@ -119,6 +131,7 @@ body {
 
 #stick[hidden],
 #stamina[hidden],
+#use[hidden],
 body.overhead .hud,
 body.overhead #sliders,
 body.overhead #rotate {

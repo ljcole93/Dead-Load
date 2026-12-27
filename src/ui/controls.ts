@@ -1,4 +1,4 @@
-// The frame counter, the full screen button, the tuning sliders and stamina bar.
+// The frame counter, the full screen button, the tuning sliders, stamina bar and Use button.
 import player from '../data/player.json' with { type: 'json' };
 import type { Stamina } from '../world/stamina.ts';
 import { find } from './find.ts';
@@ -53,6 +53,23 @@ export function createStaminaBar(bar: HTMLElement, fill: HTMLElement): (stamina:
     bar.hidden = level >= 1;
     bar.classList.toggle('spent', spent);
     fill.style.width = `${level * 100}%`;
+  };
+}
+
+/** Shows the button with what it would do, or hides it when there is nothing. */
+export function createUseButton(button: HTMLButtonElement, use: () => void): (label?: string) => void {
+  // A second finger gets no click while the first is down, so act on the touch.
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    use();
+  });
+  // A click with no pointer comes from a keyboard.
+  button.addEventListener('click', (e) => {
+    if (e.detail === 0) use();
+  });
+  return (label) => {
+    button.hidden = label === undefined;
+    if (label !== undefined && button.textContent !== label) button.textContent = label;
   };
 }
 
