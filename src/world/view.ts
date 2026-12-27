@@ -1,4 +1,4 @@
-// Draws the room. It reads where the player is and decides nothing.
+// Draws the map. It reads where the player is and decides nothing.
 import {
   BoxGeometry,
   BufferGeometry,
@@ -19,11 +19,26 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import player from '../data/player.json' with { type: 'json' };
-import { CELL, ROOM_DEPTH, ROOM_WIDTH, SOLIDS, START } from './layout.ts';
+import { type Rect, topAt } from './collision.ts';
+import {
+  CELL,
+  DECK_THICKNESS,
+  DECKS,
+  RAIL_THICKNESS,
+  ROOM_DEPTH,
+  ROOM_WIDTH,
+  SOLIDS,
+  STAIRS,
+  START,
+  WALL_HEIGHT,
+} from './layout.ts';
 import type { Walker } from './walker.ts';
 
-const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae };
+const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8 };
+// How tall each drawn step is, as near as the rise divides.
+const STEP_RISE = 0.2;
 const FLOOR = 0x4a4e52;
 const LINES = 0x2b2f33;
 
@@ -50,7 +65,56 @@ function floorLines(): BufferGeometry {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3));
 }
 
-/** With overhead set, looks straight down at the whole room. */
+/** A box filling a rectangle between two heights. */
+function slab(r: Rect, bottom: number, top: number): BoxGeometry {
+  const shape = new BoxGeometry(r.maxX - r.minX, top - bottom, r.maxZ - r.minZ);
+  shape.translate((r.minX + r.maxX) / 2, (bottom + top) / 2, (r.minZ + r.maxZ) / 2);
+  return shape;
+}
+
+/** Drawn steps. The feet follow a smooth slope through the middle of them. */
+function steps(stair: (typeof STAIRS)[number]): BufferGeometry[] {
+  const { along, from, to } = stair.ramp;
+  const count = Math.ceil(Math.abs(to - from) / STEP_RISE);
+  const [min, max] = along === 'x' ? [stair.minX, stair.maxX] : [stair.minZ, stair.maxZ];
+  return Array.from({ length: count }, (_, i) => {
+    const a = min + ((max - min) * i) / count;
+    const b = min + ((max - min) * (i + 1)) / count;
+    const step = along === 'x' ? { ...stair, minX: a, maxX: b } : { ...stair, minZ: a, maxZ: b };
+    const middle = topAt(stair, (step.minX + step.maxX) / 2, (step.minZ + step.maxZ) / 2);
+    return slab(step, 0, middle);
+  });
+}
+
+/** A handrail on posts, open enough to see through. */
+function railing(rail: Rect): BufferGeometry[] {
+  const t = RAIL_THICKNESS;
+  const along = rail.maxX - rail.minX > rail.maxZ - rail.minZ ? 'x' : 'z';
+  const [min, max] = along === 'x' ? [rail.minX, rail.maxX] : [rail.minZ, rail.maxZ];
+  const length = max - min;
+  const x = (rail.minX + rail.maxX) / 2;
+  const z = (rail.minZ + rail.maxZ) / 2;
+  const rise = rail.ramp ? rail.ramp.to - rail.ramp.from : 0;
+  const slope = Math.atan2(rise, length);
+  const reach = Math.hypot(length, rise);
+  const bar =
+    along === 'x' ? new BoxGeometry(reach, t, t).rotateZ(slope) : new BoxGeometry(t, t, reach).rotateX(-slope);
+  bar.translate(x, topAt(rail, x, z) - t / 2, z);
+  // A stair rail stands as high above its stairs as a landing rail does.
+  const tall = rail.ramp ? Math.min(rail.ramp.from, rail.ramp.to) : (rail.top ?? 0) - (rail.bottom ?? 0);
+  const posts = Math.ceil(length / CELL) + 1;
+  return [
+    bar,
+    ...Array.from({ length: posts }, (_, i) => {
+      const at = min + (length * i) / (posts - 1);
+      const [px, pz] = along === 'x' ? [at, z] : [x, at];
+      const top = topAt(rail, px, pz);
+      return slab({ minX: px - t / 2, maxX: px + t / 2, minZ: pz - t / 2, maxZ: pz + t / 2 }, top - tall, top);
+    }),
+  ];
+}
+
+/** With overhead set, looks straight down at the whole map. */
 export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const scene = new Scene();
@@ -71,13 +135,24 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
 
   const edge = new LineBasicMaterial({ color: LINES });
   scene.add(new LineSegments(floorLines(), edge));
-  for (const solid of SOLIDS) {
-    const shape = new BoxGeometry(solid.maxX - solid.minX, solid.height, solid.maxZ - solid.minZ);
-    const mesh = new Mesh(shape, new MeshLambertMaterial({ color: COLORS[solid.kind] ?? COLORS['box'] }));
-    mesh.position.set((solid.minX + solid.maxX) / 2, solid.height / 2, (solid.minZ + solid.maxZ) / 2);
-    mesh.add(new LineSegments(new EdgesGeometry(shape), edge));
+  // Stairs and rails are each merged into one mesh, to keep draw calls down.
+  function add(shape: BufferGeometry, color: number | undefined, outline = true): void {
+    const mesh = new Mesh(shape, new MeshLambertMaterial({ color: color ?? COLORS['box'] }));
+    if (outline) mesh.add(new LineSegments(new EdgesGeometry(shape), edge));
     scene.add(mesh);
   }
+  for (const solid of SOLIDS) {
+    if (solid.kind === 'stair' || solid.kind === 'rail') continue;
+    const bottom = solid.bottom ?? 0;
+    // From above, the tops of doorways would hide the way through.
+    if (overhead && bottom >= 2) continue;
+    add(slab(solid, bottom, solid.top ?? WALL_HEIGHT), COLORS[solid.kind]);
+  }
+  for (const deck of DECKS) {
+    add(slab(deck, (deck.top ?? 0) - DECK_THICKNESS, deck.top ?? 0), COLORS['deck']);
+  }
+  for (const stair of STAIRS) add(mergeGeometries(steps(stair)), COLORS['stair']);
+  add(mergeGeometries(SOLIDS.filter((s) => s.kind === 'rail').flatMap(railing)), COLORS['rail'], false);
 
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.05, 100);
   eye.rotation.order = 'YXZ';
@@ -100,7 +175,7 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
         eye.fov = fieldOfView;
         eye.updateProjectionMatrix();
       }
-      eye.position.set(walker.x, player.eyeHeight, walker.z);
+      eye.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eye.rotation.set(walker.pitch, walker.yaw, 0);
       renderer.render(scene, eye);
     },

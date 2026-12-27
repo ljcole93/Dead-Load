@@ -38,6 +38,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 - Test sliders for sprint speed and stamina length.
 - **Done when:** you can sprint and ease back to a walk without doing either by
   accident, and report the slider numbers you like.
+- **Passed** on the owner's phone at 120 frames a second.
 
 ### 2. Levels and stairs
 - The layout becomes grid data. A two-room test map has a raised landing,
