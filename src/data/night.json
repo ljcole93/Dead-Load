@@ -1,0 +1,6 @@
+{
+  "ticksPerSecond": 20,
+  "nightSeconds": 240,
+  "startHour": 18,
+  "endHour": 30
+}

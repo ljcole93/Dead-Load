@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": ["Bash(gh pr merge *)", "Bash(gh pr edit *)"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/lock-tests.sh\"" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "[ ! -f package.json ] || npm run -s typecheck 1>&2 || exit 2" }
+        ]
+      }
+    ]
+  }
+}
