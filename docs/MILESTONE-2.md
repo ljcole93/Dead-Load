@@ -71,7 +71,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 - **Done when:** you can walk from the control room to all four other indoor
   areas and back by a different route.
 
-### 6. The station, outdoors
+### 6. The station, outdoors (done)
 - Read docs/REFERENCES.md first and start from its suggested arrangement.
 - Fuel yard, fence line, gate and night sky.
 - **Done when:** the fence line is about 20 seconds from the control room, and

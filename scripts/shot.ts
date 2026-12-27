@@ -12,7 +12,7 @@ const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
 const url = server.resolvedUrls?.local[0];
 if (!url) throw new Error('Preview server did not start');
 
-const { ROOM_DEPTH, ROOM_WIDTH } = STATION;
+const { BOUNDS } = STATION;
 const chrome = process.env['CHROME_PATH'];
 const browser = await chromium.launch(chrome ? { executablePath: chrome } : { channel: 'chrome' });
 const errors: string[] = [];
@@ -73,7 +73,7 @@ try {
   if (Math.hypot(moved.x - start.x, moved.z - start.z) < 0.5) errors.push('The left thumb did not move');
   if (moved.yaw === start.yaw) errors.push('The right thumb did not look');
   const r = player.radius - 1e-6;
-  if (end.x < r || end.z < r || end.x > ROOM_WIDTH - r || end.z > ROOM_DEPTH - r) {
+  if (end.x < BOUNDS.minX + r || end.z < BOUNDS.minZ + r || end.x > BOUNDS.maxX - r || end.z > BOUNDS.maxZ - r) {
     errors.push(`The player left the map: ${end.x}, ${end.z}`);
   }
   console.log(
@@ -233,8 +233,23 @@ try {
   if ((await use.textContent()) !== 'Close valve') errors.push('An open valve did not offer to close');
   console.log(`Left the valve ${Math.round(left * 100)}% open, came back and opened it fully.`);
 
-  // And home by the other stair.
-  await visit('control room again', 4, [26, 4], [30, 4], [30, 8], [30, 16], [30, 19], [26, 19], [24.5, 23.5]);
+  // Out of the turbine hall's east door to the gate, and look up at the sky.
+  await visit('gate yard', 0, [26, 4], [30, 4], [30, 8], [43, 8], [43, 15], [48, 15], [62, 15]);
+  await picture('gate', 72, 15);
+  await send('touchStart', [430, 300]);
+  await send('touchMove', [430, 160]);
+  await send('touchEnd');
+  await walker.waitForTimeout(100);
+  await walker.screenshot({ path: 'shots/night-sky.png' });
+  await send('touchStart', [430, 160]);
+  await send('touchMove', [430, 300]);
+  await send('touchEnd');
+  await visit('north fence', 0, [62, -8]);
+  await picture('fence', 30, -12);
+  // Round the north side to the fuel yard, then home through the boiler house.
+  await visit('fuel yard', 0, [-8, -8], [-8, 15]);
+  await picture('fuel-yard', 0, 12);
+  await visit('control room again', 4, [-3, 15], [2, 15], [6, 15], [14, 15], [14, 7], [17, 7], [21, 7], [21, 12], [21, 17], [24.5, 23.5]);
   await walker.close();
 
   for (const [name, level] of [['ground', 0], ['upper', 4], ['drum', 8]] as const) {

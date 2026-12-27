@@ -1,8 +1,11 @@
 {
   "cellMetres": 1,
-  "width": 45,
-  "depth": 30,
+  "x": -16,
+  "z": -12,
+  "width": 88,
+  "depth": 54,
   "wallHeight": 11,
+  "fence": { "height": 2.4, "postMetres": 3, "gate": { "x": 72, "z": 13, "length": 4 } },
   "deckThickness": 0.2,
   "railHeight": 1.1,
   "railThickness": 0.1,
@@ -16,9 +19,22 @@
     {"name": "Pump room", "x": 16, "z": 0, "w": 12, "d": 14, "height": 0},
     {"name": "Electrical room", "x": 16, "z": 15, "w": 12, "d": 15, "height": 0},
     {"name": "Boiler house", "x": 0, "z": 0, "w": 15, "d": 30, "height": 0},
-    {"name": "Drum platform", "x": 2, "z": 4, "w": 6, "d": 21, "height": 8}
+    {"name": "Drum platform", "x": 2, "z": 4, "w": 6, "d": 21, "height": 8},
+    {"name": "Fuel yard", "x": -16, "z": -1, "w": 15, "d": 32, "height": 0},
+    {"name": "Gate yard", "x": 46, "z": -1, "w": 26, "d": 32, "height": 0}
+  ],
+  "roofs": [
+    {"x": -1, "z": -1, "w": 47, "d": 32}
   ],
   "walls": [
+    {"x": -1, "z": -1, "w": 1, "d": 15},
+    {"x": -1, "z": 14, "w": 1, "d": 2, "bottom": 2.3},
+    {"x": -1, "z": 16, "w": 1, "d": 15},
+    {"x": 45, "z": -1, "w": 1, "d": 15},
+    {"x": 45, "z": 14, "w": 1, "d": 2, "bottom": 2.3},
+    {"x": 45, "z": 16, "w": 1, "d": 15},
+    {"x": 0, "z": -1, "w": 45, "d": 1},
+    {"x": 0, "z": 30, "w": 45, "d": 1},
     {"x": 15, "z": 0, "w": 1, "d": 2},
     {"x": 15, "z": 2, "w": 1, "d": 2, "bottom": 2.3},
     {"x": 15, "z": 4, "w": 1, "d": 2},
@@ -47,6 +63,8 @@
     {"x": 28, "z": 29, "w": 1, "d": 1, "bottom": 3.8}
   ],
   "doors": [
+    {"x": -1, "z": 14, "along": "z", "length": 2, "bottom": 0, "top": 2.3, "slides": 1},
+    {"x": 45, "z": 14, "along": "z", "length": 2, "bottom": 0, "top": 2.3, "slides": 1},
     {"x": 15, "z": 2, "along": "z", "length": 2, "bottom": 0, "top": 2.3, "slides": 1},
     {"x": 28, "z": 3, "along": "z", "length": 2, "bottom": 0, "top": 2.3, "slides": 1},
     {"x": 23, "z": 14, "along": "x", "length": 2, "bottom": 0, "top": 2.3, "slides": 1},
