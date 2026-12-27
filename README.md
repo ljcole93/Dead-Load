@@ -5,8 +5,6 @@ zombie apocalypse while holding the fence. In development.
 
 All plant values are fictional.
 
-## ▶ [Play the latest build](https://ljcole93.github.io/Dead-Load/)
-
 ```
 npm ci
 npm run dev
