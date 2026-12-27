@@ -1,8 +1,9 @@
 import './ui/style.css';
-import { createFrameCounter, createSliders, createStaminaBar, setUpFullScreen } from './ui/controls.ts';
+import { createFrameCounter, createSliders, createStaminaBar, createUseButton, setUpFullScreen } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createTouch } from './ui/touch.ts';
-import { FLOORS, SOLIDS, START } from './world/layout.ts';
+import { SHUT, type Door, doorInReach, doorSolids, stepDoor } from './world/doors.ts';
+import { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START } from './world/layout.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
 import { createView } from './world/view.ts';
 import { type Walker, look, move } from './world/walker.ts';
@@ -21,6 +22,12 @@ setUpFullScreen(find<HTMLButtonElement>('fullscreen'));
 
 let walker: Walker = { ...START, pitch: 0 };
 let stamina = FULL_STAMINA;
+let doors: Door[] = DOORS.map(() => SHUT);
+let reachable: number | undefined;
+const showUse = createUseButton(find<HTMLButtonElement>('use'), () => {
+  if (reachable === undefined) return;
+  doors = doors.map((door, i) => (i === reachable ? { ...door, open: !door.open } : door));
+});
 let last = performance.now();
 
 function resize(): void {
@@ -41,9 +48,13 @@ function frame(now: number): void {
   const { dx, dy } = touch.takeLook();
   walker = look(walker, dx, dy, settings.lookSpeed);
   const input = { stick: touch.stick(), sprint: touch.sprint() };
-  ({ walker, stamina } = move(walker, stamina, input, settings, seconds, SOLIDS, FLOORS));
+  doors = doors.map((door) => stepDoor(door, seconds, DOOR_SECONDS));
+  const solids = [...SOLIDS, ...doorSolids(DOORS, doors)];
+  ({ walker, stamina } = move(walker, stamina, input, settings, seconds, solids, FLOORS));
+  reachable = doorInReach(walker, DOORS, doors, SOLIDS);
+  showUse(reachable === undefined ? undefined : doors[reachable]!.open ? 'Shut door' : 'Open door');
   showStamina(stamina);
-  view.draw(walker, settings.fieldOfView);
+  view.draw(walker, settings.fieldOfView, doors);
   countFrame(now);
   requestAnimationFrame(frame);
 }

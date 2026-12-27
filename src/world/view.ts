@@ -22,10 +22,12 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
+import type { Door } from './doors.ts';
 import {
   CELL,
   DECK_THICKNESS,
   DECKS,
+  DOORS,
   RAIL_THICKNESS,
   ROOM_DEPTH,
   ROOM_WIDTH,
@@ -36,14 +38,14 @@ import {
 } from './layout.ts';
 import type { Walker } from './walker.ts';
 
-const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8 };
+const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885 };
 // How tall each drawn step is, as near as the rise divides.
 const STEP_RISE = 0.2;
 const FLOOR = 0x4a4e52;
 const LINES = 0x2b2f33;
 
 export interface View {
-  draw(walker: Walker, fieldOfView: number): void;
+  draw(walker: Walker, fieldOfView: number, doors: readonly Door[]): void;
   resize(width: number, height: number, pixelRatio: number): void;
   counts(): { calls: number; triangles: number };
 }
@@ -136,10 +138,11 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   const edge = new LineBasicMaterial({ color: LINES });
   scene.add(new LineSegments(floorLines(), edge));
   // Stairs and rails are each merged into one mesh, to keep draw calls down.
-  function add(shape: BufferGeometry, color: number | undefined, outline = true): void {
+  function add(shape: BufferGeometry, color: number | undefined, outline = true): Mesh {
     const mesh = new Mesh(shape, new MeshLambertMaterial({ color: color ?? COLORS['box'] }));
     if (outline) mesh.add(new LineSegments(new EdgesGeometry(shape), edge));
     scene.add(mesh);
+    return mesh;
   }
   for (const solid of SOLIDS) {
     if (solid.kind === 'stair' || solid.kind === 'rail') continue;
@@ -153,6 +156,7 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   }
   for (const stair of STAIRS) add(mergeGeometries(steps(stair)), COLORS['stair']);
   add(mergeGeometries(SOLIDS.filter((s) => s.kind === 'rail').flatMap(railing)), COLORS['rail'], false);
+  const leaves = DOORS.map((door) => add(slab(door, door.bottom, door.top), COLORS['door']));
 
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.05, 100);
   eye.rotation.order = 'YXZ';
@@ -169,7 +173,11 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   }
 
   return {
-    draw(walker, fieldOfView) {
+    draw(walker, fieldOfView, doors) {
+      DOORS.forEach((doorway, i) => {
+        const amount = doors[i]?.amount ?? 0;
+        leaves[i]?.position.set(doorway.slide.x * amount, 0, doorway.slide.z * amount);
+      });
       if (overhead) return renderer.render(scene, top);
       if (eye.fov !== fieldOfView) {
         eye.fov = fieldOfView;

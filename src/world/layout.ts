@@ -1,6 +1,7 @@
 // Turns the grid data into solids to bump into and floors to stand on.
 import map from '../data/map.json' with { type: 'json' };
 import type { Ramp, Rect } from './collision.ts';
+import type { Doorway } from './doors.ts';
 
 export interface Block extends Rect {
   kind: 'wall' | 'box' | 'pillar' | 'stair' | 'rail';
@@ -30,6 +31,7 @@ function strip(x: number, z: number, along: 'x' | 'z', length: number): Rect {
     : { minX: x * CELL - half, maxX: x * CELL + half, minZ: z * CELL, maxZ: (z + length) * CELL };
 }
 
+export const DOOR_SECONDS = map.doorSeconds;
 export const ROOM_WIDTH = map.width * CELL;
 export const ROOM_DEPTH = map.depth * CELL;
 
@@ -39,6 +41,24 @@ export const STAIRS: readonly (Rect & { ramp: Ramp })[] = map.stairs.map((s) => 
   ...rect(s),
   ramp: { along: s.along as Ramp['along'], from: s.from, to: s.to },
 }));
+
+/** Each door stands across the middle of its cell. */
+export const DOORS: readonly Doorway[] = map.doors.map((d) => {
+  const half = map.doorThickness / 2;
+  const alongZ = d.along === 'z';
+  const across = ((alongZ ? d.x : d.z) + 0.5) * CELL;
+  const start = (alongZ ? d.z : d.x) * CELL;
+  const end = start + d.length * CELL;
+  const travel = d.slides * d.length * CELL;
+  return {
+    ...(alongZ
+      ? { minX: across - half, maxX: across + half, minZ: start, maxZ: end }
+      : { minX: start, maxX: end, minZ: across - half, maxZ: across + half }),
+    bottom: d.bottom,
+    top: d.top,
+    slide: alongZ ? { x: 0, z: travel } : { x: travel, z: 0 },
+  };
+});
 
 /** Everywhere feet can be: the ground, the landings and the stairs. */
 export const FLOORS: readonly Rect[] = [

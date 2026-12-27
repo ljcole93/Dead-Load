@@ -149,6 +149,39 @@ try {
   await turn(60);
   await climber.screenshot({ path: 'shots/landing.png' });
   await turn(-60);
+  // The landing door is shut. Walk into it, then open it with a second finger
+  // while the first is still pushing.
+  const use = climber.locator('#use');
+  await forwardUntil(`${where}.x > 7`);
+  await climber.screenshot({ path: 'shots/door.png' });
+  await send('touchStart', [150, 300]);
+  await send('touchMove', [150, 245]);
+  await climber.waitForFunction(`${where}.x > 8.05`, undefined, { timeout: 30000 });
+  await climber.waitForTimeout(500);
+  if ((await state(climber)).x > 8.1) errors.push('Walked through a shut door');
+  const box = await use.boundingBox();
+  if (!box) throw new Error('No Use button at the door');
+  const first = { id: 1, x: 150, y: 245 };
+  const second = { id: 2, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await hand.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first, second] });
+  await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [second] });
+  // Stop close enough to reach back to the door.
+  await climber.waitForFunction(`${where}.x > 9.3`, undefined, { polling: 'raf', timeout: 30000 });
+  await send('touchEnd');
+  // Turn round, shut it behind, and turn back.
+  // Two drags, since one of 180 degrees would run off the screen.
+  await turn(90);
+  await turn(90);
+  if (!(await use.isVisible()) || (await use.textContent()) !== 'Shut door') {
+    throw new Error(`No Shut door button behind: ${JSON.stringify(await state(climber))}`);
+  }
+  await climber.screenshot({ path: 'shots/open.png' });
+  await use.tap();
+  await climber.waitForTimeout(700);
+  await climber.screenshot({ path: 'shots/shut.png' });
+  if ((await use.textContent()) !== 'Open door') errors.push('The door did not shut');
+  await turn(-90);
+  await turn(-90);
   await forwardUntil(`${where}.x > 13.4`);
   const top = await state(climber);
   await turn(90);
@@ -166,7 +199,7 @@ try {
   await above.screenshot({ path: 'shots/overhead.png' });
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });
-  console.log('Saved room, walking, sprinting, spent, refilling, stairs, landing, overhead and portrait pictures in shots/');
+  console.log('Saved room, walking, sprinting, spent, refilling, stairs, landing, door, open, shut, overhead and portrait pictures in shots/');
 } finally {
   await browser.close();
   await server.close();
