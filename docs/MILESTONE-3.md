@@ -82,12 +82,13 @@ Starting numbers, to be tuned:
 ### 4. Trips and restarts
 - Check: tests alone.
 - Boiler and turbine trips, stored heat, and hot and cold restarts.
-- **Done when:** behaviors 9, 10 and 12 pass.
+- A step taken too early is refused, and the plant says why.
+- **Done when:** behaviors 9, 10, 12 and 37 pass.
 
 ### 5. Station power and cold start
 - Check: tests alone.
 - Batteries, the backup generator, and what each machine needs to run.
-- **Done when:** behaviors 13 and 35 pass.
+- **Done when:** behaviors 13, 35 and 38 pass.
 
 ### 6. Level controller and wear
 - Check: tests alone.
@@ -110,14 +111,16 @@ Starting numbers, to be tuned:
 - The plant runs inside the game. The board shows gauges, trends, alarms and the
   power sent to the town. The handheld is a small strip that is always on
   screen.
+- Alarms flash until acknowledged, and the first one in a trip is marked. Task 15
+  gives them their sound. Build only the ones whose system exists.
 - Sessions start running until task 12 makes a cold start possible.
 - **Done when:** you can read every gauge at arm's length and see swell and
-  shrink happen.
+  shrink happen, and behaviors 39 and 40 pass.
 
 ### 9. Running the plant
 - Check: phone.
 - Fuel, air, feedwater and load, plus pumps, fans, feeders, purge, light and
-  trip buttons.
+  trip buttons. A refused step shows its reason.
 - **Done when:** you can change load, trip the boiler and relight it from the
   board without pressing the wrong thing.
 

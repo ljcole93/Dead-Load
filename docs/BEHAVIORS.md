@@ -2,7 +2,8 @@
 
 How the plant must react, in plain sentences. Each one becomes a locked test in
 `tests/behavior` when its milestone builds it, with the sentence as the test's
-name. This list is open: the owner adds to it at any time.
+name. This list is open: the owner adds to it at any time. Numbers never change,
+so a new entry takes the next free one wherever it sits.
 
 - Cause and effect only. All numbers, equipment and layout are invented.
 - Test the plant with automatic control off where control would hide the effect.
@@ -37,6 +38,9 @@ name. This list is open: the owner adds to it at any time.
 12. A hot restart is quicker than a cold one, so a fast fix is rewarded.
 13. With the plant off and no backup power, the station goes dark and needs a
     black start.
+37. A step taken too early is refused with a reason and never breaks the plant.
+    A trip can't be reset while its cause is still there. The breaker is the one
+    exception: closing it out of step isn't refused (6).
 
 ## The old plant and the town (milestone 3)
 
@@ -48,6 +52,27 @@ name. This list is open: the owner adds to it at any time.
     fans and feed pump, purge, fire, pressure, turbine, breaker, town.
 36. The town has power only while the plant is sending it, and goes dark the
     moment the turbine trips.
+38. Water swells as the boiler warms, so drum level climbs on its own during a
+    cold start.
+
+## Alarms (milestone 3)
+
+39. The first alarm in a trip is marked and stays marked until the trip is
+    reset, so the player can work out the cause.
+40. An alarm keeps sounding until it is acknowledged, and stays lit until the
+    problem is gone.
+
+Red means act now. Amber means find out why. Each alarm arrives with the system
+it watches, so some come after milestone 3.
+
+| Red | Amber |
+| --- | --- |
+| Boiler trip | Drum level off normal |
+| Turbine trip | Steam pressure off normal |
+| Station power lost | Fuel not reaching the furnace |
+| Drum level critical | Vacuum poor |
+| Fire | Turbine vibration or oil |
+| Perimeter breached | Water stock low |
 
 ## Casualties (first four in milestone 3, the rest in milestone 7)
 
@@ -67,6 +92,12 @@ name. This list is open: the owner adds to it at any time.
 | 25 | Steam line leak | Loud roar, a room fills with steam | Close the isolation valve upstream of it | Injury, falling pressure |
 | 26 | Electrical fire | Smoke, a feeder trips, lights out in one area | Cut power to the panel first, then extinguish | Fire spreads to the next panel |
 | 27 | Lube oil pressure low | Turbine alarm, rising vibration | Start the backup oil pump in the turbine hall | Turbine trips, then damage |
+| 43 | Fuel gauge falsely reads full | The gauge sits full and never moves, but the feeders under it run empty and pressure sags | Look in the bin, then clear it or feed from the other side | That side of the furnace goes cold |
+| 44 | Ash system jams | The ash conveyor goes quiet. Nothing else changes at first, then air struggles through the furnace | Clear the jam under the boiler, on the ground floor | The furnace slowly chokes and must shut down |
+| 45 | Boiler tubes foul | Fuel use creeps up for the same output, and the stack runs hotter | Blow the tubes clean from the boiler house, which is loud | Fuel stock runs out early |
+
+42. The board can be wrong or silent. A drifting level gauge, a false full fuel
+    gauge and the start of an ash jam raise no alarm of their own.
 
 ## Where the zombies come in (milestones 4 and 7)
 
@@ -80,3 +111,5 @@ name. This list is open: the owner adds to it at any time.
 32. The board can run most of the plant but can't fix anything. The handheld
     shows a few key readings anywhere, so the player always has to choose where
     to be.
+41. The backup generator can't carry everything. Power given to lights and the
+    fence slows a restart (milestone 4).
