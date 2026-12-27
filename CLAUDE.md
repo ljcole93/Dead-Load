@@ -21,6 +21,7 @@ build is for playtests.
 - Tests in tests/behavior are locked once committed. If one looks wrong,
   stop and ask.
 - Done means you show the command output, plus a screenshot for UI changes.
-- Work on a branch and open a pull request. I merge.
+- Work on a branch and open a pull request. Never push to main, never force
+  push, and never merge. I merge every pull request.
 - Ask before adding a dependency or changing the design.
 - Use no subagents except the reviewer.
