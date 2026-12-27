@@ -17,27 +17,37 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
+  Points,
+  PointsMaterial,
   Scene,
   TorusGeometry,
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import sky from '../data/sky.json' with { type: 'json' };
 import valve from '../data/valve.json' with { type: 'json' };
+import { nextRandom } from '../sim/rng.ts';
 import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import type { Walker } from './walker.ts';
 
-const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, pipe: 0x6b7f72, wheel: 0xd5d9db };
+const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, pipe: 0x6b7f72, wheel: 0xd5d9db };
 // How tall each drawn step is, as near as the rise divides.
 const STEP_RISE = 0.2;
 const FLOOR = 0x4a4e52;
+const GROUND = 0x4b4f41;
+const SKY = 0x0b1020;
+// Bare ground drawn past the fence, so the site doesn't end in mid air.
+const BEYOND = 40;
 const LINES = 0x2b2f33;
 // Seen from above, each level is cut this far over its floor.
 const CUT = 2.6;
-const { CELL, DECK_THICKNESS, DECKS, DOORS, RAIL_THICKNESS, ROOM_DEPTH, ROOM_WIDTH, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
+const { BOUNDS, CELL, DECK_THICKNESS, DECKS, DOORS, FENCE, RAIL_THICKNESS, ROOFS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
   STATION;
+const WIDTH = BOUNDS.maxX - BOUNDS.minX;
+const DEPTH = BOUNDS.maxZ - BOUNDS.minZ;
 
 export interface View {
   /** valveOpen runs from 0, shut, to 1, open. */
@@ -54,11 +64,11 @@ export interface View {
 function floorLines(): BufferGeometry {
   const points: number[] = [];
   const y = 0.005;
-  for (let x = 0; x <= ROOM_WIDTH; x += CELL) {
-    for (let z = 0; z < ROOM_DEPTH; z += CELL) points.push(x, y, z, x, y, z + CELL);
+  for (let x = BOUNDS.minX; x <= BOUNDS.maxX; x += CELL) {
+    for (let z = BOUNDS.minZ; z < BOUNDS.maxZ; z += CELL) points.push(x, y, z, x, y, z + CELL);
   }
-  for (let z = 0; z <= ROOM_DEPTH; z += CELL) {
-    for (let x = 0; x < ROOM_WIDTH; x += CELL) points.push(x, y, z, x + CELL, y, z);
+  for (let z = BOUNDS.minZ; z <= BOUNDS.maxZ; z += CELL) {
+    for (let x = BOUNDS.minX; x < BOUNDS.maxX; x += CELL) points.push(x, y, z, x + CELL, y, z);
   }
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3));
 }
@@ -126,6 +136,66 @@ function handwheel(): BufferGeometry {
   ]);
 }
 
+/** A post standing on the ground. */
+function post(x: number, z: number, height: number, thick: number): BoxGeometry {
+  return slab({ minX: x - thick / 2, maxX: x + thick / 2, minZ: z - thick / 2, maxZ: z + thick / 2 }, 0, height);
+}
+
+/** Posts and wires round the edge of the ground, open enough to see through. */
+function fencing(fence: NonNullable<typeof FENCE>): BufferGeometry[] {
+  const { height, postMetres, gate } = fence;
+  const { minX, maxX, minZ, maxZ } = BOUNDS;
+  const runs = [
+    ['x', minZ, minX, maxX],
+    ['x', maxZ, minX, maxX],
+    ['z', minX, minZ, maxZ],
+    ['z', maxX, minZ, gate.minZ],
+    ['z', maxX, gate.maxZ, maxZ],
+  ] as const;
+  return runs.flatMap(([along, at, from, to]) => {
+    const spot = (a: number): [number, number] => (along === 'x' ? [a, at] : [at, a]);
+    const count = Math.ceil((to - from) / postMetres);
+    const posts = Array.from({ length: count + 1 }, (_, i) => post(...spot(from + ((to - from) * i) / count), height, 0.12));
+    const wires = [0.25, 0.5, 0.75, 1].map((part) => {
+      const [x, z] = spot((from + to) / 2);
+      const wire = along === 'x' ? new BoxGeometry(to - from, 0.03, 0.03) : new BoxGeometry(0.03, 0.03, to - from);
+      return wire.translate(x, height * part - 0.05, z);
+    });
+    return [...posts, ...wires];
+  });
+}
+
+/** A barred gate between two tall posts. */
+function gateway(fence: NonNullable<typeof FENCE>): BufferGeometry[] {
+  const { height, gate } = fence;
+  const length = gate.maxZ - gate.minZ;
+  const bars = Math.round(length / 0.25);
+  return [
+    post(gate.x, gate.minZ, height + 1, 0.35),
+    post(gate.x, gate.maxZ, height + 1, 0.35),
+    ...Array.from({ length: bars - 1 }, (_, i) => post(gate.x, gate.minZ + (length * (i + 1)) / bars, height, 0.05)),
+    ...[0.15, 1].map((part) => new BoxGeometry(0.08, 0.1, length).translate(gate.x, height * part - 0.05, gate.minZ + length / 2)),
+  ];
+}
+
+/** Stars scattered over the upper half of the sky, the same every time. */
+function stars(): BufferGeometry {
+  let state = sky.seed;
+  const random = () => {
+    const next = nextRandom(state);
+    state = next.state;
+    return next.value;
+  };
+  const points: number[] = [];
+  for (let i = 0; i < sky.stars; i++) {
+    const around = random() * Math.PI * 2;
+    const up = 0.05 + random() * 0.95;
+    const out = Math.sqrt(1 - up * up);
+    points.push(Math.cos(around) * out * sky.distance, up * sky.distance, Math.sin(around) * out * sky.distance);
+  }
+  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3));
+}
+
 /**
  * Given a level, looks straight down at the floor plan of the whole map at that
  * height, leaving out whatever is above head height there.
@@ -135,20 +205,26 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   const cut = overhead ? level + CUT : Infinity;
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const scene = new Scene();
-  scene.background = new Color(0x14181b);
+  scene.background = new Color(SKY);
 
   scene.add(new HemisphereLight(0xdde4ea, 0x3a3a3a, 1.8));
   const sun = new DirectionalLight(0xffffff, 1.2);
   sun.position.set(3, 8, 5);
   scene.add(sun);
 
-  const floor = new Mesh(
-    new PlaneGeometry(ROOM_WIDTH, ROOM_DEPTH),
-    new MeshLambertMaterial({ color: FLOOR }),
+  /** A flat rectangle at ground level. */
+  function paint(r: Rect, y: number, color: number): void {
+    const flat = new PlaneGeometry(r.maxX - r.minX, r.maxZ - r.minZ).rotateX(-Math.PI / 2);
+    flat.translate((r.minX + r.maxX) / 2, y, (r.minZ + r.maxZ) / 2);
+    scene.add(new Mesh(flat, new MeshLambertMaterial({ color })));
+  }
+  paint(
+    { minX: BOUNDS.minX - BEYOND, maxX: BOUNDS.maxX + BEYOND, minZ: BOUNDS.minZ - BEYOND, maxZ: BOUNDS.maxZ + BEYOND },
+    -0.02,
+    GROUND,
   );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(ROOM_WIDTH / 2, 0, ROOM_DEPTH / 2);
-  scene.add(floor);
+  // Concrete under the buildings.
+  for (const roof of ROOFS) paint(roof, 0, FLOOR);
 
   const edge = new LineBasicMaterial({ color: LINES });
   scene.add(new LineSegments(floorLines(), edge));
@@ -162,7 +238,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   const still = new Map<string, BufferGeometry[]>();
   const keep = (kind: string, ...shapes: BufferGeometry[]) => still.set(kind, [...(still.get(kind) ?? []), ...shapes]);
   for (const solid of SOLIDS) {
-    if (solid.kind === 'stair' || solid.kind === 'rail' || solid.kind === 'valve') continue;
+    if (solid.kind === 'stair' || solid.kind === 'rail' || solid.kind === 'valve' || solid.kind === 'fence') continue;
     const bottom = solid.bottom ?? 0;
     // The wall over a doorway would hide the way through.
     if (overhead && bottom >= level + 2) continue;
@@ -172,10 +248,19 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     const top = deck.top ?? 0;
     if (top < cut) keep('deck', slab(deck, top - DECK_THICKNESS, top));
   }
+  for (const roof of ROOFS) if (WALL_HEIGHT < cut) keep('roof', slab(roof, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS));
   for (const stair of STAIRS) if ((stair.base ?? 0) < cut - 1) keep('stair', ...steps(stair));
   for (const [kind, shapes] of still) add(mergeGeometries(shapes), COLORS[kind]);
   const rails = SOLIDS.filter((s) => s.kind === 'rail' && (s.bottom ?? 0) < cut - 1);
   add(mergeGeometries(rails.flatMap(railing)), COLORS['rail'], false);
+  if (FENCE) {
+    add(mergeGeometries(fencing(FENCE)), COLORS['fence'], false);
+    add(mergeGeometries(gateway(FENCE)), COLORS['gate'], false);
+  }
+  // Stars stay the same way off wherever the player walks.
+  const starry = new Points(stars(), new PointsMaterial({ color: 0xcfd8ea, size: sky.starPixels, sizeAttenuation: false }));
+  starry.visible = !overhead;
+  scene.add(starry);
   const leaves = DOORS.map((door) => {
     if (door.bottom >= cut) return undefined;
     return add(slab(door, door.bottom, Math.min(cut, door.top)), COLORS['door']);
@@ -196,11 +281,11 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   wheel.rotation.order = 'YXZ';
   wheel.rotation.y = Math.atan2(out.x, out.z);
 
-  const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.05, 100);
+  const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);
   eye.rotation.order = 'YXZ';
 
   const top = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-  top.position.set(ROOM_WIDTH / 2, 20, ROOM_DEPTH / 2);
+  top.position.set((BOUNDS.minX + BOUNDS.maxX) / 2, 20, (BOUNDS.minZ + BOUNDS.maxZ) / 2);
   top.rotation.x = -Math.PI / 2;
   if (overhead) {
     // Mark where the player starts.
@@ -226,6 +311,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       }
       eye.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eye.rotation.set(walker.pitch, walker.yaw, 0);
+      starry.position.copy(eye.position);
       renderer.render(scene, eye);
     },
     resize(width, height, pixelRatio) {
@@ -234,7 +320,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       eye.aspect = width / height;
       eye.updateProjectionMatrix();
       // Fit the room and its walls, whatever the shape of the screen.
-      const half = Math.max((ROOM_DEPTH + 3) / 2, ((ROOM_WIDTH + 3) / 2) * (height / width));
+      const half = Math.max((DEPTH + 3) / 2, ((WIDTH + 3) / 2) * (height / width));
       top.top = half;
       top.bottom = -half;
       top.right = half * (width / height);

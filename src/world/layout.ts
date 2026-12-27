@@ -4,7 +4,7 @@ import type { Ramp, Rect } from './collision.ts';
 import type { Doorway } from './doors.ts';
 
 export interface Block extends Rect {
-  kind: 'wall' | 'box' | 'pillar' | 'stair' | 'rail' | 'valve';
+  kind: 'wall' | 'fence' | 'box' | 'pillar' | 'stair' | 'rail' | 'valve';
   /** The floor a stair or its rail starts from. Left out, the ground. */
   base?: number;
 }
@@ -20,9 +20,16 @@ export interface Cells {
 /** What a map file holds. Lengths are in cells and heights in metres. */
 export interface MapData {
   cellMetres: number;
+  /** The low corner of the ground, in cells. Left out, 0. */
+  x?: number;
+  z?: number;
   width: number;
   depth: number;
   wallHeight: number;
+  /** A fence round the edge of the ground, with a shut gate in its east side. Left out, plain walls. */
+  fence?: { height: number; postMetres: number; gate: { x: number; z: number; length: number } };
+  /** Ground that has a building on it. The roofs are at wall height. */
+  roofs?: Cells[];
   deckThickness: number;
   railHeight: number;
   railThickness: number;
@@ -46,8 +53,8 @@ export const VALVE_WIDTH = 0.6;
 
 export function buildLayout(map: MapData) {
   const CELL = map.cellMetres;
-  const ROOM_WIDTH = map.width * CELL;
-  const ROOM_DEPTH = map.depth * CELL;
+  const west = map.x ?? 0;
+  const north = map.z ?? 0;
 
   function rect({ x, z, w, d }: Cells): Rect {
     return { minX: x * CELL, minZ: z * CELL, maxX: (x + w) * CELL, maxZ: (z + d) * CELL };
@@ -109,19 +116,22 @@ export function buildLayout(map: MapData) {
     };
   })();
 
+  /** The edges of the ground. */
+  const BOUNDS: Rect = rect({ x: west, z: north, w: map.width, d: map.depth });
+
   /** Everywhere feet can be: the ground, the landings and the stairs. */
   const FLOORS: readonly Rect[] = [
-    { minX: 0, minZ: 0, maxX: ROOM_WIDTH, maxZ: ROOM_DEPTH, top: 0 },
+    { ...BOUNDS, top: 0 },
     ...DECKS,
     // Only the top of a stair is a floor, however far down it is solid.
     ...STAIRS,
   ];
 
   const outer: Cells[] = [
-    { x: -1, z: -1, w: map.width + 2, d: 1 },
-    { x: -1, z: map.depth, w: map.width + 2, d: 1 },
-    { x: -1, z: 0, w: 1, d: map.depth },
-    { x: map.width, z: 0, w: 1, d: map.depth },
+    { x: west - 1, z: north - 1, w: map.width + 2, d: 1 },
+    { x: west - 1, z: north + map.depth, w: map.width + 2, d: 1 },
+    { x: west - 1, z: north, w: 1, d: map.depth },
+    { x: west + map.width, z: north, w: 1, d: map.depth },
   ];
 
   /** A rail along each long side of a stairway, sloping with it. */
@@ -137,7 +147,11 @@ export function buildLayout(map: MapData) {
 
   /** Everything that can be walked into. */
   const SOLIDS: readonly Block[] = [
-    ...outer.map((w) => ({ ...rect(w), kind: 'wall' as const, top: map.wallHeight })),
+    ...outer.map((w) => ({
+      ...rect(w),
+      kind: map.fence ? ('fence' as const) : ('wall' as const),
+      top: map.fence?.height ?? map.wallHeight,
+    })),
     ...map.walls.map((w) => ({
       ...rect(w),
       kind: 'wall' as const,
@@ -172,8 +186,17 @@ export function buildLayout(map: MapData) {
 
   return {
     CELL,
-    ROOM_WIDTH,
-    ROOM_DEPTH,
+    BOUNDS,
+    ROOFS: (map.roofs ?? []).map(rect),
+    FENCE: map.fence && {
+      height: map.fence.height,
+      postMetres: map.fence.postMetres,
+      gate: {
+        x: map.fence.gate.x * CELL,
+        minZ: map.fence.gate.z * CELL,
+        maxZ: (map.fence.gate.z + map.fence.gate.length) * CELL,
+      },
+    },
     WALL_HEIGHT: map.wallHeight,
     DECK_THICKNESS: map.deckThickness,
     RAIL_THICKNESS: map.railThickness,

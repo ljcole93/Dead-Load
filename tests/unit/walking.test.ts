@@ -7,7 +7,7 @@ import { type Walker, look, move, sprintFrom, stickFrom, walk } from '../../src/
 import map from './rooms.json' with { type: 'json' };
 
 // The two small test rooms, so these tests don't move with the station.
-const { FLOORS, ROOM_DEPTH, ROOM_WIDTH, SOLIDS, START } = buildLayout(map);
+const { FLOORS, BOUNDS, SOLIDS, START } = buildLayout(map);
 
 const r = player.radius;
 const wall: Rect = { minX: 2, minZ: -10, maxX: 3, maxZ: 10 };
@@ -49,9 +49,9 @@ test('a long wander never ends inside a wall, box or pillar', () => {
     walker = walk(walker, { right: Math.sin(i / 91), forward: 1 }, player.walkSpeed.max, 0.1, SOLIDS, FLOORS);
     closest = Math.min(closest, gap(walker));
     expect(walker.x).toBeGreaterThan(0);
-    expect(walker.x).toBeLessThan(ROOM_WIDTH);
+    expect(walker.x).toBeLessThan(BOUNDS.maxX);
     expect(walker.z).toBeGreaterThan(0);
-    expect(walker.z).toBeLessThan(ROOM_DEPTH);
+    expect(walker.z).toBeLessThan(BOUNDS.maxZ);
   }
   expect(closest).toBeGreaterThan(-1e-6);
 });
@@ -104,9 +104,9 @@ test('sprinting on slow frames never ends inside a wall, box or pillar', () => {
     walker = move(walker, FULL_STAMINA, running, settings, 1, SOLIDS, FLOORS).walker;
     closest = Math.min(closest, gap(walker));
     expect(walker.x).toBeGreaterThan(0);
-    expect(walker.x).toBeLessThan(ROOM_WIDTH);
+    expect(walker.x).toBeLessThan(BOUNDS.maxX);
     expect(walker.z).toBeGreaterThan(0);
-    expect(walker.z).toBeLessThan(ROOM_DEPTH);
+    expect(walker.z).toBeLessThan(BOUNDS.maxZ);
   }
   expect(closest).toBeGreaterThan(-1e-6);
 });

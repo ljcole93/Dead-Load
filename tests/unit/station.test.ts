@@ -6,7 +6,7 @@ import { doorInReach, SHUT } from '../../src/world/doors.ts';
 import { STATION } from '../../src/world/layout.ts';
 import { reachTo } from '../../src/world/reach.ts';
 
-const { DOORS, FLOORS, SOLIDS, START, VALVE, CELL, ROOM_WIDTH, ROOM_DEPTH } = STATION;
+const { DOORS, FLOORS, SOLIDS, START, VALVE, CELL, BOUNDS, FENCE } = STATION;
 
 // Flood the station from the start in half-metre steps, moving exactly as the
 // player does, to find everywhere that can be stood on.
@@ -77,7 +77,7 @@ test.each(DOORS.map((_, i) => i))('with door %i stuck shut, every area can still
 
 test('nowhere on foot leads out of the station', () => {
   for (const s of open.spots.values()) {
-    expect(s.x > 0 && s.x < ROOM_WIDTH && s.z > 0 && s.z < ROOM_DEPTH).toBe(true);
+    expect(s.x > BOUNDS.minX && s.x < BOUNDS.maxX && s.z > BOUNDS.minZ && s.z < BOUNDS.maxZ).toBe(true);
   }
 });
 
@@ -101,4 +101,44 @@ test('no stair is steeper than 45 degrees', () => {
   for (const s of map.stairs) {
     expect(Math.abs(s.to - s.from)).toBeLessThanOrEqual((s.along === 'x' ? s.w : s.d) * CELL);
   }
+});
+
+/** Metres of the shortest walk from the start to every spot, taking diagonals. */
+function walkingDistances(): Map<string, number> {
+  const best = new Map([[key(START), 0]]);
+  const queue: string[] = [key(START)];
+  for (let i = 0; i < queue.length; i++) {
+    const from = queue[i]!;
+    const near = open.links.get(from) ?? [];
+    // A diagonal is two straight steps that can be taken in either order.
+    const corners = near.flatMap((a) =>
+      (open.links.get(a) ?? []).filter((b) => b !== from && !near.includes(b) && near.some((c) => c !== a && open.links.get(c)?.includes(b))),
+    );
+    for (const [to, length] of [...near.map((n) => [n, SPACING] as const), ...corners.map((n) => [n, SPACING * Math.SQRT2] as const)]) {
+      const distance = best.get(from)! + length;
+      if (distance >= (best.get(to) ?? Infinity) - 1e-9) continue;
+      best.set(to, distance);
+      queue.push(to);
+    }
+  }
+  return best;
+}
+
+test('the nearest fence is about 20 seconds walk from the control room', () => {
+  const edge = player.radius + SPACING;
+  const atFence = [...walkingDistances()].filter(([id]) => {
+    const s = open.spots.get(id)!;
+    return s.x < BOUNDS.minX + edge || s.x > BOUNDS.maxX - edge || s.z < BOUNDS.minZ + edge || s.z > BOUNDS.maxZ - edge;
+  });
+  const seconds = Math.min(...atFence.map(([, metres]) => metres)) / player.walkSpeed.start;
+  expect(seconds).toBeGreaterThan(18);
+  expect(seconds).toBeLessThan(23);
+});
+
+test('the gate stands shut in the fence', () => {
+  const { gate } = FENCE!;
+  expect(gate.x).toBe(BOUNDS.maxX);
+  const z = (gate.minZ + gate.maxZ) / 2;
+  const out = slide({ x: gate.x - 2, y: 0, z }, 5, 0, player.radius, SOLIDS, FLOORS);
+  expect(out.x).toBeCloseTo(gate.x - player.radius);
 });
