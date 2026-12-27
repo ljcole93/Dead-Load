@@ -1,0 +1,81 @@
+// The frame counter, the full screen button and the three tuning sliders.
+import player from '../data/player.json' with { type: 'json' };
+import { find } from './find.ts';
+
+interface Range {
+  start: number;
+  min: number;
+  max: number;
+  step: number;
+}
+
+export interface Settings {
+  walkSpeed: number;
+  lookSpeed: number;
+  fieldOfView: number;
+}
+
+const UNITS: Record<keyof Settings, (value: number) => string> = {
+  walkSpeed: (v) => `${v.toFixed(1)} m/s`,
+  lookSpeed: (v) => `${v.toFixed(2)}×`,
+  fieldOfView: (v) => `${v}°`,
+};
+
+/** Returns a live object that the sliders keep up to date. */
+export function createSliders(): Settings {
+  const settings: Settings = { walkSpeed: 0, lookSpeed: 0, fieldOfView: 0 };
+  for (const name of Object.keys(UNITS) as (keyof Settings)[]) {
+    const range: Range = player[name];
+    const input = find<HTMLInputElement>(name);
+    const output = find(`${name}Value`);
+    input.min = String(range.min);
+    input.max = String(range.max);
+    input.step = String(range.step);
+    input.value = String(range.start);
+    const read = (): void => {
+      settings[name] = Number(input.value);
+      output.textContent = UNITS[name](settings[name]);
+    };
+    input.addEventListener('input', read);
+    read();
+  }
+  return settings;
+}
+
+export function setUpFullScreen(button: HTMLButtonElement): void {
+  if (!document.fullscreenEnabled) {
+    button.hidden = true;
+    return;
+  }
+  button.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) return await document.exitFullscreen();
+      await document.documentElement.requestFullscreen();
+      // Not every browser can lock the screen, and that is fine.
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (to: string) => Promise<void>;
+      };
+      await orientation.lock?.('landscape');
+    } catch {
+      // Full screen is a convenience. The game plays without it.
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    button.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  });
+}
+
+/** Call once a frame. Updates the frame rate twice a second. */
+export function createFrameCounter(label: HTMLElement): (now: number) => void {
+  let since = 0;
+  let frames = 0;
+  return (now) => {
+    if (since === 0) since = now;
+    else frames++;
+    if (now - since >= 500) {
+      label.textContent = `${Math.round((frames * 1000) / (now - since))} fps`;
+      since = now;
+      frames = 0;
+    }
+  };
+}

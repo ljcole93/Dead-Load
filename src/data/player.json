@@ -1,0 +1,11 @@
+{
+  "radius": 0.35,
+  "eyeHeight": 1.65,
+  "walkSpeed": { "start": 3, "min": 1.5, "max": 6, "step": 0.1 },
+  "lookSpeed": { "start": 1, "min": 0.3, "max": 3, "step": 0.05 },
+  "fieldOfView": { "start": 65, "min": 45, "max": 90, "step": 1 },
+  "lookDegreesPerPixel": 0.3,
+  "pitchLimitDegrees": 80,
+  "stickRadiusPixels": 55,
+  "stickDeadZone": 0.12
+}
