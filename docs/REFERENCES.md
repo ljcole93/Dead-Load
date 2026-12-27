@@ -56,3 +56,26 @@ Two ways into every indoor area:
 
 Stairs climb at 45 degrees or less. Around 4 metres between levels feels right
 for a plant this size.
+
+## Codes and common practice
+Design ideas from OSHA rules, fire guidance and engineering manuals. This is
+not a compliance check, and the game doesn't have to follow them.
+
+| Idea | How the game uses it |
+| --- | --- |
+| Semi-outdoor plants: boiler in the open, generator room enclosed | The boiler house has no roof |
+| Stairs at 30 to 50 degrees | Every stair is between |
+| Guardrails about 107 cm high, with a middle rail | 110 cm rails with a middle rail |
+| Two exit routes, well apart | Every area has two ways in |
+| Outdoor transformers set apart from the building or behind a firewall | For the equipment task |
+| Emergency pull cord along a conveyor | For the equipment task: a way to stop it and clear a jam |
+| Clear standing room in front of electrical panels | For the equipment task |
+| Green exit signs, plain area signs, red and yellow only on real hazards | For the equipment task |
+
+Exit doors in a real plant often swing. The game's doors keep sliding, so they
+never catch on the player.
+
+- Exit routes: https://www.law.cornell.edu/cfr/text/29/1910.36
+- Stairs: https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.25
+- Outdoor plants: https://ufgscriteria.tpub.com/3_540_04/3_540_040089.htm
+- Fire protection: https://www.power-eng.com/operations-maintenance/designing-for-plant-fire-protection/

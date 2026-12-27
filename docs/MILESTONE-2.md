@@ -79,6 +79,8 @@ wrong on the owner's phone, the next session fixes it before moving on.
 
 ### 7. Equipment and signs
 - Read docs/REFERENCES.md first and start from its suggested arrangement.
+- Before building, list the equipment, compared with how other plants are
+  specified, and wait for the owner's go or no go.
 - Plain gray shapes for everything in the design's station table, plus area
   signs. The working valve moves to the pump room.
 - Tests check that every piece can be reached on foot.
