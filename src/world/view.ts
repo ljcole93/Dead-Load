@@ -43,6 +43,9 @@ import type { Walker } from './walker.ts';
 const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, pipe: 0x6b7f72, wheel: 0xd5d9db, equipment: 0x9a9fa3, steel: 0x7e868c };
 // How tall each drawn step is, as near as the rise divides.
 const STEP_RISE = 0.2;
+// How far a railing's posts stand out past its rails. Faces in the same place
+// flicker as the player moves.
+const POST_PROUD = 0.015;
 const FLOOR = 0x4a4e52;
 const GROUND = 0x4b4f41;
 const SKY = 0x0b1020;
@@ -130,8 +133,10 @@ function railing(rail: Rect & { base?: number }, uprights: Post[]): BufferGeomet
   for (let i = 0; i < posts; i++) {
     const at = min + (length * i) / (posts - 1);
     const [px, pz] = along === 'x' ? [at, z] : [x, at];
-    const top = topAt(rail, px, pz);
-    uprights.push({ x: px, z: pz, bottom: top - tall, top, thick: t });
+    const top = topAt(rail, px, pz) + POST_PROUD;
+    // Rails that meet share a post.
+    const shared = uprights.some((p) => Math.hypot(p.x - px, p.z - pz) < t / 2 && Math.abs(p.top - top) < t / 2);
+    if (!shared) uprights.push({ x: px, z: pz, bottom: top - POST_PROUD - tall, top, thick: t + POST_PROUD * 2 });
   }
   return [0, tall / 2].map((drop) => {
     const bar =
