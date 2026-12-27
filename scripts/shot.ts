@@ -5,13 +5,14 @@ import { mkdirSync } from 'node:fs';
 import { type Page, chromium } from 'playwright-core';
 import { preview } from 'vite';
 import player from '../src/data/player.json' with { type: 'json' };
-import { ROOM_DEPTH, ROOM_WIDTH } from '../src/world/layout.ts';
+import { STATION } from '../src/world/layout.ts';
 
 mkdirSync('shots', { recursive: true });
 const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
 const url = server.resolvedUrls?.local[0];
 if (!url) throw new Error('Preview server did not start');
 
+const { ROOM_DEPTH, ROOM_WIDTH } = STATION;
 const chrome = process.env['CHROME_PATH'];
 const browser = await chromium.launch(chrome ? { executablePath: chrome } : { channel: 'chrome' });
 const errors: string[] = [];
@@ -118,135 +119,132 @@ try {
   );
   await runner.close();
 
-  // Up one stairway, along the landing and down the other, by thumb.
-  const climber = await open(844, 390);
-  const hand = await climber.context().newCDPSession(climber);
+  // A lap of the station by thumb, then the valve.
+  const walker = await open(844, 390);
+  const hand = await walker.context().newCDPSession(walker);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: [number, number]) =>
     hand.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: point ? [{ id: 1, x: point[0], y: point[1] }] : [],
     });
-  async function forwardUntil(done: string): Promise<void> {
-    await send('touchStart', [150, 300]);
-    await send('touchMove', [150, 245]);
-    await climber.waitForFunction(done, undefined, { timeout: 30000 });
-    await send('touchEnd');
-  }
   /** Drags the right thumb. Positive turns right. */
   async function turn(degrees: number): Promise<void> {
-    const pixels = degrees / player.lookDegreesPerPixel;
-    const from = 640 - pixels / 2;
-    await send('touchStart', [from, 200]);
-    await send('touchMove', [from + pixels, 200]);
-    await send('touchEnd');
-    await climber.waitForTimeout(300);
+    while (Math.abs(degrees) > 0.5) {
+      // One drag can't be longer than the screen.
+      const part = Math.max(-90, Math.min(90, degrees));
+      const pixels = part / player.lookDegreesPerPixel;
+      await send('touchStart', [640 - pixels / 2, 200]);
+      await send('touchMove', [640 + pixels / 2, 200]);
+      await send('touchEnd');
+      degrees -= part;
+    }
+    await walker.waitForTimeout(100);
   }
-  const where = 'window.deadLoad()';
-  await forwardUntil(`${where}.y > 1`);
-  await climber.screenshot({ path: 'shots/stairs.png' });
-  await forwardUntil(`${where}.z < 0.5`);
-  await turn(90);
-  await forwardUntil(`${where}.x > 6`);
-  await turn(60);
-  await climber.screenshot({ path: 'shots/landing.png' });
-  await turn(-60);
-  // The landing door is shut. Walk into it, then open it with a second finger
-  // while the first is still pushing.
-  const use = climber.locator('#use');
-  await forwardUntil(`${where}.x > 7`);
-  await climber.screenshot({ path: 'shots/door.png' });
-  await send('touchStart', [150, 300]);
-  await send('touchMove', [150, 245]);
-  await climber.waitForFunction(`${where}.x > 8.05`, undefined, { timeout: 30000 });
-  await climber.waitForTimeout(500);
-  if ((await state(climber)).x > 8.1) errors.push('Walked through a shut door');
-  const box = await use.boundingBox();
-  if (!box) throw new Error('No Use button at the door');
-  const first = { id: 1, x: 150, y: 245 };
-  const second = { id: 2, x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await hand.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first, second] });
-  await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [second] });
-  // Stop close enough to reach back to the door.
-  await climber.waitForFunction(`${where}.x > 9.3`, undefined, { polling: 'raf', timeout: 30000 });
-  await send('touchEnd');
-  // Turn round, shut it behind, and turn back.
-  // Two drags, since one of 180 degrees would run off the screen.
-  await turn(90);
-  await turn(90);
-  if (!(await use.isVisible()) || (await use.textContent()) !== 'Shut door') {
-    throw new Error(`No Shut door button behind: ${JSON.stringify(await state(climber))}`);
+  /** Turns toward a point on the map. */
+  async function face(x: number, z: number): Promise<void> {
+    const now = await state(walker);
+    const yaw = Math.atan2(now.x - x, now.z - z);
+    const left = Math.atan2(Math.sin(yaw - now.yaw), Math.cos(yaw - now.yaw));
+    await turn((-left * 180) / Math.PI);
   }
-  await climber.screenshot({ path: 'shots/open.png' });
-  await use.tap();
-  await climber.waitForTimeout(700);
-  await climber.screenshot({ path: 'shots/shut.png' });
-  if ((await use.textContent()) !== 'Open door') errors.push('The door did not shut');
-  await turn(-90);
-  await turn(-90);
-  await forwardUntil(`${where}.x > 13.4`);
-  const top = await state(climber);
-  await turn(90);
-  await forwardUntil(`${where}.z > 8`);
-  const bottom = await state(climber);
-  if (Math.abs(top.y - 2.5) > 0.01) errors.push(`Not on the landing: ${top.y}`);
-  if (bottom.y !== 0) errors.push(`Not back on the ground: ${bottom.y}`);
-  console.log(
-    `Climbed to ${top.y.toFixed(1)} m, crossed to x ${top.x.toFixed(1)} and came down to ${bottom.y.toFixed(1)} m. ` +
-      `${top.calls} draw calls and ${top.triangles} triangles at the far end.`,
-  );
-  await climber.close();
+  const use = walker.locator('#use');
+  /** Walks to a point, opening any door in the way. */
+  async function goTo(x: number, z: number): Promise<void> {
+    for (let tries = 0; tries < 200; tries++) {
+      const now = await state(walker);
+      const left = Math.hypot(x - now.x, z - now.z);
+      if (left < 0.35) return;
+      if ((await use.isVisible()) && (await use.textContent()) === 'Open door') {
+        await use.tap();
+        await walker.waitForTimeout(500);
+      }
+      await face(x, z);
+      // Ease off when close, so as not to overshoot.
+      await send('touchStart', [150, 300]);
+      await send('touchMove', [150, left > 1.5 ? 245 : 270]);
+      await walker.waitForTimeout(Math.min(600, Math.max(100, (left - 0.3) * 300)));
+      await send('touchEnd');
+    }
+    throw new Error(`Never got to ${x}, ${z}: ${JSON.stringify(await state(walker))}`);
+  }
+  async function visit(name: string, height: number, ...path: [number, number][]): Promise<void> {
+    for (const [x, z] of path) await goTo(x, z);
+    const now = await state(walker);
+    if (Math.abs(now.y - height) > 0.05) errors.push(`${name} is at ${now.y} m, not ${height} m`);
+    console.log(`Reached the ${name}: ${now.calls} draw calls, ${now.triangles} triangles.`);
+  }
+  async function picture(name: string, x: number, z: number): Promise<void> {
+    await face(x, z);
+    await walker.screenshot({ path: `shots/${name}.png` });
+  }
+
+  await picture('control-room', 44, 19);
+  // At the window, looking out and down into the turbine hall.
+  await goTo(26.8, 25.5);
+  await face(37, 19);
+  await walker.screenshot({ path: 'shots/overlook.png' });
+  // Over the pump room to the boiler house, and up to the drum.
+  await visit('walkway', 4, [21, 17], [21, 12], [21, 7], [17, 7]);
+  await picture('walkway', 22, 10);
+  await visit('drum platform', 8, [14, 7], [14, 8], [6, 8]);
+  await picture('drum', 7, 24);
+  // Down the other drum stair, then down between the boilers to the ground.
+  await visit('boiler house', 0, [6, 21], [14, 21], [14, 15], [5, 15]);
+  await picture('boiler-house', 14, 9);
+  await visit('pump room', 0, [5, 12.5], [10.5, 12.5], [10.5, 3], [14, 3], [18, 3]);
+  await picture('pump-room', 22, 12);
+  await visit('electrical room', 0, [24, 11], [24, 17]);
+  await picture('electrical-room', 18, 28);
+  await visit('turbine hall', 0, [26, 26], [30, 26], [33, 23]);
+  await picture('turbine-hall', 38, 10);
+  // Under the turbine, then up to its floor.
+  await visit('space under the turbine floor', 0, [33, 15.5], [37, 15.5]);
+  await picture('undercroft', 43, 9);
+  await visit('turbine floor', 4, [33, 15.5], [33, 29], [37, 29], [37, 21]);
+  await picture('turbine-floor', 35, 8);
+  await visit('turbine hall again', 0, [35, 19], [30, 19], [30, 16], [30, 8]);
+  await goTo(30, 4);
+  await goTo(26, 4);
 
   // Start the valve, look away, walk off partway, come back and finish.
-  const worker = await open(844, 390);
-  const grip = await worker.context().newCDPSession(worker);
-  const act = (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: [number, number]) =>
-    grip.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: point ? [{ id: 1, x: point[0], y: point[1] }] : [],
-    });
-  async function walkUntil(push: number, done: string): Promise<void> {
-    await act('touchStart', [150, 260]);
-    await act('touchMove', [150, 260 - push]);
-    await worker.waitForFunction(done, undefined, { polling: 'raf', timeout: 30000 });
-    await act('touchEnd');
-  }
-  async function face(degrees: number): Promise<void> {
-    const pixels = degrees / player.lookDegreesPerPixel;
-    await act('touchStart', [640 - pixels / 2, 200]);
-    await act('touchMove', [640 + pixels / 2, 200]);
-    await act('touchEnd');
-    await worker.waitForTimeout(300);
-  }
-  const button = worker.locator('#use');
-  await walkUntil(55, 'window.deadLoad().z < 7.6');
-  await face(-90);
-  await walkUntil(55, 'window.deadLoad().x < 1.6');
-  if ((await button.textContent()) !== 'Open valve') throw new Error('No Open valve button');
-  await worker.screenshot({ path: 'shots/valve.png' });
-  await button.tap();
-  await worker.waitForFunction('window.deadLoad().valve >= 0.3', undefined, { polling: 'raf' });
-  await face(40);
-  await worker.screenshot({ path: 'shots/turning.png' });
-  await face(-40);
-  await walkUntil(-55, 'window.deadLoad().x > 2.4');
-  const left = (await state(worker)).valve;
-  await worker.waitForTimeout(1000);
-  if ((await state(worker)).valve !== left) errors.push('The valve kept turning after walking away');
-  await walkUntil(55, 'window.deadLoad().x < 1.6');
-  await worker.screenshot({ path: 'shots/partway.png' });
-  await button.tap();
-  await worker.waitForFunction('window.deadLoad().valve === 1', undefined, { timeout: 30000 });
-  await worker.waitForTimeout(300);
-  await worker.screenshot({ path: 'shots/opened.png' });
-  if ((await button.textContent()) !== 'Close valve') errors.push('An open valve did not offer to close');
+  await goTo(19, 10.5);
+  await goTo(17.5, 10.5);
+  await face(16, 10.5);
+  if ((await use.textContent()) !== 'Open valve') throw new Error('No Open valve button');
+  await walker.screenshot({ path: 'shots/valve.png' });
+  await use.tap();
+  await walker.waitForFunction('window.deadLoad().valve >= 0.3', undefined, { polling: 'raf' });
+  await turn(40);
+  await walker.screenshot({ path: 'shots/turning.png' });
+  await turn(-40);
+  await send('touchStart', [150, 260]);
+  await send('touchMove', [150, 315]);
+  await walker.waitForFunction('window.deadLoad().x > 18.4', undefined, { polling: 'raf' });
+  await send('touchEnd');
+  const left = (await state(walker)).valve;
+  await walker.waitForTimeout(1000);
+  if ((await state(walker)).valve !== left) errors.push('The valve kept turning after walking away');
+  await goTo(17.5, 10.5);
+  await face(16, 10.5);
+  await use.tap();
+  await walker.waitForFunction('window.deadLoad().valve === 1', undefined, { timeout: 30000 });
+  await walker.waitForTimeout(300);
+  await walker.screenshot({ path: 'shots/opened.png' });
+  if ((await use.textContent()) !== 'Close valve') errors.push('An open valve did not offer to close');
   console.log(`Left the valve ${Math.round(left * 100)}% open, came back and opened it fully.`);
-  await worker.close();
 
-  const above = await open(844, 390, '?overhead');
-  await above.screenshot({ path: 'shots/overhead.png' });
+  // And home by the other stair.
+  await visit('control room again', 4, [26, 4], [30, 4], [30, 8], [30, 16], [30, 19], [26, 19], [24.5, 23.5]);
+  await walker.close();
+
+  for (const [name, level] of [['ground', 0], ['upper', 4], ['drum', 8]] as const) {
+    const above = await open(844, 390, `?overhead&level=${level}`);
+    await above.screenshot({ path: `shots/overhead-${name}.png` });
+    await above.close();
+  }
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });
-  console.log('Saved room, walking, sprinting, spent, refilling, stairs, landing, door, open, shut, valve, turning, partway, opened, overhead and portrait pictures in shots/');
+  console.log('Saved the pictures in shots/');
 } finally {
   await browser.close();
   await server.close();

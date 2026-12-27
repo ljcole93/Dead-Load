@@ -1,0 +1,41 @@
+{
+  "cellMetres": 1,
+  "width": 17,
+  "depth": 10,
+  "wallHeight": 5,
+  "deckThickness": 0.2,
+  "railHeight": 1.1,
+  "railThickness": 0.1,
+  "doorThickness": 0.15,
+  "doorSeconds": 0.4,
+  "start": { "x": 3.5, "z": 8, "facingDegrees": 0 },
+  "walls": [
+    { "x": 8, "z": 0, "w": 1, "d": 2, "top": 2.5 },
+    { "x": 8, "z": 0, "w": 1, "d": 2, "bottom": 4.6 },
+    { "x": 8, "z": 2, "w": 1, "d": 4 },
+    { "x": 8, "z": 6, "w": 1, "d": 2, "bottom": 2.3 },
+    { "x": 8, "z": 8, "w": 1, "d": 2 }
+  ],
+  "doors": [
+    { "x": 8, "z": 6, "along": "z", "length": 2, "bottom": 0, "top": 2.3, "slides": 1 },
+    { "x": 8, "z": 0, "along": "z", "length": 2, "bottom": 2.5, "top": 4.6, "slides": 1 }
+  ],
+  "valve": { "x": 0, "z": 7, "faces": "east", "height": 1.25 },
+  "decks": [{ "x": 3, "z": 0, "w": 11, "d": 2, "height": 2.5 }],
+  "stairs": [
+    { "x": 3, "z": 2, "w": 2, "d": 4, "along": "z", "from": 2.5, "to": 0 },
+    { "x": 12, "z": 2, "w": 2, "d": 4, "along": "z", "from": 2.5, "to": 0 }
+  ],
+  "railings": [
+    { "x": 3, "z": 0, "along": "z", "length": 2, "height": 2.5 },
+    { "x": 14, "z": 0, "along": "z", "length": 2, "height": 2.5 },
+    { "x": 5, "z": 2, "along": "x", "length": 3, "height": 2.5 },
+    { "x": 9, "z": 2, "along": "x", "length": 3, "height": 2.5 }
+  ],
+  "blocks": [
+    { "kind": "box", "x": 0, "z": 3, "w": 1, "d": 2, "h": 1.4 },
+    { "kind": "pillar", "x": 6, "z": 5, "w": 1, "d": 1, "h": 5 },
+    { "kind": "box", "x": 10, "z": 8, "w": 2, "d": 1, "h": 1 },
+    { "kind": "box", "x": 15, "z": 4, "w": 1, "d": 2, "h": 1.2 }
+  ]
+}

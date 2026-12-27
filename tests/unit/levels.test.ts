@@ -1,9 +1,12 @@
 import { expect, test } from 'vitest';
-import map from '../../src/data/map.json' with { type: 'json' };
 import player from '../../src/data/player.json' with { type: 'json' };
 import { floorUnder } from '../../src/world/collision.ts';
-import { FLOORS, SOLIDS, START } from '../../src/world/layout.ts';
+import { buildLayout } from '../../src/world/layout.ts';
 import { type Walker, walk } from '../../src/world/walker.ts';
+import map from './rooms.json' with { type: 'json' };
+
+// The two small test rooms, so these tests don't move with the station.
+const { FLOORS, SOLIDS, START } = buildLayout(map);
 
 const LANDING = map.decks[0]!.height;
 const NORTH = 0;

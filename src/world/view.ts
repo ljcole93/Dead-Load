@@ -26,22 +26,7 @@ import valve from '../data/valve.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
-import {
-  CELL,
-  DECK_THICKNESS,
-  DECKS,
-  DOORS,
-  RAIL_THICKNESS,
-  ROOM_DEPTH,
-  ROOM_WIDTH,
-  SOLIDS,
-  STAIRS,
-  START,
-  VALVE,
-  VALVE_DEPTH,
-  VALVE_WIDTH,
-  WALL_HEIGHT,
-} from './layout.ts';
+import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import type { Walker } from './walker.ts';
 
 const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, pipe: 0x6b7f72, wheel: 0xd5d9db };
@@ -49,6 +34,10 @@ const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 
 const STEP_RISE = 0.2;
 const FLOOR = 0x4a4e52;
 const LINES = 0x2b2f33;
+// Seen from above, each level is cut this far over its floor.
+const CUT = 2.6;
+const { CELL, DECK_THICKNESS, DECKS, DOORS, RAIL_THICKNESS, ROOM_DEPTH, ROOM_WIDTH, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
+  STATION;
 
 export interface View {
   /** valveOpen runs from 0, shut, to 1, open. */
@@ -91,12 +80,12 @@ function steps(stair: (typeof STAIRS)[number]): BufferGeometry[] {
     const b = min + ((max - min) * (i + 1)) / count;
     const step = along === 'x' ? { ...stair, minX: a, maxX: b } : { ...stair, minZ: a, maxZ: b };
     const middle = topAt(stair, (step.minX + step.maxX) / 2, (step.minZ + step.maxZ) / 2);
-    return slab(step, 0, middle);
+    return slab(step, stair.bottom ?? 0, middle);
   });
 }
 
 /** A handrail on posts, open enough to see through. */
-function railing(rail: Rect): BufferGeometry[] {
+function railing(rail: Rect & { base?: number }): BufferGeometry[] {
   const t = RAIL_THICKNESS;
   const along = rail.maxX - rail.minX > rail.maxZ - rail.minZ ? 'x' : 'z';
   const [min, max] = along === 'x' ? [rail.minX, rail.maxX] : [rail.minZ, rail.maxZ];
@@ -110,7 +99,7 @@ function railing(rail: Rect): BufferGeometry[] {
     along === 'x' ? new BoxGeometry(reach, t, t).rotateZ(slope) : new BoxGeometry(t, t, reach).rotateX(-slope);
   bar.translate(x, topAt(rail, x, z) - t / 2, z);
   // A stair rail stands as high above its stairs as a landing rail does.
-  const tall = rail.ramp ? Math.min(rail.ramp.from, rail.ramp.to) : (rail.top ?? 0) - (rail.bottom ?? 0);
+  const tall = rail.ramp ? Math.min(rail.ramp.from, rail.ramp.to) - (rail.base ?? 0) : (rail.top ?? 0) - (rail.bottom ?? 0);
   const posts = Math.ceil(length / CELL) + 1;
   return [
     bar,
@@ -137,8 +126,13 @@ function handwheel(): BufferGeometry {
   ]);
 }
 
-/** With overhead set, looks straight down at the whole map. */
-export function createView(canvas: HTMLCanvasElement, overhead = false): View {
+/**
+ * Given a level, looks straight down at the floor plan of the whole map at that
+ * height, leaving out whatever is above head height there.
+ */
+export function createView(canvas: HTMLCanvasElement, level?: number): View {
+  const overhead = level !== undefined;
+  const cut = overhead ? level + CUT : Infinity;
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const scene = new Scene();
   scene.background = new Color(0x14181b);
@@ -158,32 +152,41 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
 
   const edge = new LineBasicMaterial({ color: LINES });
   scene.add(new LineSegments(floorLines(), edge));
-  // Stairs and rails are each merged into one mesh, to keep draw calls down.
   function add(shape: BufferGeometry, color: number | undefined, outline = true): Mesh {
     const mesh = new Mesh(shape, new MeshLambertMaterial({ color: color ?? COLORS['box'] }));
     if (outline) mesh.add(new LineSegments(new EdgesGeometry(shape), edge));
     scene.add(mesh);
     return mesh;
   }
+  // Everything that never moves is merged by color, to keep draw calls down.
+  const still = new Map<string, BufferGeometry[]>();
+  const keep = (kind: string, ...shapes: BufferGeometry[]) => still.set(kind, [...(still.get(kind) ?? []), ...shapes]);
   for (const solid of SOLIDS) {
     if (solid.kind === 'stair' || solid.kind === 'rail' || solid.kind === 'valve') continue;
     const bottom = solid.bottom ?? 0;
-    // From above, the tops of doorways would hide the way through.
-    if (overhead && bottom >= 2) continue;
-    add(slab(solid, bottom, solid.top ?? WALL_HEIGHT), COLORS[solid.kind]);
+    // The wall over a doorway would hide the way through.
+    if (overhead && bottom >= level + 2) continue;
+    keep(solid.kind, slab(solid, bottom, Math.min(cut, solid.top ?? WALL_HEIGHT)));
   }
   for (const deck of DECKS) {
-    add(slab(deck, (deck.top ?? 0) - DECK_THICKNESS, deck.top ?? 0), COLORS['deck']);
+    const top = deck.top ?? 0;
+    if (top < cut) keep('deck', slab(deck, top - DECK_THICKNESS, top));
   }
-  for (const stair of STAIRS) add(mergeGeometries(steps(stair)), COLORS['stair']);
-  add(mergeGeometries(SOLIDS.filter((s) => s.kind === 'rail').flatMap(railing)), COLORS['rail'], false);
-  const leaves = DOORS.map((door) => add(slab(door, door.bottom, door.top), COLORS['door']));
+  for (const stair of STAIRS) if ((stair.base ?? 0) < cut - 1) keep('stair', ...steps(stair));
+  for (const [kind, shapes] of still) add(mergeGeometries(shapes), COLORS[kind]);
+  const rails = SOLIDS.filter((s) => s.kind === 'rail' && (s.bottom ?? 0) < cut - 1);
+  add(mergeGeometries(rails.flatMap(railing)), COLORS['rail'], false);
+  const leaves = DOORS.map((door) => {
+    if (door.bottom >= cut) return undefined;
+    return add(slab(door, door.bottom, Math.min(cut, door.top)), COLORS['door']);
+  });
 
   // The valve: a pipe up the wall, a short stem and the wheel on the end of it.
   const { at, out, height } = VALVE;
   const behind = VALVE_DEPTH / 2 - 0.1;
-  const pipe = new CylinderGeometry(0.1, 0.1, WALL_HEIGHT, 10);
-  pipe.translate(at.x - out.x * behind, WALL_HEIGHT / 2, at.z - out.z * behind);
+  const pipeHeight = Math.min(cut, WALL_HEIGHT);
+  const pipe = new CylinderGeometry(0.1, 0.1, pipeHeight, 10);
+  pipe.translate(at.x - out.x * behind, pipeHeight / 2, at.z - out.z * behind);
   add(pipe, COLORS['pipe'], false);
   const stem = new CylinderGeometry(0.04, 0.04, VALVE_DEPTH - 0.1, 8).rotateX(Math.PI / 2);
   stem.rotateY(Math.atan2(out.x, out.z)).translate(at.x, height, at.z);
@@ -203,7 +206,8 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
     // Mark where the player starts.
     const marker = new Mesh(new CircleGeometry(player.radius, 24), new MeshBasicMaterial({ color: 0xffffff }));
     marker.rotation.x = -Math.PI / 2;
-    marker.position.set(START.x, 0.02, START.z);
+    marker.position.set(START.x, START.y + 0.02, START.z);
+    marker.visible = START.y === level;
     scene.add(marker);
   }
 

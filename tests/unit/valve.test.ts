@@ -1,10 +1,14 @@
 import { expect, test } from 'vitest';
 import player from '../../src/data/player.json' with { type: 'json' };
 import { SHUT_VALVE, TURN_TICKS, type Valve, startTurning, stepValve, stopTurning, valvePosition } from '../../src/sim/valve.ts';
-import { SOLIDS, VALVE } from '../../src/world/layout.ts';
+import { buildLayout } from '../../src/world/layout.ts';
 import { gapTo, reachTo } from '../../src/world/reach.ts';
 import { type Walker, walk } from '../../src/world/walker.ts';
 import { keepWorking, startWork } from '../../src/world/work.ts';
+import map from './rooms.json' with { type: 'json' };
+
+// The two small test rooms, so these tests don't move with the station.
+const { SOLIDS, VALVE } = buildLayout(map);
 
 const WEST = Math.PI / 2;
 const EAST = -Math.PI / 2;
