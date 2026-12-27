@@ -1,0 +1,11 @@
+{
+  "normalLevel": 0.5,
+  "drumFillSeconds": 120,
+  "pressureSeconds": 30,
+  "fireSeconds": 5,
+  "heatSeconds": 8,
+  "swellSize": 11,
+  "swellSeconds": 3,
+  "steamValveSeconds": 5,
+  "feedwaterValveSeconds": 5
+}
