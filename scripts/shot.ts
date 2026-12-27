@@ -320,6 +320,10 @@ try {
   if (await tester.locator('#sliders').isVisible()) errors.push('The test menu was open at the start');
   await toggleTestMenu(tester);
   if (!(await tester.locator('#sliders').isVisible())) errors.push('Three taps did not open the test menu');
+  // The buttons under the menu still have to work, so step up to the board and back.
+  await tester.getByRole('button', { name: 'Read board', exact: true }).tap();
+  if (!(await tester.locator('#board').isVisible())) errors.push('The test menu covers the Use button');
+  await tester.getByRole('button', { name: 'Leave board', exact: true }).tap();
   await tester.waitForTimeout(3000);
   await tester.screenshot({ path: 'shots/test-menu.png' });
   console.log(`Test menu: ${await tester.locator('#stats').textContent()}`);

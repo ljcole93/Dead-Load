@@ -68,14 +68,16 @@ body {
   touch-action: manipulation;
 }
 
+/* Over the handheld, to stay clear of the Use button. */
 #sliders {
-  top: calc(env(safe-area-inset-top) + 72px);
+  top: calc(env(safe-area-inset-top) + 8px);
   right: calc(env(safe-area-inset-right) + 8px);
   display: grid;
   grid-template-columns: auto 130px 4.5em;
   align-items: center;
   gap: 0 8px;
   padding: 4px 10px;
+  background: #10171a;
 }
 
 #testPlant {
@@ -478,6 +480,7 @@ body.atBoard #testPlant {
 #use[hidden],
 #valve[hidden],
 body.overhead .hud,
+body.overhead #handheld,
 body.overhead #rotate {
   display: none;
 }

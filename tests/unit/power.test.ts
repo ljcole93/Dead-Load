@@ -31,10 +31,12 @@ const alone = (load: number): Plant => stopMachine(runningPlant(load), 'backupGe
 const dark = run(tripTurbine(alone(0.6)), 1);
 
 test('a cold plant left alone stays cold, dark and still, with nothing tripped', () => {
-  const { batteryCharge: _, ...before } = readPlant(coldPlant());
-  const { batteryCharge, ...later } = readPlant(run(coldPlant(), 1200));
+  // Only the batteries run down, and the gauges die with them.
+  const { batteryCharge: _, gaugesLive: __, ...before } = readPlant(coldPlant());
+  const { batteryCharge, gaugesLive, ...later } = readPlant(run(coldPlant(), 1200));
   expect(later).toEqual(before);
   expect(batteryCharge).toBe(0);
+  expect(gaugesLive).toBe(false);
   expect(later).toMatchObject({ boilerTripped: false, turbineTripped: false });
   // Low enough to leave room for the swell, and clear of the trip.
   expect(later.drumLevel).toBeGreaterThan(0.2);
