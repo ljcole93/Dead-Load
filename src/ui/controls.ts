@@ -1,5 +1,6 @@
-// The frame counter, the full screen button, the tuning sliders, stamina bar, valve
+// The frame counter, the full screen button, the hidden test menu, stamina bar, stamina bar, valve
 // gauge and Use button.
+import light from '../data/light.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Stamina } from '../world/stamina.ts';
 import { find } from './find.ts';
@@ -17,6 +18,8 @@ export interface Settings {
   staminaSeconds: number;
   lookSpeed: number;
   fieldOfView: number;
+  brightness: number;
+  fogFar: number;
 }
 
 const UNITS: Record<keyof Settings, (value: number) => string> = {
@@ -25,13 +28,17 @@ const UNITS: Record<keyof Settings, (value: number) => string> = {
   staminaSeconds: (v) => `${v.toFixed(1)} s`,
   lookSpeed: (v) => `${v.toFixed(2)}×`,
   fieldOfView: (v) => `${v}°`,
+  brightness: (v) => `${v.toFixed(1)}×`,
+  fogFar: (v) => `${v} m`,
 };
+
+const RANGES: Record<keyof Settings, Range> = { ...player, brightness: light.brightness, fogFar: light.fogFar };
 
 /** Returns a live object that the sliders keep up to date. */
 export function createSliders(): Settings {
-  const settings: Settings = { walkSpeed: 0, sprintSpeed: 0, staminaSeconds: 0, lookSpeed: 0, fieldOfView: 0 };
+  const settings: Settings = { walkSpeed: 0, sprintSpeed: 0, staminaSeconds: 0, lookSpeed: 0, fieldOfView: 0, brightness: 0, fogFar: 0 };
   for (const name of Object.keys(UNITS) as (keyof Settings)[]) {
-    const range: Range = player[name];
+    const range = RANGES[name];
     const input = find<HTMLInputElement>(name);
     const output = find(`${name}Value`);
     input.min = String(range.min);
@@ -121,4 +128,19 @@ export function createFrameCounter(label: HTMLElement): (now: number) => void {
       frames = 0;
     }
   };
+}
+
+/** Three quick taps on the frame counter open the test menu, and three more shut it. */
+export function setUpTestMenu(counter: HTMLElement, menu: HTMLElement): void {
+  let taps = 0;
+  let last = -Infinity;
+  counter.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    // Each within a second of the one before.
+    taps = e.timeStamp - last < 1000 ? taps + 1 : 1;
+    last = e.timeStamp;
+    if (taps < 3) return;
+    taps = 0;
+    menu.hidden = !menu.hidden;
+  });
 }

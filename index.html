@@ -17,7 +17,7 @@
     </div>
     <button id="use" class="hud" type="button" hidden></button>
     <div id="fps" class="hud">-- fps</div>
-    <div id="sliders" class="hud">
+    <div id="sliders" class="hud" hidden>
       <label for="walkSpeed">Walk speed</label>
       <input id="walkSpeed" type="range" />
       <output id="walkSpeedValue" for="walkSpeed"></output>
@@ -33,6 +33,13 @@
       <label for="fieldOfView">Field of view</label>
       <input id="fieldOfView" type="range" />
       <output id="fieldOfViewValue" for="fieldOfView"></output>
+      <label for="brightness">Brightness</label>
+      <input id="brightness" type="range" />
+      <output id="brightnessValue" for="brightness"></output>
+      <label for="fogFar">See into the dark</label>
+      <input id="fogFar" type="range" />
+      <output id="fogFarValue" for="fogFar"></output>
+      <p id="stats"></p>
     </div>
     <div id="rotate">Turn your phone sideways.</div>
     <button id="fullscreen" class="hud" type="button">Full screen</button>

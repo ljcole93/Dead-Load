@@ -7,15 +7,15 @@ import {
   Color,
   ConeGeometry,
   CylinderGeometry,
-  DirectionalLight,
   EdgesGeometry,
   Float32BufferAttribute,
-  HemisphereLight,
+  Fog,
+  InstancedMesh,
+  Matrix4,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
@@ -29,6 +29,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import light from '../data/light.json' with { type: 'json' };
 import sky from '../data/sky.json' with { type: 'json' };
 import valve from '../data/valve.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
@@ -36,6 +37,7 @@ import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
+import { lighting, shadowBox } from './light.ts';
 import type { Walker } from './walker.ts';
 
 const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, pipe: 0x6b7f72, wheel: 0xd5d9db, equipment: 0x9a9fa3, steel: 0x7e868c };
@@ -49,16 +51,22 @@ const BEYOND = 40;
 const LINES = 0x2b2f33;
 // Seen from above, each level is cut this far over its floor.
 const CUT = 2.6;
-const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, EQUIPMENT, FENCE, PIPES, RAIL_THICKNESS, ROOFS, SIGNS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
+const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, EQUIPMENT, FENCE, LAMPS, PIPES, RAIL_THICKNESS, ROOFS, SIGNS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
   STATION;
 // Signs are dark boards with pale words. Only exit signs are green.
 const SIGN = { board: '#22282c', exit: '#1d6b3a', words: '#eef2f4', height: 0.45, pixels: 96 };
+// The lamp itself glows. It is warm white, as amber and red are for alarms.
+const BULB = 0xfff3dc;
+// Thinner than this and a machine casts no shadow worth working out.
+const SHADOW_METRES = 1.5;
 const WIDTH = BOUNDS.maxX - BOUNDS.minX;
 const DEPTH = BOUNDS.maxZ - BOUNDS.minZ;
 
 export interface View {
   /** valveOpen runs from 0, shut, to 1, open. */
   draw(walker: Walker, fieldOfView: number, doors: readonly Door[], valveOpen: number): void;
+  /** How bright everything lit is, 1 being as made, and how far off the dark closes in. */
+  tune(brightness: number, fogFar: number): void;
   resize(width: number, height: number, pixelRatio: number): void;
   counts(): { calls: number; triangles: number };
 }
@@ -80,9 +88,13 @@ function floorLines(): BufferGeometry {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3));
 }
 
+/** How many pieces to cut a length into, so that light can vary along it. */
+const parts = (metres: number) => Math.max(1, Math.ceil(metres / light.surfaceMetres - 0.01));
+
 /** A box filling a rectangle between two heights. */
 function slab(r: Rect, bottom: number, top: number): BoxGeometry {
-  const shape = new BoxGeometry(r.maxX - r.minX, top - bottom, r.maxZ - r.minZ);
+  const [w, h, d] = [r.maxX - r.minX, top - bottom, r.maxZ - r.minZ];
+  const shape = new BoxGeometry(w, h, d, parts(w), parts(h), parts(d));
   shape.translate((r.minX + r.maxX) / 2, (bottom + top) / 2, (r.minZ + r.maxZ) / 2);
   return shape;
 }
@@ -102,7 +114,7 @@ function steps(stair: (typeof STAIRS)[number]): BufferGeometry[] {
 }
 
 /** A top rail and a middle rail on posts, open enough to see through. */
-function railing(rail: Rect & { base?: number }): BufferGeometry[] {
+function railing(rail: Rect & { base?: number }, uprights: Post[]): BufferGeometry[] {
   const t = RAIL_THICKNESS;
   const along = rail.maxX - rail.minX > rail.maxZ - rail.minZ ? 'x' : 'z';
   const [min, max] = along === 'x' ? [rail.minX, rail.maxX] : [rail.minZ, rail.maxZ];
@@ -115,20 +127,19 @@ function railing(rail: Rect & { base?: number }): BufferGeometry[] {
   // A stair rail stands as high above its stairs as a landing rail does.
   const tall = rail.ramp ? Math.min(rail.ramp.from, rail.ramp.to) - (rail.base ?? 0) : (rail.top ?? 0) - (rail.bottom ?? 0);
   const posts = Math.ceil(length / CELL) + 1;
-  const bars = [0, tall / 2].map((drop) => {
+  for (let i = 0; i < posts; i++) {
+    const at = min + (length * i) / (posts - 1);
+    const [px, pz] = along === 'x' ? [at, z] : [x, at];
+    const top = topAt(rail, px, pz);
+    uprights.push({ x: px, z: pz, bottom: top - tall, top, thick: t });
+  }
+  return [0, tall / 2].map((drop) => {
     const bar =
-      along === 'x' ? new BoxGeometry(reach, t, t).rotateZ(slope) : new BoxGeometry(t, t, reach).rotateX(-slope);
+      along === 'x'
+        ? new BoxGeometry(reach, t, t, parts(reach)).rotateZ(slope)
+        : new BoxGeometry(t, t, reach, 1, 1, parts(reach)).rotateX(-slope);
     return bar.translate(x, topAt(rail, x, z) - drop - t / 2, z);
   });
-  return [
-    ...bars,
-    ...Array.from({ length: posts }, (_, i) => {
-      const at = min + (length * i) / (posts - 1);
-      const [px, pz] = along === 'x' ? [at, z] : [x, at];
-      const top = topAt(rail, px, pz);
-      return slab({ minX: px - t / 2, maxX: px + t / 2, minZ: pz - t / 2, maxZ: pz + t / 2 }, top - tall, top);
-    }),
-  ];
 }
 
 /**
@@ -145,13 +156,17 @@ function handwheel(): BufferGeometry {
   ]);
 }
 
-/** A post standing on the ground. */
-function post(x: number, z: number, height: number, thick: number): BoxGeometry {
-  return slab({ minX: x - thick / 2, maxX: x + thick / 2, minZ: z - thick / 2, maxZ: z + thick / 2 }, 0, height);
+/** Where an upright square post stands. */
+interface Post {
+  x: number;
+  z: number;
+  bottom: number;
+  top: number;
+  thick: number;
 }
 
 /** Posts and wires round the edge of the ground, open enough to see through. */
-function fencing(fence: NonNullable<typeof FENCE>): BufferGeometry[] {
+function fencing(fence: NonNullable<typeof FENCE>, posts: Post[]): BufferGeometry[] {
   const { height, postMetres, gate } = fence;
   const { minX, maxX, minZ, maxZ } = BOUNDS;
   const runs = [
@@ -164,33 +179,38 @@ function fencing(fence: NonNullable<typeof FENCE>): BufferGeometry[] {
   return runs.flatMap(([along, at, from, to]) => {
     const spot = (a: number): [number, number] => (along === 'x' ? [a, at] : [at, a]);
     const count = Math.ceil((to - from) / postMetres);
-    const posts = Array.from({ length: count + 1 }, (_, i) => post(...spot(from + ((to - from) * i) / count), height, 0.12));
+    for (let i = 0; i <= count; i++) {
+      const [x, z] = spot(from + ((to - from) * i) / count);
+      posts.push({ x, z, bottom: 0, top: height, thick: 0.12 });
+    }
     const wires = [0.25, 0.5, 0.75, 1].map((part) => {
       const [x, z] = spot((from + to) / 2);
-      const wire = along === 'x' ? new BoxGeometry(to - from, 0.03, 0.03) : new BoxGeometry(0.03, 0.03, to - from);
+      const wire = along === 'x' ? new BoxGeometry(to - from, 0.03, 0.03, parts(to - from)) : new BoxGeometry(0.03, 0.03, to - from, 1, 1, parts(to - from));
       return wire.translate(x, height * part - 0.05, z);
     });
-    return [...posts, ...wires];
+    return wires;
   });
 }
 
 /** A barred gate between two tall posts. */
-function gateway(fence: NonNullable<typeof FENCE>): BufferGeometry[] {
+function gateway(fence: NonNullable<typeof FENCE>, posts: Post[]): BufferGeometry[] {
   const { height, gate } = fence;
   const length = gate.maxZ - gate.minZ;
   const bars = Math.round(length / 0.25);
-  return [
-    post(gate.x, gate.minZ, height + 1, 0.35),
-    post(gate.x, gate.maxZ, height + 1, 0.35),
-    ...Array.from({ length: bars - 1 }, (_, i) => post(gate.x, gate.minZ + (length * (i + 1)) / bars, height, 0.05)),
-    ...[0.15, 1].map((part) => new BoxGeometry(0.08, 0.1, length).translate(gate.x, height * part - 0.05, gate.minZ + length / 2)),
-  ];
+  const post = (z: number, top: number, thick: number) => posts.push({ x: gate.x, z, bottom: 0, top, thick });
+  post(gate.minZ, height + 1, 0.35);
+  post(gate.maxZ, height + 1, 0.35);
+  for (let i = 1; i < bars; i++) post(gate.minZ + (length * i) / bars, height, 0.05);
+  return [0.15, 1].map((part) =>
+    new BoxGeometry(0.08, 0.1, length, 1, 1, parts(length)).translate(gate.x, height * part - 0.05, gate.minZ + length / 2),
+  );
 }
 
 /** A machine as a plain shape filling its space. */
 function machine(e: (typeof EQUIPMENT)[number], top: number): BufferGeometry {
   if (e.shape === 'box') return slab(e, e.bottom, top);
-  const shape = e.shape === 'heap' ? new ConeGeometry(0.5, 1, 12) : new CylinderGeometry(0.5, 0.5, 1, 14);
+  const rings = parts(e.shape === 'lieX' ? e.maxX - e.minX : e.shape === 'lieZ' ? e.maxZ - e.minZ : top - e.bottom);
+  const shape = e.shape === 'heap' ? new ConeGeometry(0.5, 1, 12, rings) : new CylinderGeometry(0.5, 0.5, 1, 14, rings);
   if (e.shape === 'lieX') shape.rotateZ(Math.PI / 2);
   if (e.shape === 'lieZ') shape.rotateX(Math.PI / 2);
   shape.scale(e.maxX - e.minX, top - e.bottom, e.maxZ - e.minZ);
@@ -204,7 +224,7 @@ function pipework(pipe: (typeof PIPES)[number]): BufferGeometry[] {
     const start = pipe.points[i]!;
     const run = new Vector3(end.x - start.x, end.y - start.y, end.z - start.z);
     // A little long at each end, to close the corners.
-    const shape = new CylinderGeometry(pipe.radius, pipe.radius, run.length() + pipe.radius, pipe.sides);
+    const shape = new CylinderGeometry(pipe.radius, pipe.radius, run.length() + pipe.radius, pipe.sides, parts(run.length()));
     shape.applyQuaternion(new Quaternion().setFromUnitVectors(up, run.normalize()));
     return shape.translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2);
   });
@@ -228,11 +248,13 @@ function signBoard(text: string, exit: boolean): { paint: MeshBasicMaterial; wid
   const map = new CanvasTexture(board);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
-  return { paint: new MeshBasicMaterial({ map }), width: (SIGN.height * board.width) / board.height };
+  return { paint: new MeshBasicMaterial({ map, vertexColors: true }), width: (SIGN.height * board.width) / board.height };
 }
 
 /** Signs that say the same thing are drawn together. */
-function signs(): Mesh[] {
+function signs(
+  shade: (at: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }) => readonly number[],
+): Mesh[] {
   const wording = new Map<string, (typeof SIGNS)[number][]>();
   for (const sign of SIGNS) wording.set(sign.text, [...(wording.get(sign.text) ?? []), sign]);
   return [...wording].map(([text, same]) => {
@@ -240,7 +262,11 @@ function signs(): Mesh[] {
     const boards = same.map(({ x, y, z, out }) => {
       const board = new PlaneGeometry(width, SIGN.height).rotateY(Math.atan2(out.x, out.z));
       // Just proud of the wall, so the two don't flicker.
-      return board.translate(x + out.x * 0.02, y, z + out.z * 0.02);
+      board.translate(x + out.x * 0.02, y, z + out.z * 0.02);
+      // A sign dims in the dark but never so far that it can't be read.
+      const [r, g, b] = shade({ x, y, z }, { x: out.x, y: 0, z: out.z }).map((v) => Math.min(1, Math.max(light.signFloor, v)));
+      const colors = Array.from({ length: board.getAttribute('position').count }, () => [r!, g!, b!]).flat();
+      return board.setAttribute('color', new Float32BufferAttribute(colors, 3));
     });
     return new Mesh(mergeGeometries(boards), paint);
   });
@@ -274,80 +300,184 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const scene = new Scene();
   scene.background = new Color(SKY);
+  // The plan from above is for checking the layout, so it is evenly lit.
+  const fog = new Fog(SKY, light.fogNear, light.fogFar.start);
+  if (!overhead) scene.fog = fog;
 
-  scene.add(new HemisphereLight(0xdde4ea, 0x3a3a3a, 1.8));
-  const sun = new DirectionalLight(0xffffff, 1.2);
-  sun.position.set(3, 8, 5);
-  scene.add(sun);
+  const occluders: Rect[] = [
+    ...SOLIDS.filter((s) => s.kind === 'wall').map((s) => ({ ...s, top: s.top ?? WALL_HEIGHT })),
+    ...DECKS.map((d) => ({ ...d, bottom: (d.top ?? 0) - DECK_THICKNESS })),
+    ...ROOFS.map((r) => ({ ...r, bottom: WALL_HEIGHT, top: WALL_HEIGHT + DECK_THICKNESS })),
+    ...EQUIPMENT.filter((e) => Math.min(e.maxX - e.minX, e.maxZ - e.minZ, e.top - e.bottom) >= SHADOW_METRES).flatMap(
+      (e) => shadowBox(e) ?? [],
+    ),
+  ];
+  const lit = lighting(LAMPS, occluders);
+  const shade = (at: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }) =>
+    overhead ? ([0.8 + 0.2 * normal.y, 0.8 + 0.2 * normal.y, 0.8 + 0.2 * normal.y] as const) : lit(at, normal);
 
-  /** A flat rectangle at ground level. */
-  function paint(r: Rect, y: number, color: number): void {
-    const flat = new PlaneGeometry(r.maxX - r.minX, r.maxZ - r.minZ).rotateX(-Math.PI / 2);
-    flat.translate((r.minX + r.maxX) / 2, y, (r.minZ + r.maxZ) / 2);
-    scene.add(new Mesh(flat, new MeshLambertMaterial({ color })));
-  }
-  paint(
-    { minX: BOUNDS.minX - BEYOND, maxX: BOUNDS.maxX + BEYOND, minZ: BOUNDS.minZ - BEYOND, maxZ: BOUNDS.maxZ + BEYOND },
-    -0.02,
-    GROUND,
-  );
-  // Concrete under the buildings.
-  for (const floor of CONCRETE) paint(floor, 0, FLOOR);
-
+  // One material for everything lit: the light is already in the colors, so the
+  // brightness slider only has to scale it.
+  const solid = new MeshBasicMaterial({ vertexColors: true });
   const edge = new LineBasicMaterial({ color: LINES });
-  scene.add(new LineSegments(floorLines(), edge));
-  function add(shape: BufferGeometry, color: number | undefined, outline = true): Mesh {
-    const mesh = new Mesh(shape, new MeshLambertMaterial({ color: color ?? COLORS['box'] }));
+  const lettering: MeshBasicMaterial[] = [];
+
+  /** Colors each corner of a shape by the light that falls there. */
+  function bake(shape: BufferGeometry, color: number): BufferGeometry {
+    const own = new Color(color);
+    const at = shape.getAttribute('position');
+    const normal = shape.getAttribute('normal');
+    const colors = new Float32Array(at.count * 3);
+    const point = new Vector3();
+    const facing = new Vector3();
+    for (let i = 0; i < at.count; i++) {
+      const [r, g, b] = shade(point.fromBufferAttribute(at, i), facing.fromBufferAttribute(normal, i));
+      colors.set([own.r * r, own.g * g, own.b * b], i * 3);
+    }
+    return shape.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  }
+
+  // Everything that never moves is gathered by patch of ground, to keep draw
+  // calls down and still leave out what is behind the camera.
+  const still = new Map<string, BufferGeometry[]>();
+  const outlines = new Map<string, BufferGeometry[]>();
+  function patch(shape: BufferGeometry): string {
+    shape.computeBoundingBox();
+    const { min, max } = shape.boundingBox!;
+    return `${Math.floor((min.x + max.x) / 2 / light.chunkMetres)},${Math.floor((min.z + max.z) / 2 / light.chunkMetres)}`;
+  }
+  const into = (patches: Map<string, BufferGeometry[]>, at: string, shape: BufferGeometry) => {
+    const list = patches.get(at);
+    if (list) list.push(shape);
+    else patches.set(at, [shape]);
+  };
+  function keep(kind: string, outline: boolean, ...shapes: BufferGeometry[]): void {
+    for (const shape of shapes) {
+      const at = patch(shape);
+      if (outline) into(outlines, at, new EdgesGeometry(shape));
+      into(still, at, bake(shape, COLORS[kind] ?? COLORS['box']!));
+    }
+  }
+  /** Something that moves, or that is kept on its own. */
+  function add(shape: BufferGeometry, color: number, outline = false): Mesh {
+    const mesh = new Mesh(bake(shape, color), solid);
     if (outline) mesh.add(new LineSegments(new EdgesGeometry(shape), edge));
     scene.add(mesh);
     return mesh;
   }
-  // Everything that never moves is merged by color, to keep draw calls down.
-  const still = new Map<string, BufferGeometry[]>();
-  const keep = (kind: string, ...shapes: BufferGeometry[]) => still.set(kind, [...(still.get(kind) ?? []), ...shapes]);
-  for (const solid of SOLIDS) {
-    if (solid.kind === 'stair' || solid.kind === 'rail' || solid.kind === 'valve' || solid.kind === 'fence' || solid.kind === 'equipment') continue;
-    const bottom = solid.bottom ?? 0;
+
+  /** A flat rectangle at ground level, cut small enough to show pools of light. */
+  function paint(r: Rect, y: number, color: number): void {
+    const size = light.chunkMetres;
+    for (let x = r.minX; x < r.maxX; x += size) {
+      for (let z = r.minZ; z < r.maxZ; z += size) {
+        const [w, d] = [Math.min(size, r.maxX - x), Math.min(size, r.maxZ - z)];
+        const flat = new PlaneGeometry(w, d, parts(w), parts(d)).rotateX(-Math.PI / 2);
+        flat.translate(x + w / 2, y, z + d / 2);
+        into(still, patch(flat), bake(flat, color));
+      }
+    }
+  }
+  paint(BOUNDS, -0.02, GROUND);
+  // Past the fence no lamp reaches far enough to need the fine cut.
+  const far = { minX: BOUNDS.minX - BEYOND, maxX: BOUNDS.maxX + BEYOND, minZ: BOUNDS.minZ - BEYOND, maxZ: BOUNDS.maxZ + BEYOND };
+  for (const side of [
+    { ...far, maxZ: BOUNDS.minZ },
+    { ...far, minZ: BOUNDS.maxZ },
+    { ...BOUNDS, minX: far.minX, maxX: BOUNDS.minX },
+    { ...BOUNDS, minX: BOUNDS.maxX, maxX: far.maxX },
+  ]) {
+    const flat = new PlaneGeometry(side.maxX - side.minX, side.maxZ - side.minZ).rotateX(-Math.PI / 2);
+    add(flat.translate((side.minX + side.maxX) / 2, -0.02, (side.minZ + side.maxZ) / 2), GROUND);
+  }
+  // Concrete under the buildings.
+  for (const floor of CONCRETE) paint(floor, 0, FLOOR);
+  scene.add(new LineSegments(floorLines(), edge));
+
+  for (const block of SOLIDS) {
+    if (block.kind === 'stair' || block.kind === 'rail' || block.kind === 'valve' || block.kind === 'fence' || block.kind === 'equipment') continue;
+    const bottom = block.bottom ?? 0;
     // The wall over a doorway would hide the way through.
     if (overhead && bottom >= level + 2) continue;
-    keep(solid.kind, slab(solid, bottom, Math.min(cut, solid.top ?? WALL_HEIGHT)));
+    keep(block.kind, true, slab(block, bottom, Math.min(cut, block.top ?? WALL_HEIGHT)));
   }
   for (const deck of DECKS) {
     const top = deck.top ?? 0;
-    if (top < cut) keep('deck', slab(deck, top - DECK_THICKNESS, top));
+    if (top < cut) keep('deck', true, slab(deck, top - DECK_THICKNESS, top));
   }
-  for (const roof of ROOFS) if (WALL_HEIGHT < cut) keep('roof', slab(roof, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS));
-  for (const stair of STAIRS) if ((stair.base ?? 0) < cut - 1) keep('stair', ...steps(stair));
+  for (const roof of ROOFS) if (WALL_HEIGHT < cut) keep('roof', true, slab(roof, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS));
+  for (const stair of STAIRS) if ((stair.base ?? 0) < cut - 1) keep('stair', true, ...steps(stair));
   for (const e of EQUIPMENT) {
     if (overhead && (e.bottom >= cut || (e.high && e.bottom >= level + 2))) continue;
-    // Boxes and round things can't be merged, so each has its own color group.
-    keep(e.shape === 'box' ? 'equipment' : 'steel', machine(e, Math.min(cut, e.top)));
+    keep(e.shape === 'box' ? 'equipment' : 'steel', true, machine(e, Math.min(cut, e.top)));
   }
-  for (const [kind, shapes] of still) add(mergeGeometries(shapes), COLORS[kind]);
   if (!overhead) {
     // Square runs are belts, not pipes.
-    add(mergeGeometries(PIPES.filter((p) => p.sides > 4).flatMap(pipework)), COLORS['pipe'], false);
-    add(mergeGeometries(PIPES.filter((p) => p.sides <= 4).flatMap(pipework)), COLORS['steel'], false);
-    const posts = SIGNS.flatMap(({ x, y, z, out, post }) =>
-      // Just behind the board, so it doesn't cross the words.
-      post === undefined ? [] : [slab({ minX: x - out.x * 0.04 - 0.04, maxX: x - out.x * 0.04 + 0.04, minZ: z - out.z * 0.04 - 0.04, maxZ: z - out.z * 0.04 + 0.04 }, post, y)],
+    keep('pipe', false, ...PIPES.filter((p) => p.sides > 4).flatMap(pipework));
+    keep('steel', false, ...PIPES.filter((p) => p.sides <= 4).flatMap(pipework));
+    keep(
+      'fence',
+      false,
+      ...SIGNS.flatMap(({ x, y, z, out, post }) =>
+        // Just behind the board, so it doesn't cross the words.
+        post === undefined ? [] : [slab({ minX: x - out.x * 0.04 - 0.04, maxX: x - out.x * 0.04 + 0.04, minZ: z - out.z * 0.04 - 0.04, maxZ: z - out.z * 0.04 + 0.04 }, post, y)],
+      ),
     );
-    add(mergeGeometries(posts), COLORS['fence'], false);
-    scene.add(...signs());
+    for (const sign of signs(shade)) {
+      lettering.push(sign.material as MeshBasicMaterial);
+      scene.add(sign);
+    }
   }
+  const uprights = { rail: [] as Post[], fence: [] as Post[], gate: [] as Post[], rod: [] as Post[] };
   const rails = SOLIDS.filter((s) => s.kind === 'rail' && (s.bottom ?? 0) < cut - 1);
-  add(mergeGeometries(rails.flatMap(railing)), COLORS['rail'], false);
+  keep('rail', false, ...rails.flatMap((rail) => railing(rail, uprights.rail)));
   if (FENCE) {
-    add(mergeGeometries(fencing(FENCE)), COLORS['fence'], false);
-    add(mergeGeometries(gateway(FENCE)), COLORS['gate'], false);
+    keep('fence', false, ...fencing(FENCE, uprights.fence));
+    keep('gate', false, ...gateway(FENCE, uprights.gate));
   }
+  for (const shapes of still.values()) scene.add(new Mesh(mergeGeometries(shapes), solid));
+  for (const shapes of outlines.values()) scene.add(new LineSegments(mergeGeometries(shapes), edge));
+
+  // Lamps indoors hang on a rod from whatever is over them.
+  if (!overhead) {
+    for (const lamp of LAMPS) {
+      const above = [...DECKS.map((d) => ({ ...d, under: (d.top ?? 0) - DECK_THICKNESS })), ...ROOFS.map((r) => ({ ...r, under: WALL_HEIGHT }))]
+        .filter((c) => lamp.x > c.minX && lamp.x < c.maxX && lamp.z > c.minZ && lamp.z < c.maxZ && c.under > lamp.y)
+        .map((c) => c.under);
+      if (above.length > 0) uprights.rod.push({ x: lamp.x, z: lamp.z, bottom: lamp.y, top: Math.min(...above), thick: 0.04 });
+    }
+  }
+  // Posts are all one shape, stretched and lit one by one.
+  const paintwork = new MeshBasicMaterial();
+  const unit = new BoxGeometry(1, 1, 1);
+  const size = new Matrix4();
+  for (const [kind, posts] of Object.entries(uprights)) {
+    if (posts.length === 0) continue;
+    const own = new Color(COLORS[kind] ?? COLORS['steel']);
+    const mesh = new InstancedMesh(unit, paintwork, posts.length);
+    posts.forEach(({ x, z, bottom, top, thick }, i) => {
+      mesh.setMatrixAt(i, size.makeScale(thick, top - bottom, thick).setPosition(x, (bottom + top) / 2, z));
+      const [r, g, b] = shade({ x, y: (bottom + top) / 2, z }, { x: 0, y: 0, z: 1 });
+      mesh.setColorAt(i, new Color(own.r * r, own.g * g, own.b * b));
+    });
+    scene.add(mesh);
+  }
+
+  // The lamps themselves, which glow whatever the brightness.
+  const bulbs = LAMPS.filter((l) => !overhead || (l.y >= level && l.y < cut + 2));
+  if (bulbs.length > 0) {
+    const mesh = new InstancedMesh(unit, new MeshBasicMaterial({ color: BULB }), bulbs.length);
+    bulbs.forEach(({ x, y, z }, i) => mesh.setMatrixAt(i, size.makeScale(0.35, 0.15, 0.35).setPosition(x, overhead ? level + 0.1 : y, z)));
+    scene.add(mesh);
+  }
+
   // Stars stay the same way off wherever the player walks.
-  const starry = new Points(stars(), new PointsMaterial({ color: 0xcfd8ea, size: sky.starPixels, sizeAttenuation: false }));
+  const starry = new Points(stars(), new PointsMaterial({ color: 0xcfd8ea, size: sky.starPixels, sizeAttenuation: false, fog: false }));
   starry.visible = !overhead;
   scene.add(starry);
   const leaves = DOORS.map((door) => {
     if (door.bottom >= cut) return undefined;
-    return add(slab(door, door.bottom, Math.min(cut, door.top)), COLORS['door']);
+    return add(slab(door, door.bottom, Math.min(cut, door.top)), COLORS['door']!, true);
   });
 
   // The valve: a pipe up the wall, a short stem and the wheel on the end of it.
@@ -356,14 +486,19 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   const pipeHeight = Math.min(cut, WALL_HEIGHT);
   const pipe = new CylinderGeometry(0.1, 0.1, pipeHeight, 10);
   pipe.translate(at.x - out.x * behind, pipeHeight / 2, at.z - out.z * behind);
-  add(pipe, COLORS['pipe'], false);
+  add(pipe, COLORS['pipe']!);
   const stem = new CylinderGeometry(0.04, 0.04, VALVE_DEPTH - 0.1, 8).rotateX(Math.PI / 2);
   stem.rotateY(Math.atan2(out.x, out.z)).translate(at.x, height, at.z);
-  add(stem, COLORS['pipe'], false);
-  const wheel = add(handwheel(), COLORS['wheel'], false);
-  wheel.position.set(at.x + out.x * (behind + 0.05), height, at.z + out.z * (behind + 0.05));
+  add(stem, COLORS['pipe']!);
+  // The wheel is lit where it will stand, then brought back to its axle to spin.
+  const hub = new Vector3(at.x + out.x * (behind + 0.05), height, at.z + out.z * (behind + 0.05));
+  const facing = Math.atan2(out.x, out.z);
+  const rim = handwheel().rotateY(facing).translate(hub.x, hub.y, hub.z);
+  const wheel = add(rim, COLORS['wheel']!);
+  rim.translate(-hub.x, -hub.y, -hub.z).rotateY(-facing);
+  wheel.position.copy(hub);
   wheel.rotation.order = 'YXZ';
-  wheel.rotation.y = Math.atan2(out.x, out.z);
+  wheel.rotation.y = facing;
 
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);
   eye.rotation.order = 'YXZ';
@@ -381,6 +516,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   }
 
   return {
+    tune(brightness, fogFar) {
+      solid.color.setScalar(brightness);
+      paintwork.color.setScalar(brightness);
+      for (const sign of lettering) sign.color.setScalar(brightness);
+      fog.far = fogFar;
+    },
     draw(walker, fieldOfView, doors, valveOpen) {
       // Anticlockwise to open, as seen from in front.
       wheel.rotation.z = valveOpen * valve.wheelTurns * Math.PI * 2;

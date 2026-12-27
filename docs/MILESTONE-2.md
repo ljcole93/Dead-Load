@@ -87,7 +87,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 - **Done when:** you can find any area by its signs, without a map, and turn the
   pump room valve.
 
-### 8. Speed and final walk
+### 8. Speed and final walk (done)
 - Lamps, darkness and fog, shared repeated parts, and resolution that drops
   before the frame rate does. The sliders move behind a hidden test menu.
 - **Done when:** a full lap of every area stays at 30 frames a second or better

@@ -29,7 +29,8 @@ interface State {
   valve: number;
 }
 
-async function open(width: number, height: number, query = ''): Promise<Page> {
+// Pictures are taken at full resolution, however slow this screen is.
+async function open(width: number, height: number, query = '?sharp'): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor: 2,
@@ -41,6 +42,7 @@ async function open(width: number, height: number, query = ''): Promise<Page> {
     if (m.type() === 'error') errors.push(m.text());
   });
   await page.goto(url + query);
+  await page.waitForFunction('window.deadLoad', undefined, { timeout: 30000 });
   await page.waitForTimeout(1000);
   return page;
 }
@@ -253,10 +255,20 @@ try {
   await walker.close();
 
   for (const [name, level] of [['ground', 0], ['upper', 4], ['drum', 8]] as const) {
-    const above = await open(844, 390, `?overhead&level=${level}`);
+    const above = await open(844, 390, `?sharp&overhead&level=${level}`);
     await above.screenshot({ path: `shots/overhead-${name}.png` });
     await above.close();
   }
+  // Three taps on the frame counter open the test menu.
+  const tester = await open(844, 390, '');
+  if (await tester.locator('#sliders').isVisible()) errors.push('The test menu was open at the start');
+  for (let i = 0; i < 3; i++) await tester.locator('#fps').tap();
+  if (!(await tester.locator('#sliders').isVisible())) errors.push('Three taps did not open the test menu');
+  await tester.waitForTimeout(3000);
+  await tester.screenshot({ path: 'shots/test-menu.png' });
+  console.log(`Test menu: ${await tester.locator('#stats').textContent()}`);
+  await tester.close();
+
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });
   console.log('Saved the pictures in shots/');

@@ -53,6 +53,8 @@ export interface MapData {
   equipment?: (Cells & { name: string; bottom: number; h: number; shape?: string; high?: boolean })[];
   /** Pipes and belts, drawn only. Points are x, height, z. */
   pipes?: { radius: number; sides?: number; points: number[][] }[];
+  /** Where light comes from. x and z are cells, y metres up. */
+  lamps?: { x: number; z: number; y: number }[];
   /** Words on a wall, or on a post standing at the height `post`. x and z are cells, y metres up. */
   signs?: { text: string; x: number; z: number; y: number; faces: string; exit?: boolean; post?: number }[];
 }
@@ -213,6 +215,8 @@ export function buildLayout(map: MapData) {
     post: s.post,
   }));
 
+  const LAMPS = (map.lamps ?? []).map((l) => ({ x: l.x * CELL, y: l.y, z: l.z * CELL }));
+
   /** The middle of the starting cell. */
   const START = {
     x: (map.start.x + 0.5) * CELL,
@@ -245,6 +249,7 @@ export function buildLayout(map: MapData) {
     EQUIPMENT,
     PIPES,
     SIGNS,
+    LAMPS,
     VALVE,
     FLOORS,
     SOLIDS,

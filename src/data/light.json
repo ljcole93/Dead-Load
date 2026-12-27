@@ -1,0 +1,10 @@
+{
+  "moon": { "up": 0.2, "side": 0.13, "down": 0.08, "lean": 0.04, "color": [0.75, 0.85, 1.1] },
+  "lamp": { "color": [1.0, 0.95, 0.86], "strength": 1.25, "reach": 9, "wrap": 0.3, "most": 1.35 },
+  "surfaceMetres": 1,
+  "chunkMetres": 16,
+  "fogNear": 8,
+  "fogFar": { "start": 55, "min": 20, "max": 120, "step": 5 },
+  "brightness": { "start": 1, "min": 0.5, "max": 2.5, "step": 0.1 },
+  "signFloor": 0.45
+}

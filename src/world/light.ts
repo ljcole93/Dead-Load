@@ -1,0 +1,95 @@
+// How much light falls on a point: a little from the night sky and the rest from
+// lamps. Worked out once when the station is drawn, so it costs nothing a frame.
+import light from '../data/light.json' with { type: 'json' };
+import type { Rect } from './collision.ts';
+
+export interface Point {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type Color = [number, number, number];
+
+/** True if the straight line between two points passes through the box. */
+function blocks(box: Rect, a: Point, b: Point): boolean {
+  let enter = 0;
+  let leave = 1;
+  const sides: [number, number, number, number][] = [
+    [a.x, b.x - a.x, box.minX, box.maxX],
+    [a.y, b.y - a.y, box.bottom ?? 0, box.top ?? Infinity],
+    [a.z, b.z - a.z, box.minZ, box.maxZ],
+  ];
+  for (const [from, run, min, max] of sides) {
+    if (run === 0) {
+      if (from <= min || from >= max) return false;
+      continue;
+    }
+    const first = (min - from) / run;
+    const second = (max - from) / run;
+    enter = Math.max(enter, Math.min(first, second));
+    leave = Math.min(leave, Math.max(first, second));
+    if (enter >= leave) return false;
+  }
+  return true;
+}
+
+/**
+ * The boxes a machine casts its shadow with. A round one gets the box that fits
+ * inside it, or it would stand in its own light, and a heap casts none.
+ */
+export function shadowBox<T extends Rect & { shape: string; bottom: number; top: number }>(machine: T): Rect | undefined {
+  if (machine.shape === 'box') return machine;
+  if (machine.shape === 'heap') return undefined;
+  // The part of a circle's width that a square inside it takes up, a touch under.
+  const inside = 0.69;
+  const squeeze = (min: number, max: number): [number, number] => {
+    const middle = (min + max) / 2;
+    const half = ((max - min) / 2) * inside;
+    return [middle - half, middle + half];
+  };
+  const [minX, maxX] = machine.shape === 'lieX' ? [machine.minX, machine.maxX] : squeeze(machine.minX, machine.maxX);
+  const [minZ, maxZ] = machine.shape === 'lieZ' ? [machine.minZ, machine.maxZ] : squeeze(machine.minZ, machine.maxZ);
+  const [bottom, top] =
+    machine.shape === 'lieX' || machine.shape === 'lieZ' ? squeeze(machine.bottom, machine.top) : [machine.bottom, machine.top];
+  return { minX, maxX, minZ, maxZ, bottom, top };
+}
+
+/**
+ * Returns a function giving the light on a surface at a point, facing the way of
+ * its normal, as red, green and blue multipliers for the surface's own color.
+ */
+export function lighting(lamps: readonly Point[], occluders: readonly Rect[]): (at: Point, normal: Point) => Color {
+  const { moon, lamp } = light;
+  const reach = lamp.reach;
+  // Each lamp only checks what is near enough to stand in its way.
+  const lit = lamps.map((at) => ({
+    at,
+    near: occluders.filter(
+      (o) =>
+        o.minX < at.x + reach && o.maxX > at.x - reach && o.minZ < at.z + reach && o.maxZ > at.z - reach &&
+        (o.bottom ?? 0) < at.y + reach && (o.top ?? Infinity) > at.y - reach,
+    ),
+  }));
+
+  return (at, normal) => {
+    const sky = normal.y > 0.5 ? moon.up : normal.y < -0.5 ? moon.down : moon.side + moon.lean * (normal.x + 0.5 * normal.z);
+    // Just off the surface, so it doesn't stand in its own light.
+    const from = { x: at.x + normal.x * 0.05, y: at.y + normal.y * 0.05, z: at.z + normal.z * 0.05 };
+    let glow = 0;
+    for (const { at: source, near } of lit) {
+      const x = source.x - from.x;
+      const y = source.y - from.y;
+      const z = source.z - from.z;
+      const away = Math.hypot(x, y, z);
+      if (away >= reach) continue;
+      // Surfaces edge on to a lamp still catch a little of it.
+      const facing = away === 0 ? 1 : (x * normal.x + y * normal.y + z * normal.z) / away;
+      const angle = Math.max(0, (facing + lamp.wrap) / (1 + lamp.wrap));
+      if (angle === 0 || near.some((o) => blocks(o, from, source))) continue;
+      glow += lamp.strength * angle * (1 - away / reach) ** 1.5;
+    }
+    glow = Math.min(glow, lamp.most);
+    return [0, 1, 2].map((i) => sky * moon.color[i]! + glow * lamp.color[i]!) as Color;
+  };
+}
