@@ -1,0 +1,13 @@
+{
+  "maxPixelRatio": 2,
+  "minScale": 0.5,
+  "step": 0.1,
+  "windowSeconds": 1,
+  "dropBelowFps": 45,
+  "leastFps": 29,
+  "helpedBy": 1.05,
+  "raiseAboveFps": 55,
+  "raiseAfterSeconds": 5,
+  "raiseWaitLimitSeconds": 80,
+  "ignoreFrameSeconds": 0.25
+}

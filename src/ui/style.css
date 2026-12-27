@@ -47,7 +47,10 @@ body {
   left: calc(env(safe-area-inset-left) + 8px);
   padding: 6px 10px;
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
+  min-width: 72px;
+  min-height: 44px;
+  line-height: 30px;
+  touch-action: none;
 }
 
 #fullscreen {
@@ -73,8 +76,15 @@ body {
 
 #sliders input {
   height: 28px;
+  min-width: 0;
   margin: 0;
   accent-color: var(--text);
+}
+
+#stats {
+  grid-column: 1 / -1;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
 }
 
 #sliders output {
@@ -157,6 +167,7 @@ body {
 #stamina[hidden],
 #use[hidden],
 #valve[hidden],
+#sliders[hidden],
 body.overhead .hud,
 body.overhead #sliders,
 body.overhead #rotate {

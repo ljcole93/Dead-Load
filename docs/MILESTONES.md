@@ -8,7 +8,7 @@ the next starts.
    walls, doors and one valve that turns. Done when you can walk from the
    control room to every area on a phone, it runs at 30 frames a second or
    better, and moving around feels good. If it doesn't, change the camera or
-   controls here, before anything is built on top.
+   controls here, before anything is built on top. Done.
 3. Plant: boiler, drum level, turbine, trips, the board, the handheld and the
    first four casualties. Done when you can run it, trip it, and fix it by hand
    out in the plant.
