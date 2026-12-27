@@ -1,0 +1,5 @@
+{
+  "shortestGapSeconds": 90,
+  "longestGapSeconds": 150,
+  "valveSticksAt": 0.6
+}

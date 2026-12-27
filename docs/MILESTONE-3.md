@@ -112,11 +112,17 @@ Starting numbers, to be tuned:
 - **Done when:** behaviors 7, 33 and 34 pass, and the scripted operator reaches
   full load from cold.
 
-### 7. The first four casualties
+### 7. The first four casualties (done)
 - Check: tests alone.
 - Feed pump trips, feedwater valve sticks, fuel chute plugs, fan trips. Each has
   its sign, its fix and its price if ignored.
-- Random timing from the seed, sooner with more wear.
+- Random timing from the seed, sooner with more wear. The clock stops while the
+  fire is out or the breaker is open, but not for a casualty left unfixed.
+- A tripped pump or fan won't start again until it is reset by hand, at the
+  machine.
+- A sticking feedwater valve slips partly shut, so there is always a sign.
+- Losing either fan trips a lit boiler, even if the player stopped it. The boiler
+  can't be reset until both fans run.
 - **Done when:** behaviors 14 to 17 pass, both fixed and ignored.
 
 ## Part 2: the board
@@ -147,6 +153,7 @@ Starting numbers, to be tuned:
 - Check: phone.
 - The one working valve becomes the feedwater valve. Hands-on jobs become data,
   so later rooms can reuse them.
+- A tripped pump is reset here too, or there is no standby for the next trip.
 - **Done when:** you can start the standby pump and free the stuck valve by
   hand.
 
