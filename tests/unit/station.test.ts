@@ -19,7 +19,23 @@ interface Spot {
 
 const key = (s: Spot) => `${Math.round(s.x / SPACING)},${Math.round(s.z / SPACING)},${s.y.toFixed(1)}`;
 
+/** Only what is close enough to matter to one step, so the flood stays quick. */
+function sorted(solids: readonly Rect[]) {
+  const cells = new Map<string, readonly Rect[]>();
+  return (from: Spot) => {
+    const x = Math.floor(from.x);
+    const z = Math.floor(from.z);
+    let near = cells.get(`${x},${z}`);
+    if (!near) {
+      near = solids.filter((s) => s.minX < x + 3 && s.maxX > x - 2 && s.minZ < z + 3 && s.maxZ > z - 2);
+      cells.set(`${x},${z}`, near);
+    }
+    return near;
+  };
+}
+
 function explore(solids: readonly Rect[]) {
+  const near = sorted(solids);
   const spots = new Map<string, Spot>();
   const links = new Map<string, string[]>();
   const queue: Spot[] = [START];
@@ -27,7 +43,7 @@ function explore(solids: readonly Rect[]) {
   for (let i = 0; i < queue.length; i++) {
     const from = queue[i]!;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const to = slide(from, dx * SPACING, dz * SPACING, player.radius, solids, FLOORS);
+      const to = slide(from, dx * SPACING, dz * SPACING, player.radius, near(from), FLOORS);
       if (Math.hypot(to.x - from.x - dx * SPACING, to.z - from.z - dz * SPACING) > 1e-6) continue;
       const id = key(to);
       links.set(key(from), [...(links.get(key(from)) ?? []), id]);
@@ -141,4 +157,24 @@ test('the gate stands shut in the fence', () => {
   const z = (gate.minZ + gate.maxZ) / 2;
   const out = slide({ x: gate.x - 2, y: 0, z }, 5, 0, player.radius, SOLIDS, FLOORS);
   expect(out.x).toBeCloseTo(gate.x - player.radius);
+});
+
+const { EQUIPMENT, SIGNS } = STATION;
+const touchable = EQUIPMENT.filter((e) => !e.high);
+
+test.each([...new Set(touchable.map((e) => e.name))])('%s can be reached on foot', (name) => {
+  const parts = touchable.filter((e) => e.name === name);
+  const reached = parts.map((part) =>
+    [...open.spots.values()].some((s) =>
+      Array.from({ length: 8 }, (_, turn) => ({ ...s, yaw: (turn * Math.PI) / 4 })).some(
+        (body) => reachTo(body, part, SOLIDS) !== undefined,
+      ),
+    ),
+  );
+  expect(reached).toContain(true);
+});
+
+test('every area has a sign naming it', () => {
+  const words = new Set(SIGNS.map((s) => s.text));
+  for (const area of map.areas) expect(words, area.name).toContain(area.name);
 });

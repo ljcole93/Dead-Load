@@ -4,7 +4,7 @@ import type { Ramp, Rect } from './collision.ts';
 import type { Doorway } from './doors.ts';
 
 export interface Block extends Rect {
-  kind: 'wall' | 'fence' | 'box' | 'pillar' | 'stair' | 'rail' | 'valve';
+  kind: 'wall' | 'fence' | 'box' | 'pillar' | 'stair' | 'rail' | 'valve' | 'equipment';
   /** The floor a stair or its rail starts from. Left out, the ground. */
   base?: number;
 }
@@ -46,6 +46,15 @@ export interface MapData {
   stairs: (Cells & { along: string; from: number; to: number; base?: number })[];
   railings: { x: number; z: number; along: string; length: number; height: number }[];
   blocks: (Cells & { kind: string; bottom?: number; h: number })[];
+  /**
+   * The plant's machines. `high` marks what nobody needs to put a hand to, and
+   * `shape` is only how it is drawn: left out, a box.
+   */
+  equipment?: (Cells & { name: string; bottom: number; h: number; shape?: string; high?: boolean })[];
+  /** Pipes and belts, drawn only. Points are x, height, z. */
+  pipes?: { radius: number; sides?: number; points: number[][] }[];
+  /** Words on a wall, or on a post standing at the height `post`. x and z are cells, y metres up. */
+  signs?: { text: string; x: number; z: number; y: number; faces: string; exit?: boolean; post?: number }[];
 }
 
 const FACES = { north: { x: 0, z: -1 }, south: { x: 0, z: 1 }, east: { x: 1, z: 0 }, west: { x: -1, z: 0 } };
@@ -147,6 +156,15 @@ export function buildLayout(map: MapData) {
     return sides.map((side) => ({ ...side, ...lift(s.base), kind: 'rail' as const, ramp }));
   });
 
+  const EQUIPMENT = (map.equipment ?? []).map((e) => ({
+    ...rect(e),
+    name: e.name,
+    bottom: e.bottom,
+    top: e.h,
+    shape: e.shape ?? 'box',
+    high: e.high ?? false,
+  }));
+
   /** Everything that can be walked into. */
   const SOLIDS: readonly Block[] = [
     ...outer.map((w) => ({
@@ -170,6 +188,7 @@ export function buildLayout(map: MapData) {
     ...STAIRS.map((s) => ({ ...s, kind: 'stair' as const })),
     ...stairRails,
     { ...VALVE, kind: 'valve' as const },
+    ...EQUIPMENT.map((e) => ({ ...e, kind: 'equipment' as const })),
     ...map.railings.map((r) => ({
       ...strip(r.x, r.z, r.along as 'x' | 'z', r.length),
       kind: 'rail' as const,
@@ -177,6 +196,22 @@ export function buildLayout(map: MapData) {
       top: r.height + map.railHeight,
     })),
   ];
+
+  const PIPES = (map.pipes ?? []).map((p) => ({
+    radius: p.radius,
+    sides: p.sides ?? 8,
+    points: p.points.map(([x, y, z]) => ({ x: x! * CELL, y: y!, z: z! * CELL })),
+  }));
+
+  const SIGNS = (map.signs ?? []).map((s) => ({
+    text: s.text,
+    x: s.x * CELL,
+    y: s.y,
+    z: s.z * CELL,
+    out: FACES[s.faces as keyof typeof FACES],
+    exit: s.exit ?? false,
+    post: s.post,
+  }));
 
   /** The middle of the starting cell. */
   const START = {
@@ -207,6 +242,9 @@ export function buildLayout(map: MapData) {
     DECKS,
     STAIRS,
     DOORS,
+    EQUIPMENT,
+    PIPES,
+    SIGNS,
     VALVE,
     FLOORS,
     SOLIDS,
