@@ -7,7 +7,15 @@ import night from '../data/night.json' with { type: 'json' };
 import data from '../data/plant.json' with { type: 'json' };
 
 /** The machines the player can start and stop. */
-export type Machine = 'airFan' | 'exhaustFan' | 'conveyor' | 'feederA' | 'feederB' | 'backupGenerator';
+export type Machine =
+  | 'airFan'
+  | 'exhaustFan'
+  | 'feedPumpA'
+  | 'feedPumpB'
+  | 'conveyor'
+  | 'feederA'
+  | 'feederB'
+  | 'backupGenerator';
 
 /** The steps the plant can refuse. A machine's name means starting it. */
 export type Step =
@@ -28,6 +36,8 @@ export interface Plant {
   feedwaterDemand: number;
   airDemand: number;
   running: Readonly<Record<Machine, boolean>>;
+  /** Charge left in the batteries. They run down in the dark and refill with the supply. */
+  battery: number;
   /** Fuel waiting above the feeders. */
   fuelBin: number;
   /** Air moving through the furnace. */
@@ -43,9 +53,9 @@ export interface Plant {
   fire: number;
   heat: number;
   pressure: number;
-  /** Water in the drum, as the level it would show at full fire and steady pressure. */
+  /** Water in the drum, as the level it would show at full fire and normal, steady pressure. */
   water: number;
-  /** Level added by extra bubbles, or lost with missing ones. */
+  /** Level added by extra bubbles, or lost with missing ones and with colder water. */
   swell: number;
   /** 1 is the speed that matches the station's supply. */
   turbineSpeed: number;
@@ -97,6 +107,8 @@ export interface Readings {
   turbineTripped: boolean;
   /** The station's supply is live, from the backup generator or the plant itself. */
   stationPowered: boolean;
+  /** Runs the gauges and emergency lamps in the dark. Nothing needs it to start. */
+  batteryCharge: number;
   generatorOutput: number;
   /** What the town gets once the station has taken its own share. */
   townPower: number;
@@ -126,11 +138,15 @@ export function runningPlant(load: number): Plant {
     running: {
       airFan: true,
       exhaustFan: true,
+      feedPumpA: true,
+      // The standby. One pump carries the whole flow.
+      feedPumpB: false,
       conveyor: true,
       feederA: fireLit,
       feederB: fireLit,
       backupGenerator: true,
     },
+    battery: 1,
     fuelBin: data.normalBinLevel,
     air,
     fireLit,
@@ -151,12 +167,60 @@ export function runningPlant(load: number): Plant {
   };
 }
 
+const NOTHING_RUNNING: Plant['running'] = {
+  airFan: false,
+  exhaustFan: false,
+  feedPumpA: false,
+  feedPumpB: false,
+  conveyor: false,
+  feederA: false,
+  feederB: false,
+  backupGenerator: false,
+};
+
+/**
+ * Shut down in good order long ago: cold, dark and stopped, with nothing tripped
+ * and nothing due to go wrong. Locked tests start here too, so keep it that way.
+ */
+export function coldPlant(): Plant {
+  return {
+    ...runningPlant(0),
+    running: NOTHING_RUNNING,
+    pressure: 0,
+    swell: fireSwell(0) + warmSwell(0),
+    turbineSpeed: 0,
+    breakerClosed: false,
+  };
+}
+
+/** By itself, a connected turbine has to make at least what the station uses. */
+const stationPowered = (p: Plant): boolean =>
+  p.running.backupGenerator || (p.breakerClosed && generatorOutput(p) >= data.stationUse);
+
+const feedPumpOn = (p: Plant): boolean => p.running.feedPumpA || p.running.feedPumpB;
+
+/** Everything here is refused in the dark. The breaker is too, in its own words. */
+const NEEDS_POWER: ReadonlySet<Step> = new Set<Step>([
+  'airFan',
+  'exhaustFan',
+  'feedPumpA',
+  'feedPumpB',
+  'conveyor',
+  'feederA',
+  'feederB',
+  'startPurge',
+  'lightFire',
+]);
+const NO_POWER = 'The station has no power. Start the backup generator.';
+
 // What trips the plant. A trip can't be reset while its cause is still there, so
 // the trips and their resets both look here.
 
 const drumLevel = (p: Plant): number => share(p.water + p.swell);
 
 function boilerTripCause(p: Plant): string | undefined {
+  // Losing power trips a lit boiler. One with no fire has nothing to trip.
+  if (!stationPowered(p) && (p.fireLit || p.boilerTripped)) return NO_POWER;
   if (drumLevel(p) <= data.lowLevelTrip) return 'Drum level is too low. Add feedwater.';
   return undefined;
 }
@@ -167,13 +231,12 @@ function turbineTripCause(p: Plant): string | undefined {
   return undefined;
 }
 
-const stationPowered = (p: Plant): boolean => p.running.backupGenerator || p.breakerClosed;
-
 /**
  * Why the plant would refuse this step right now, in words for the player, or
  * nothing if it would go ahead. A refused action changes nothing.
  */
 export function whyNot(p: Plant, step: Step): string | undefined {
+  if (NEEDS_POWER.has(step) && !stationPowered(p)) return NO_POWER;
   switch (step) {
     case 'setFuel':
       return p.boilerTripped ? 'The boiler has tripped. Reset it first.' : undefined;
@@ -182,6 +245,7 @@ export function whyNot(p: Plant, step: Step): string | undefined {
     case 'startPurge':
       if (p.fireLit) return 'The fire is lit. Put it out first.';
       if (p.purgeTicks > 0) return p.purgeTicks < PURGE_TICKS ? 'The purge is already running.' : 'The furnace is already purged.';
+      if (!feedPumpOn(p)) return 'The boiler has no feedwater. Start a feed pump.';
       return p.air < data.purgeAir ? 'Not enough air. Run both fans and raise the air.' : undefined;
     case 'lightFire':
       if (p.fireLit) return 'The fire is already lit.';
@@ -218,7 +282,7 @@ export const setFeedwater = (p: Plant, to: number): Plant => ({
 });
 export const setAir = (p: Plant, to: number): Plant => ({ ...p, airDemand: share(to) });
 
-/** A feeder won't start without a fire to feed. */
+/** Only the backup generator starts in the dark. A feeder also needs a fire to feed. */
 export const startMachine = (p: Plant, machine: Machine): Plant =>
   whyNot(p, machine) ? p : { ...p, running: { ...p.running, [machine]: true } };
 
@@ -280,7 +344,8 @@ const steamFlow = (p: Plant): number => p.steamValve * p.pressure;
 const safetyValves = (p: Plant): number => share((p.pressure - data.safetyOpensAt) / data.safetyRange);
 
 /** Pressure high enough to lift the safety valves also holds some feedwater back. */
-const feedwaterFlow = (p: Plant): number => p.feedwaterValve * (1 - safetyValves(p) * data.feedwaterHeldBack);
+const feedwaterFlow = (p: Plant): number =>
+  feedPumpOn(p) ? p.feedwaterValve * (1 - safetyValves(p) * data.feedwaterHeldBack) : 0;
 
 /** The steam that only keeps the turbine spinning makes no power. A full flow still makes 1. */
 const generatorOutput = (p: Plant): number =>
@@ -305,6 +370,12 @@ function heatMade(p: Plant): number {
 
 /** Level lost because a fire below full makes fewer bubbles. */
 const fireSwell = (heat: number): number => (heat - 1) * data.fireSwell;
+
+/**
+ * Level lost because colder water takes up less room. Water warms fastest while
+ * pressure is still low, so most of it comes back early in a cold start.
+ */
+const warmSwell = (pressure: number): number => (Math.sqrt(pressure) - 1) * data.warmSwell;
 
 export function readPlant(p: Plant): Readings {
   return {
@@ -331,6 +402,7 @@ export function readPlant(p: Plant): Readings {
     breakerClosed: p.breakerClosed,
     turbineTripped: p.turbineTripped,
     stationPowered: stationPowered(p),
+    batteryCharge: p.battery,
     generatorOutput: generatorOutput(p),
     townPower: townPower(p),
     powerSent: p.powerSent,
@@ -364,6 +436,9 @@ function nextSpeed(p: Plant): number {
   return speed + (Math.max(0, steamFlow(p) - data.spinSteam) * TICK) / data.raceSeconds;
 }
 
+/** Everything on the station's supply stops at once, and stays stopped when it comes back. */
+const goDark = (p: Plant): Plant => ({ ...p, breakerClosed: false, running: NOTHING_RUNNING });
+
 /** Keeps a turn between -0.5 and 0.5. */
 const wrap = (turn: number): number => turn - Math.round(turn);
 
@@ -384,6 +459,9 @@ export function stepPlant(p: Plant): Plant {
   const belt = p.running.conveyor ? data.conveyorFlow : 0;
   const next: Plant = {
     ...p,
+    battery: stationPowered(p)
+      ? travel(p.battery, 1, data.batteryChargeSeconds)
+      : travel(p.battery, 0, data.batterySeconds),
     fuelBin: Math.min(data.normalBinLevel, share(p.fuelBin + ((belt - fuelFlow(p)) * TICK) / data.binSeconds)),
     air: travel(p.air, airTarget, data.airSeconds),
     fireLit,
@@ -399,11 +477,18 @@ export function stepPlant(p: Plant): Plant {
     water: Math.min(1 - p.swell, Math.max(0, p.water + ((feedwaterFlow(p) - steam) * TICK) / data.drumFillSeconds)),
     // A bigger fire makes more bubbles. Falling pressure lets the water boil up
     // into them too, and rising pressure squeezes them out.
-    swell: settle(p.swell, fireSwell(p.heat) - pressureRate * data.swellSize, data.swellSeconds),
+    swell: settle(
+      p.swell,
+      fireSwell(p.heat) + warmSwell(p.pressure) - pressureRate * data.swellSize,
+      data.swellSeconds,
+    ),
     turbineSpeed: nextSpeed(p),
     outOfStep: p.breakerClosed ? 0 : wrap(p.outOfStep + (p.turbineSpeed - 1) * data.dialTurnsPerSecond * TICK),
     powerSent: p.powerSent + townPower(p) * TICK,
   };
-  const afterBoiler = !next.boilerTripped && boilerTripCause(next) ? tripBoiler(next) : next;
-  return !next.turbineTripped && turbineTripCause(next) ? tripTurbine(afterBoiler) : afterBoiler;
+  // The turbine goes first, because losing it can cost the station its power.
+  const afterTurbine = !next.turbineTripped && turbineTripCause(next) ? tripTurbine(next) : next;
+  const afterBoiler =
+    !afterTurbine.boilerTripped && boilerTripCause(afterTurbine) ? tripBoiler(afterTurbine) : afterTurbine;
+  return stationPowered(afterBoiler) ? afterBoiler : goDark(afterBoiler);
 }
