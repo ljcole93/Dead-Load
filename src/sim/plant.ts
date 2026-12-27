@@ -29,9 +29,9 @@ export interface Plant {
   fire: number;
   heat: number;
   pressure: number;
-  /** Water in the drum, without the bubbles in it. */
+  /** Water in the drum, as the level it would show at full fire and steady pressure. */
   water: number;
-  /** Level added by bubbles as pressure falls, or lost as it rises. */
+  /** Level added by extra bubbles, or lost with missing ones. */
   swell: number;
 }
 
@@ -75,6 +75,7 @@ export function runningPlant(load: number): Plant {
   // With no load there is no fire, only a hot boiler.
   const fireLit = flow > data.fireOutBelow;
   const air = goodAir(flow);
+  const swell = fireSwell(flow);
   return {
     loadDemand: flow,
     fuelDemand: flow,
@@ -90,8 +91,8 @@ export function runningPlant(load: number): Plant {
     fire: flow,
     heat: flow,
     pressure: 1,
-    water: data.normalLevel,
-    swell: 0,
+    water: data.normalLevel - swell,
+    swell,
   };
 }
 
@@ -141,6 +142,9 @@ function heatMade(p: Plant): number {
   const extraAir = Math.max(0, p.air - goodAir(fuelFlow(p)));
   return burning(p) * Math.max(0, 1 - extraAir * data.extraAirLoss);
 }
+
+/** Level lost because a fire below full makes fewer bubbles. */
+const fireSwell = (heat: number): number => (heat - 1) * data.fireSwell;
 
 export function readPlant(p: Plant): Readings {
   return {
@@ -199,9 +203,10 @@ export function stepPlant(p: Plant): Plant {
     fire,
     heat: settle(p.heat, p.fire, data.heatSeconds),
     pressure,
-    water: share(p.water + ((p.feedwaterValve - steam) * TICK) / data.drumFillSeconds),
-    // Falling pressure lets the water boil up into bubbles. Rising pressure
-    // squeezes them out.
-    swell: settle(p.swell, -pressureRate * data.swellSize, data.swellSeconds),
+    // Once the drum is full, any more water is carried out with the steam.
+    water: Math.min(1 - p.swell, Math.max(0, p.water + ((p.feedwaterValve - steam) * TICK) / data.drumFillSeconds)),
+    // A bigger fire makes more bubbles. Falling pressure lets the water boil up
+    // into them too, and rising pressure squeezes them out.
+    swell: settle(p.swell, fireSwell(p.heat) - pressureRate * data.swellSize, data.swellSeconds),
   };
 }
