@@ -80,6 +80,8 @@ Starting numbers, to be tuned:
 - Before the breaker closes, the load control runs the turbine up. It settles
   just above the supply's speed, so the matching dial keeps turning slowly and
   the player times the breaker.
+- Opening the breaker under a heavy load races the turbine, and it trips on
+  overspeed.
 - **Done when:** behaviors 6, 8 and 36 pass.
 
 ### 4. Trips and restarts
@@ -124,6 +126,8 @@ Starting numbers, to be tuned:
 - Check: phone.
 - Fuel, air, feedwater and load, plus pumps, fans, feeders, purge, light and
   trip buttons. A refused step shows its reason.
+- The feedwater control runs to 1.5, with 1.0 marked as full load. The rest is
+  spare, for when high pressure holds some back.
 - **Done when:** you can change load, trip the boiler and relight it from the
   board without pressing the wrong thing.
 

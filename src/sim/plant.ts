@@ -139,7 +139,11 @@ export function runningPlant(load: number): Plant {
 /** Until the breaker is closed, this only runs the turbine up to speed. */
 export const setLoad = (p: Plant, to: number): Plant => ({ ...p, loadDemand: share(to) });
 export const setFuel = (p: Plant, to: number): Plant => ({ ...p, fuelDemand: share(to) });
-export const setFeedwater = (p: Plant, to: number): Plant => ({ ...p, feedwaterDemand: share(to) });
+/** Goes past 1, so there is feedwater to spare when high pressure holds some back. */
+export const setFeedwater = (p: Plant, to: number): Plant => ({
+  ...p,
+  feedwaterDemand: Math.min(data.feedwaterMost, Math.max(0, to)),
+});
 export const setAir = (p: Plant, to: number): Plant => ({ ...p, airDemand: share(to) });
 
 const isFeeder = (machine: Machine): boolean => machine === 'feederA' || machine === 'feederB';
@@ -187,6 +191,7 @@ export function closeBreaker(p: Plant): Plant {
   return inStep ? { ...p, breakerClosed: true, turbineSpeed: 1, outOfStep: 0 } : tripTurbine(p);
 }
 
+/** Opened under load, it leaves the steam nothing to push against, and the turbine races. */
 export const openBreaker = (p: Plant): Plant => ({ ...p, breakerClosed: false });
 
 const steamFlow = (p: Plant): number => p.steamValve * p.pressure;
@@ -197,7 +202,9 @@ const safetyValves = (p: Plant): number => share((p.pressure - data.safetyOpensA
 /** Pressure high enough to lift the safety valves also holds some feedwater back. */
 const feedwaterFlow = (p: Plant): number => p.feedwaterValve * (1 - safetyValves(p) * data.feedwaterHeldBack);
 
-const generatorOutput = (p: Plant): number => (p.breakerClosed ? steamFlow(p) : 0);
+/** The steam that only keeps the turbine spinning makes no power. A full flow still makes 1. */
+const generatorOutput = (p: Plant): number =>
+  p.breakerClosed ? Math.max(0, steamFlow(p) - data.spinSteam) / (1 - data.spinSteam) : 0;
 const townPower = (p: Plant): number => Math.max(0, generatorOutput(p) - data.stationUse);
 
 /** Each feeder carries half. */
@@ -268,7 +275,9 @@ function nextSpeed(p: Plant): number {
   if (p.breakerClosed) return 1;
   // Left to itself it settles a little fast, so the matching dial keeps turning.
   const target = data.spinSpeed * share(steamFlow(p) / data.spinSteam);
-  return travel(p.turbineSpeed, target, target > p.turbineSpeed ? data.runUpSeconds : data.coastSeconds);
+  const speed = travel(p.turbineSpeed, target, target > p.turbineSpeed ? data.runUpSeconds : data.coastSeconds);
+  // Any steam it doesn't need races it, until the steam valve catches up.
+  return speed + (Math.max(0, steamFlow(p) - data.spinSteam) * TICK) / data.raceSeconds;
 }
 
 /** Keeps a turn between -0.5 and 0.5. */
@@ -287,7 +296,7 @@ export function stepPlant(p: Plant): Plant {
   const fireLit = p.fireLit && fire >= data.fireOutBelow;
   const purging = p.purgeTicks > 0 && p.air >= data.purgeAir;
   const belt = p.running.conveyor ? data.conveyorFlow : 0;
-  return {
+  const next: Plant = {
     ...p,
     fuelBin: Math.min(data.normalBinLevel, share(p.fuelBin + ((belt - fuelFlow(p)) * TICK) / data.binSeconds)),
     air: travel(p.air, airTarget, data.airSeconds),
@@ -308,4 +317,5 @@ export function stepPlant(p: Plant): Plant {
     outOfStep: p.breakerClosed ? 0 : wrap(p.outOfStep + (p.turbineSpeed - 1) * data.dialTurnsPerSecond * TICK),
     powerSent: p.powerSent + townPower(p) * TICK,
   };
+  return next.turbineSpeed > data.overspeedTrip && !next.turbineTripped ? tripTurbine(next) : next;
 }

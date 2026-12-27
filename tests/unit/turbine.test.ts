@@ -5,6 +5,7 @@ import {
   type Plant,
   readPlant,
   runningPlant,
+  setFeedwater,
   setFuel,
   setLoad,
   stepPlant,
@@ -26,7 +27,7 @@ test('a steady plant stays connected and in step at any load', () => {
   for (const load of [0, 0.3, 0.6, 1]) {
     const now = readPlant(run(runningPlant(load), 300));
     expect(now).toMatchObject({ breakerClosed: true, turbineTripped: false, turbineSpeed: 1, outOfStep: 0, safetyValves: 0 });
-    expect(now.generatorOutput).toBeCloseTo(load);
+    expect(now.steamFlow).toBeCloseTo(load);
   }
 });
 
@@ -101,6 +102,14 @@ test('the safety valves hold pressure at full fire, then shut again', () => {
   expect(readPlant(run(setFuel(blowing, 0), 60)).safetyValves).toBeLessThan(0.01);
 });
 
+test('feedwater wide open wins the level back after a trip from any load', () => {
+  for (const load of [0.3, 0.7, 0.85, 1]) {
+    const falling = run(setFeedwater(tripTurbine(runningPlant(load)), 2), 40);
+    expect(readPlant(falling).safetyValves).toBeGreaterThan(0);
+    expect(readPlant(run(falling, 60)).drumLevel).toBeGreaterThan(readPlant(falling).drumLevel + 0.03);
+  }
+});
+
 test('drum level survives the first half minute of a trip at full load', () => {
   let lowest = 1;
   let plant = tripTurbine(runningPlant(1));
@@ -109,6 +118,39 @@ test('drum level survives the first half minute of a trip at full load', () => {
     lowest = Math.min(lowest, readPlant(plant).drumLevel);
   }
   expect(lowest).toBeGreaterThan(0.2);
+});
+
+test('opening the breaker at low load is safe, but at high load the turbine races and trips', () => {
+  const topSpeed = (load: number): number => {
+    let plant = openBreaker(runningPlant(load));
+    let top = 0;
+    for (let i = 0; i < 30 * TICKS_PER_SECOND; i++) {
+      plant = stepPlant(plant);
+      top = Math.max(top, readPlant(plant).turbineSpeed);
+    }
+    return top;
+  };
+  expect(topSpeed(0.3)).toBeGreaterThan(topSpeed(0.1));
+  const low = readPlant(run(openBreaker(runningPlant(0.3)), 30));
+  expect(low.turbineTripped).toBe(false);
+  expect(low.turbineSpeed).toBeCloseTo(1.02);
+  const high = readPlant(run(openBreaker(runningPlant(1)), 5));
+  expect(high).toMatchObject({ turbineTripped: true, steamFlow: 0, generatorOutput: 0 });
+  expect(topSpeed(1)).toBeLessThan(1.15);
+});
+
+test('opening the breaker cuts the power at once, while steam is still flowing', () => {
+  const opened = readPlant(openBreaker(runningPlant(0.6)));
+  expect(opened.steamFlow).toBeGreaterThan(0.5);
+  expect(opened).toMatchObject({ generatorOutput: 0, townPower: 0 });
+});
+
+test('steam that only spins the turbine makes no power, and full steam makes full power', () => {
+  const spin = readPlant(spinning).steamFlow;
+  expect(readPlant(runningPlant(spin)).generatorOutput).toBeCloseTo(0);
+  expect(readPlant(runningPlant(0)).generatorOutput).toBe(0);
+  expect(readPlant(runningPlant(0.5)).generatorOutput).toBeLessThan(0.5);
+  expect(readPlant(runningPlant(1)).generatorOutput).toBeCloseTo(1);
 });
 
 test('the station takes its share before the town, and only power sent is counted', () => {
