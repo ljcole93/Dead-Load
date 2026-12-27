@@ -97,7 +97,7 @@ The game is free and every ad is optional. A player can watch one at dawn for
 extra supplies, or after a loss to retry the night.
 
 - No banners, and nothing interrupts a night.
-- Every night must be survivable without watching an ad.
+- No night ever needs an ad to survive it, however far you get.
 - With no connection, the offer is hidden.
 
 ## Look
