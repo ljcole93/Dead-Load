@@ -77,7 +77,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 - **Done when:** the fence line is about 20 seconds from the control room, and
   neighboring areas are 5 to 8 seconds apart.
 
-### 7. Equipment and signs
+### 7. Equipment and signs (done)
 - Read docs/REFERENCES.md first and start from its suggested arrangement.
 - Before building, list the equipment, compared with how other plants are
   specified, and wait for the owner's go or no go.

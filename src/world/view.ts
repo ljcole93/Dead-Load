@@ -2,8 +2,10 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  CanvasTexture,
   CircleGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   EdgesGeometry,
@@ -20,7 +22,10 @@ import {
   Points,
   PointsMaterial,
   Scene,
+  SRGBColorSpace,
   TorusGeometry,
+  Quaternion,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -33,7 +38,7 @@ import type { Door } from './doors.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import type { Walker } from './walker.ts';
 
-const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, pipe: 0x6b7f72, wheel: 0xd5d9db };
+const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, pipe: 0x6b7f72, wheel: 0xd5d9db, equipment: 0x9a9fa3, steel: 0x7e868c };
 // How tall each drawn step is, as near as the rise divides.
 const STEP_RISE = 0.2;
 const FLOOR = 0x4a4e52;
@@ -44,8 +49,10 @@ const BEYOND = 40;
 const LINES = 0x2b2f33;
 // Seen from above, each level is cut this far over its floor.
 const CUT = 2.6;
-const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, FENCE, RAIL_THICKNESS, ROOFS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
+const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, EQUIPMENT, FENCE, PIPES, RAIL_THICKNESS, ROOFS, SIGNS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
   STATION;
+// Signs are dark boards with pale words. Only exit signs are green.
+const SIGN = { board: '#22282c', exit: '#1d6b3a', words: '#eef2f4', height: 0.45, pixels: 96 };
 const WIDTH = BOUNDS.maxX - BOUNDS.minX;
 const DEPTH = BOUNDS.maxZ - BOUNDS.minZ;
 
@@ -180,6 +187,65 @@ function gateway(fence: NonNullable<typeof FENCE>): BufferGeometry[] {
   ];
 }
 
+/** A machine as a plain shape filling its space. */
+function machine(e: (typeof EQUIPMENT)[number], top: number): BufferGeometry {
+  if (e.shape === 'box') return slab(e, e.bottom, top);
+  const shape = e.shape === 'heap' ? new ConeGeometry(0.5, 1, 12) : new CylinderGeometry(0.5, 0.5, 1, 14);
+  if (e.shape === 'lieX') shape.rotateZ(Math.PI / 2);
+  if (e.shape === 'lieZ') shape.rotateX(Math.PI / 2);
+  shape.scale(e.maxX - e.minX, top - e.bottom, e.maxZ - e.minZ);
+  return shape.translate((e.minX + e.maxX) / 2, (e.bottom + top) / 2, (e.minZ + e.maxZ) / 2);
+}
+
+/** Straight lengths of pipe from point to point. */
+function pipework(pipe: (typeof PIPES)[number]): BufferGeometry[] {
+  const up = new Vector3(0, 1, 0);
+  return pipe.points.slice(1).map((end, i) => {
+    const start = pipe.points[i]!;
+    const run = new Vector3(end.x - start.x, end.y - start.y, end.z - start.z);
+    // A little long at each end, to close the corners.
+    const shape = new CylinderGeometry(pipe.radius, pipe.radius, run.length() + pipe.radius, pipe.sides);
+    shape.applyQuaternion(new Quaternion().setFromUnitVectors(up, run.normalize()));
+    return shape.translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2);
+  });
+}
+
+/** The words of one sign, painted once and shared by every sign that says them. */
+function signBoard(text: string, exit: boolean): { paint: MeshBasicMaterial; width: number } {
+  const board = document.createElement('canvas');
+  const pen = board.getContext('2d')!;
+  const font = `bold ${SIGN.pixels * 0.6}px sans-serif`;
+  pen.font = font;
+  board.width = Math.ceil(pen.measureText(text.toUpperCase()).width + SIGN.pixels * 0.6);
+  board.height = SIGN.pixels;
+  pen.fillStyle = exit ? SIGN.exit : SIGN.board;
+  pen.fillRect(0, 0, board.width, board.height);
+  pen.fillStyle = SIGN.words;
+  pen.font = font;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillText(text.toUpperCase(), board.width / 2, board.height / 2);
+  const map = new CanvasTexture(board);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  return { paint: new MeshBasicMaterial({ map }), width: (SIGN.height * board.width) / board.height };
+}
+
+/** Signs that say the same thing are drawn together. */
+function signs(): Mesh[] {
+  const wording = new Map<string, (typeof SIGNS)[number][]>();
+  for (const sign of SIGNS) wording.set(sign.text, [...(wording.get(sign.text) ?? []), sign]);
+  return [...wording].map(([text, same]) => {
+    const { paint, width } = signBoard(text, same[0]!.exit);
+    const boards = same.map(({ x, y, z, out }) => {
+      const board = new PlaneGeometry(width, SIGN.height).rotateY(Math.atan2(out.x, out.z));
+      // Just proud of the wall, so the two don't flicker.
+      return board.translate(x + out.x * 0.02, y, z + out.z * 0.02);
+    });
+    return new Mesh(mergeGeometries(boards), paint);
+  });
+}
+
 /** Stars scattered over the upper half of the sky, the same every time. */
 function stars(): BufferGeometry {
   let state = sky.seed;
@@ -240,7 +306,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   const still = new Map<string, BufferGeometry[]>();
   const keep = (kind: string, ...shapes: BufferGeometry[]) => still.set(kind, [...(still.get(kind) ?? []), ...shapes]);
   for (const solid of SOLIDS) {
-    if (solid.kind === 'stair' || solid.kind === 'rail' || solid.kind === 'valve' || solid.kind === 'fence') continue;
+    if (solid.kind === 'stair' || solid.kind === 'rail' || solid.kind === 'valve' || solid.kind === 'fence' || solid.kind === 'equipment') continue;
     const bottom = solid.bottom ?? 0;
     // The wall over a doorway would hide the way through.
     if (overhead && bottom >= level + 2) continue;
@@ -252,7 +318,23 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   }
   for (const roof of ROOFS) if (WALL_HEIGHT < cut) keep('roof', slab(roof, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS));
   for (const stair of STAIRS) if ((stair.base ?? 0) < cut - 1) keep('stair', ...steps(stair));
+  for (const e of EQUIPMENT) {
+    if (overhead && (e.bottom >= cut || (e.high && e.bottom >= level + 2))) continue;
+    // Boxes and round things can't be merged, so each has its own color group.
+    keep(e.shape === 'box' ? 'equipment' : 'steel', machine(e, Math.min(cut, e.top)));
+  }
   for (const [kind, shapes] of still) add(mergeGeometries(shapes), COLORS[kind]);
+  if (!overhead) {
+    // Square runs are belts, not pipes.
+    add(mergeGeometries(PIPES.filter((p) => p.sides > 4).flatMap(pipework)), COLORS['pipe'], false);
+    add(mergeGeometries(PIPES.filter((p) => p.sides <= 4).flatMap(pipework)), COLORS['steel'], false);
+    const posts = SIGNS.flatMap(({ x, y, z, out, post }) =>
+      // Just behind the board, so it doesn't cross the words.
+      post === undefined ? [] : [slab({ minX: x - out.x * 0.04 - 0.04, maxX: x - out.x * 0.04 + 0.04, minZ: z - out.z * 0.04 - 0.04, maxZ: z - out.z * 0.04 + 0.04 }, post, y)],
+    );
+    add(mergeGeometries(posts), COLORS['fence'], false);
+    scene.add(...signs());
+  }
   const rails = SOLIDS.filter((s) => s.kind === 'rail' && (s.bottom ?? 0) < cut - 1);
   add(mergeGeometries(rails.flatMap(railing)), COLORS['rail'], false);
   if (FENCE) {
