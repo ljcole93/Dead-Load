@@ -34,6 +34,8 @@ export interface Plant {
   loadDemand: number;
   fuelDemand: number;
   feedwaterDemand: number;
+  /** The old level controller is working the feedwater control. */
+  levelControl: boolean;
   airDemand: number;
   running: Readonly<Record<Machine, boolean>>;
   /** Charge left in the batteries. They run down in the dark and refill with the supply. */
@@ -66,6 +68,8 @@ export interface Plant {
   turbineTripped: boolean;
   /** Power sent to the town so far, in seconds of full output. */
   powerSent: number;
+  /** 0 is freshly repaired and 1 is worn out. It only ever builds up. */
+  wear: number;
 }
 
 /**
@@ -76,6 +80,8 @@ export interface Readings {
   loadDemand: number;
   fuelDemand: number;
   feedwaterDemand: number;
+  /** The old level controller is working the feedwater control. */
+  levelControl: boolean;
   drumLevel: number;
   steamPressure: number;
   /** Steam to the turbine. What the safety valves blow off isn't counted. */
@@ -114,6 +120,8 @@ export interface Readings {
   townPower: number;
   /** Power sent to the town so far, in seconds of full output. */
   powerSent: number;
+  /** 0 is freshly repaired and 1 is worn out. */
+  wear: number;
 }
 
 const PURGE_TICKS = data.purgeSeconds * night.ticksPerSecond;
@@ -134,6 +142,7 @@ export function runningPlant(load: number): Plant {
     loadDemand: flow,
     fuelDemand: flow,
     feedwaterDemand: flow,
+    levelControl: false,
     airDemand: air,
     running: {
       airFan: true,
@@ -164,6 +173,7 @@ export function runningPlant(load: number): Plant {
     breakerClosed: true,
     turbineTripped: false,
     powerSent: 0,
+    wear: 0,
   };
 }
 
@@ -275,11 +285,18 @@ export const setLoad = (p: Plant, to: number): Plant =>
   whyNot(p, 'setLoad') ? p : { ...p, loadDemand: share(to) };
 export const setFuel = (p: Plant, to: number): Plant =>
   whyNot(p, 'setFuel') ? p : { ...p, fuelDemand: share(to) };
-/** Goes past 1, so there is feedwater to spare when high pressure holds some back. */
+const feedwaterSetting = (to: number): number => Math.min(data.feedwaterMost, Math.max(0, to));
+/**
+ * Goes past 1, so there is feedwater to spare when high pressure holds some back.
+ * Working it by hand switches the level controller off.
+ */
 export const setFeedwater = (p: Plant, to: number): Plant => ({
   ...p,
-  feedwaterDemand: Math.min(data.feedwaterMost, Math.max(0, to)),
+  feedwaterDemand: feedwaterSetting(to),
+  levelControl: false,
 });
+/** Hands the feedwater to the level controller, or takes it back, right where it is set. */
+export const setLevelControl = (p: Plant, on: boolean): Plant => ({ ...p, levelControl: on });
 export const setAir = (p: Plant, to: number): Plant => ({ ...p, airDemand: share(to) });
 
 /** Only the backup generator starts in the dark. A feeder also needs a fire to feed. */
@@ -300,6 +317,9 @@ export const lightFire = (p: Plant): Plant =>
     ? p
     : { ...p, fireLit: true, purgeTicks: 0, fire: Math.max(p.fire, data.lightingFire) };
 
+/** Every trip jolts the machinery. Pressing a trip that has already happened doesn't. */
+const jolt = (p: Plant, alreadyTripped: boolean): number => (alreadyTripped ? p.wear : share(p.wear + data.tripWear));
+
 /** Stops the fuel at once. The turbine runs on while the boiler's stored heat lasts. */
 export const tripBoiler = (p: Plant): Plant => ({
   ...p,
@@ -307,6 +327,7 @@ export const tripBoiler = (p: Plant): Plant => ({
   fireLit: false,
   running: { ...p.running, feederA: false, feederB: false },
   boilerTripped: true,
+  wear: jolt(p, p.boilerTripped),
 });
 
 /** Stops the turbine and cuts it off from the station at once. */
@@ -316,6 +337,7 @@ export const tripTurbine = (p: Plant): Plant => ({
   steamValve: 0,
   breakerClosed: false,
   turbineTripped: true,
+  wear: jolt(p, p.turbineTripped),
 });
 
 /** Only clears the trip. The furnace still has to be purged and lit. */
@@ -382,6 +404,7 @@ export function readPlant(p: Plant): Readings {
     loadDemand: p.loadDemand,
     fuelDemand: p.fuelDemand,
     feedwaterDemand: p.feedwaterDemand,
+    levelControl: p.levelControl,
     drumLevel: drumLevel(p),
     steamPressure: p.pressure,
     steamFlow: steamFlow(p),
@@ -406,6 +429,7 @@ export function readPlant(p: Plant): Readings {
     generatorOutput: generatorOutput(p),
     townPower: townPower(p),
     powerSent: p.powerSent,
+    wear: p.wear,
   };
 }
 
@@ -434,6 +458,19 @@ function nextSpeed(p: Plant): number {
   const speed = travel(p.turbineSpeed, target, target > p.turbineSpeed ? data.runUpSeconds : data.coastSeconds);
   // Any steam it doesn't need races it, until the steam valve catches up.
   return speed + (Math.max(0, steamFlow(p) - data.spinSteam) * TICK) / data.raceSeconds;
+}
+
+/**
+ * The old level controller goes by drum level alone, so a swell or a shrink
+ * sends it the wrong way, and it moves the valve too slowly to recover from a
+ * big one. In the dark it has no power, and the valve stays where it was.
+ */
+function controlLevel(before: Plant, now: Plant): Plant {
+  if (!now.levelControl) return now;
+  const level = drumLevel(now);
+  const wanted = drumLevel(before) - level + ((data.normalLevel - level) * TICK) / data.levelControlSeconds;
+  const target = now.feedwaterDemand + wanted * data.levelControlGain;
+  return { ...now, feedwaterDemand: feedwaterSetting(travel(now.feedwaterDemand, target, data.levelControlTravelSeconds)) };
 }
 
 /** Everything on the station's supply stops at once, and stays stopped when it comes back. */
@@ -485,10 +522,12 @@ export function stepPlant(p: Plant): Plant {
     turbineSpeed: nextSpeed(p),
     outOfStep: p.breakerClosed ? 0 : wrap(p.outOfStep + (p.turbineSpeed - 1) * data.dialTurnsPerSecond * TICK),
     powerSent: p.powerSent + townPower(p) * TICK,
+    // Hard running costs more than it earns: twice the steam is four times the wear.
+    wear: share(p.wear + (steamFlow(p) ** 2 * TICK) / data.wearSeconds),
   };
   // The turbine goes first, because losing it can cost the station its power.
   const afterTurbine = !next.turbineTripped && turbineTripCause(next) ? tripTurbine(next) : next;
   const afterBoiler =
     !afterTurbine.boilerTripped && boilerTripCause(afterTurbine) ? tripBoiler(afterTurbine) : afterTurbine;
-  return stationPowered(afterBoiler) ? afterBoiler : goDark(afterBoiler);
+  return stationPowered(afterBoiler) ? controlLevel(p, afterBoiler) : goDark(afterBoiler);
 }

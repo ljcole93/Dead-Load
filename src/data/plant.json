@@ -29,6 +29,9 @@
   "safetyFlow": 1.25,
   "feedwaterHeldBack": 0.35,
   "feedwaterMost": 1.5,
+  "levelControlGain": 3,
+  "levelControlSeconds": 60,
+  "levelControlTravelSeconds": 300,
   "spinSteam": 0.1,
   "spinSpeed": 1.02,
   "runUpSeconds": 20,
@@ -40,5 +43,7 @@
   "matchTurn": 0.1,
   "stationUse": 0.05,
   "batterySeconds": 300,
-  "batteryChargeSeconds": 600
+  "batteryChargeSeconds": 600,
+  "wearSeconds": 1800,
+  "tripWear": 0.05
 }
