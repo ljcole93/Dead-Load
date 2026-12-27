@@ -1,5 +1,15 @@
 import { expect, test } from 'vitest';
-import { type Plant, readPlant, runningPlant, setFeedwater, setFuel, setLoad, stepPlant } from '../../src/sim/plant.ts';
+import {
+  type Plant,
+  readPlant,
+  runningPlant,
+  setAir,
+  setFeedwater,
+  setFuel,
+  setLoad,
+  stepPlant,
+  stopMachine,
+} from '../../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../../src/sim/world.ts';
 
 function run(plant: Plant, seconds: number): Plant {
@@ -45,4 +55,31 @@ test('gauges stay on the scale when the plant is left to run away', () => {
   expect(starved.drumLevel).toBeGreaterThanOrEqual(0);
   expect(starved.steamPressure).toBeGreaterThanOrEqual(0);
   expect(starved.steamPressure).toBeLessThan(0.05);
+});
+
+test('a bigger fire swells the drum level, and a smaller one shrinks it', () => {
+  const levelAfter = (fuel: number, seconds: number): number =>
+    readPlant(run(setFuel(setAir(runningPlant(0.6), 1), fuel), seconds)).drumLevel;
+  for (const seconds of [10, 20, 30, 45]) {
+    expect(levelAfter(0.8, seconds)).toBeGreaterThan(levelAfter(0.6, seconds) + 0.003);
+    expect(levelAfter(0.4, seconds)).toBeLessThan(levelAfter(0.6, seconds) - 0.003);
+  }
+});
+
+test('losing the fire shrinks the drum level, even while the steam valve stays open', () => {
+  const noFuel = stopMachine(stopMachine(runningPlant(1), 'feederA'), 'feederB');
+  // It takes a few seconds for the heat to go, but the level never rises first.
+  expect(readPlant(run(noFuel, 10)).drumLevel).toBeLessThan(0.49);
+  for (const seconds of [20, 30, 45]) {
+    expect(readPlant(run(noFuel, seconds)).drumLevel).toBeLessThan(0.45);
+  }
+});
+
+test('the drum can run empty or fill up at any fire', () => {
+  for (const load of [0.1, 1]) {
+    expect(readPlant(run(setFeedwater(runningPlant(load), 0), 1200)).drumLevel).toBeCloseTo(0);
+  }
+  for (const load of [0, 0.5]) {
+    expect(readPlant(run(setFeedwater(runningPlant(load), 1), 600)).drumLevel).toBeCloseTo(1);
+  }
 });
