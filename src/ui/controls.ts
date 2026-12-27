@@ -1,5 +1,6 @@
-// The frame counter, the full screen button and the three tuning sliders.
+// The frame counter, the full screen button, the tuning sliders and stamina bar.
 import player from '../data/player.json' with { type: 'json' };
+import type { Stamina } from '../world/stamina.ts';
 import { find } from './find.ts';
 
 interface Range {
@@ -11,19 +12,23 @@ interface Range {
 
 export interface Settings {
   walkSpeed: number;
+  sprintSpeed: number;
+  staminaSeconds: number;
   lookSpeed: number;
   fieldOfView: number;
 }
 
 const UNITS: Record<keyof Settings, (value: number) => string> = {
   walkSpeed: (v) => `${v.toFixed(1)} m/s`,
+  sprintSpeed: (v) => `${v.toFixed(1)} m/s`,
+  staminaSeconds: (v) => `${v.toFixed(1)} s`,
   lookSpeed: (v) => `${v.toFixed(2)}×`,
   fieldOfView: (v) => `${v}°`,
 };
 
 /** Returns a live object that the sliders keep up to date. */
 export function createSliders(): Settings {
-  const settings: Settings = { walkSpeed: 0, lookSpeed: 0, fieldOfView: 0 };
+  const settings: Settings = { walkSpeed: 0, sprintSpeed: 0, staminaSeconds: 0, lookSpeed: 0, fieldOfView: 0 };
   for (const name of Object.keys(UNITS) as (keyof Settings)[]) {
     const range: Range = player[name];
     const input = find<HTMLInputElement>(name);
@@ -40,6 +45,15 @@ export function createSliders(): Settings {
     read();
   }
   return settings;
+}
+
+/** The bar is on screen only while some stamina is missing. */
+export function createStaminaBar(bar: HTMLElement, fill: HTMLElement): (stamina: Stamina) => void {
+  return ({ level, spent }) => {
+    bar.hidden = level >= 1;
+    bar.classList.toggle('spent', spent);
+    fill.style.width = `${level * 100}%`;
+  };
 }
 
 export function setUpFullScreen(button: HTMLButtonElement): void {

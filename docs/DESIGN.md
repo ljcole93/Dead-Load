@@ -43,6 +43,9 @@ station. docs/BEHAVIORS.md says how the plant must react.
 - A handheld shows load, pressure, drum level and the newest alarm anywhere.
 - Equipment has hands-on controls: turn a valve, start a pump, throw a breaker,
   clear a jam, read a gauge. Each takes a few seconds and ties up your hands.
+- Pushing the move stick past its edge sprints, mostly forward only. Stamina
+  limits it and comes back when you ease off. You can't sprint while working on
+  equipment. From milestone 4, sprinting makes noise that draws the dead.
 - Tap to start a hands-on job. You can look around while you work. Walking away
   stops it partway, and you can pick it up again later.
 - Machines give signs you can see and hear: steam, smoke, vibration, a pump

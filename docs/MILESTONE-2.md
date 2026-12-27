@@ -1,6 +1,6 @@
 # Milestone 2 plan: Walkaround
 
-Eight tasks, one session and one pull request each. Tasks 1 to 4 settle how the
+Eight tasks and one addition, 1b, one session and one pull request each. Tasks 1 to 4 settle how the
 game feels in small test rooms. Tasks 5 to 8 build the station. If a task feels
 wrong on the owner's phone, the next session fixes it before moving on.
 
@@ -11,7 +11,9 @@ wrong on the owner's phone, the next session fixes it before moving on.
   it partway.
 - The fence line is about 20 seconds' walk from the control room. Neighboring
   areas are 5 to 8 seconds apart.
-- One walking speed. No sprint, crouch or jump.
+- One walking speed and a sprint limited by stamina. No crouch or jump.
+- No sprinting while working on equipment. From milestone 4, sprinting makes
+  noise that draws the dead.
 - Doors stay as the player leaves them.
 - Three.js is approved, with `@types/three` for the type checker only.
 - Left for later milestones: sound, the board, the handheld and the night clock.
@@ -25,6 +27,17 @@ wrong on the owner's phone, the next session fixes it before moving on.
   look speed and field of view.
 - **Done when:** you can walk the room, slide along walls without sticking or
   passing through, and report the slider numbers you like.
+- **Passed** on the owner's phone at 120 frames a second. Keep 3 m/s walk, 1x
+  look and a 65 degree view.
+
+### 1b. Sprint and stamina
+- Pushing the left stick past its edge sprints at 5 m/s, mostly forward only.
+  Easing back returns to a walk.
+- A stamina bar appears when it isn't full. Sprint lasts 6 seconds and refills
+  in 10. If emptied, there is no sprint until it is 25% full.
+- Test sliders for sprint speed and stamina length.
+- **Done when:** you can sprint and ease back to a walk without doing either by
+  accident, and report the slider numbers you like.
 
 ### 2. Levels and stairs
 - The layout becomes grid data. A two-room test map has a raised landing,
@@ -41,6 +54,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 ### 4. The valve
 - Tap to start, look around while working, and walk away to stop partway. The
   simulation holds the valve's position, and the 3D wheel only shows it.
+- Sprint is off while working on it.
 - **Done when:** you can half-turn it, leave, come back and finish from where
   you stopped.
 

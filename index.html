@@ -10,11 +10,18 @@
   <body>
     <canvas id="view" role="img" aria-label="A room seen through your own eyes"></canvas>
     <div id="stick" hidden><div id="knob"></div></div>
+    <div id="stamina" class="hud" role="meter" aria-label="Stamina" hidden><div id="staminaFill"></div></div>
     <div id="fps" class="hud">-- fps</div>
     <div id="sliders" class="hud">
       <label for="walkSpeed">Walk speed</label>
       <input id="walkSpeed" type="range" />
       <output id="walkSpeedValue" for="walkSpeed"></output>
+      <label for="sprintSpeed">Sprint speed</label>
+      <input id="sprintSpeed" type="range" />
+      <output id="sprintSpeedValue" for="sprintSpeed"></output>
+      <label for="staminaSeconds">Stamina</label>
+      <input id="staminaSeconds" type="range" />
+      <output id="staminaSecondsValue" for="staminaSeconds"></output>
       <label for="lookSpeed">Look speed</label>
       <input id="lookSpeed" type="range" />
       <output id="lookSpeedValue" for="lookSpeed"></output>

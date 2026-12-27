@@ -1,10 +1,11 @@
 import './ui/style.css';
-import { createFrameCounter, createSliders, setUpFullScreen } from './ui/controls.ts';
+import { createFrameCounter, createSliders, createStaminaBar, setUpFullScreen } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createTouch } from './ui/touch.ts';
 import { SOLIDS, START } from './world/layout.ts';
+import { FULL_STAMINA } from './world/stamina.ts';
 import { createView } from './world/view.ts';
-import { type Walker, look, walk } from './world/walker.ts';
+import { type Walker, look, move } from './world/walker.ts';
 
 const canvas = find<HTMLCanvasElement>('view');
 // Add ?overhead to the address to see the whole room from above.
@@ -15,9 +16,11 @@ const view = createView(canvas, overhead);
 const touch = createTouch(canvas, find('stick'), find('knob'));
 const settings = createSliders();
 const countFrame = createFrameCounter(find('fps'));
+const showStamina = createStaminaBar(find('stamina'), find('staminaFill'));
 setUpFullScreen(find<HTMLButtonElement>('fullscreen'));
 
 let walker: Walker = { ...START, pitch: 0 };
+let stamina = FULL_STAMINA;
 let last = performance.now();
 
 function resize(): void {
@@ -37,7 +40,9 @@ function frame(now: number): void {
   last = now;
   const { dx, dy } = touch.takeLook();
   walker = look(walker, dx, dy, settings.lookSpeed);
-  walker = walk(walker, touch.stick(), settings.walkSpeed, seconds, SOLIDS);
+  const input = { stick: touch.stick(), sprint: touch.sprint() };
+  ({ walker, stamina } = move(walker, stamina, input, settings, seconds, SOLIDS));
+  showStamina(stamina);
   view.draw(walker, settings.fieldOfView);
   countFrame(now);
   requestAnimationFrame(frame);
@@ -45,4 +50,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, ...view.counts() }) });

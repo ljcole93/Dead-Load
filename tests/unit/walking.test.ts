@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import player from '../../src/data/player.json' with { type: 'json' };
 import { type Rect, slide } from '../../src/world/collision.ts';
 import { ROOM_DEPTH, ROOM_WIDTH, SOLIDS, START } from '../../src/world/layout.ts';
-import { type Walker, look, stickFrom, walk } from '../../src/world/walker.ts';
+import { FULL_STAMINA } from '../../src/world/stamina.ts';
+import { type Walker, look, move, sprintFrom, stickFrom, walk } from '../../src/world/walker.ts';
 
 const r = player.radius;
 const wall: Rect = { minX: 2, minZ: -10, maxX: 3, maxZ: 10 };
@@ -73,4 +74,62 @@ test('looking turns with the drag and stops short of straight up', () => {
   expect(look(start, 100, 0, 1).yaw).toBeLessThan(0);
   expect(look(start, 100, 0, 2).yaw).toBeCloseTo(look(start, 100, 0, 1).yaw * 2);
   expect(look(start, 0, -10000, 1).pitch).toBeCloseTo((player.pitchLimitDegrees * Math.PI) / 180);
+});
+
+const settings = {
+  walkSpeed: player.walkSpeed.start,
+  sprintSpeed: player.sprintSpeed.max,
+  staminaSeconds: player.staminaSeconds.max,
+};
+const running = { stick: { right: 0, forward: 1 }, sprint: true };
+
+test('sprinting cannot pass through a thin wall, even on a very slow frame', () => {
+  const thin: Rect = { minX: 2, minZ: -1, maxX: 2.05, maxZ: 1 };
+  const east: Walker = { x: 0, z: 0, yaw: -Math.PI / 2, pitch: 0 };
+  for (const seconds of [0.1, 1, 10]) {
+    const end = move(east, FULL_STAMINA, running, settings, seconds, [thin]).walker;
+    expect(end.x).toBeLessThanOrEqual(2 - r + 1e-9);
+  }
+});
+
+test('sprinting on slow frames never ends inside a wall, box or pillar', () => {
+  let walker: Walker = { ...START, pitch: 0 };
+  let closest = Infinity;
+  for (let i = 0; i < 2000; i++) {
+    walker = { ...walker, yaw: walker.yaw + Math.sin(i / 7) * 1.3 };
+    walker = move(walker, FULL_STAMINA, running, settings, 1, SOLIDS).walker;
+    closest = Math.min(closest, gap(walker.x, walker.z));
+    expect(walker.x).toBeGreaterThan(0);
+    expect(walker.x).toBeLessThan(ROOM_WIDTH);
+    expect(walker.z).toBeGreaterThan(0);
+    expect(walker.z).toBeLessThan(ROOM_DEPTH);
+  }
+  expect(closest).toBeGreaterThan(-1e-6);
+});
+
+test('sprint takes a push past the edge of the stick, mostly forward', () => {
+  const edge = player.stickRadiusPixels;
+  const at = (degrees: number, push: number, sprinting = false): boolean => {
+    const angle = (degrees * Math.PI) / 180;
+    return sprintFrom(Math.sin(angle) * push * edge, -Math.cos(angle) * push * edge, sprinting);
+  };
+  expect(at(0, 1)).toBe(false);
+  expect(at(0, 1.5)).toBe(true);
+  expect(at(40, 1.5)).toBe(true);
+  expect(at(-40, 1.5)).toBe(true);
+  expect(at(60, 1.5)).toBe(false);
+  expect(at(90, 1.5)).toBe(false);
+  expect(at(180, 1.5)).toBe(false);
+  // Between the two limits it keeps whatever it was doing.
+  expect(at(0, 1.18)).toBe(false);
+  expect(at(0, 1.18, true)).toBe(true);
+  // Easing back to the edge is a walk again.
+  expect(at(0, 1, true)).toBe(false);
+});
+
+test('a frame that outlasts the stamina walks the rest of the way', () => {
+  const east: Walker = { x: 0, z: 0, yaw: -Math.PI / 2, pitch: 0 };
+  const speeds = { walkSpeed: 3, sprintSpeed: 5, staminaSeconds: 6 };
+  const nearlyEmpty = { level: 0.5 / 6, spent: false };
+  expect(move(east, nearlyEmpty, running, speeds, 1, []).walker.x).toBeCloseTo(5 * 0.5 + 3 * 0.5);
 });

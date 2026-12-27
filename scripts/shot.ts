@@ -23,6 +23,7 @@ interface State {
   pitch: number;
   calls: number;
   triangles: number;
+  stamina: number;
 }
 
 async function open(width: number, height: number, query = ''): Promise<Page> {
@@ -78,11 +79,35 @@ try {
   );
   await page.close();
 
+  // Push the left thumb straight up, well past the edge of the stick.
+  const runner = await open(844, 390);
+  const thumb = await runner.context().newCDPSession(runner);
+  const drag = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    thumb.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ id: 1, x: 150, y }] });
+  const before = await state(runner);
+  await drag('touchStart', 300);
+  await drag('touchMove', 190);
+  await runner.waitForTimeout(1000);
+  await runner.screenshot({ path: 'shots/sprinting.png' });
+  const sprinting = await state(runner);
+  if (!(sprinting.stamina < 1)) errors.push('Pushing past the edge did not sprint');
+  if (!(await runner.locator('#stamina').isVisible())) errors.push('The stamina bar did not appear');
+  await runner.waitForFunction(() => document.querySelector('#stamina.spent'), undefined, { timeout: 30000 });
+  await runner.screenshot({ path: 'shots/spent.png' });
+  await drag('touchEnd');
+  await runner.waitForFunction(() => document.querySelector<HTMLElement>('#stamina')?.hidden, undefined, {
+    timeout: 30000,
+  });
+  console.log(
+    `Sprinted ${(sprinting.x - before.x).toFixed(1)} m in about a second, emptied the bar and refilled it.`,
+  );
+  await runner.close();
+
   const above = await open(844, 390, '?overhead');
   await above.screenshot({ path: 'shots/overhead.png' });
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });
-  console.log('Saved room, walking, overhead and portrait pictures in shots/');
+  console.log('Saved room, walking, sprinting, spent, overhead and portrait pictures in shots/');
 } finally {
   await browser.close();
   await server.close();
