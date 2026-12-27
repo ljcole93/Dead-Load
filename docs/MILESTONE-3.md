@@ -68,7 +68,7 @@ Starting numbers, to be tuned:
   be saved later.
 - **Done when:** behaviors 1 to 4 pass.
 
-### 2. Fire and air
+### 2. Fire and air (done)
 - Check: tests alone.
 - Feeders, fuel bin, fans, furnace heat, smoke, purge and lighting.
 - **Done when:** behaviors 5 and 11 pass.

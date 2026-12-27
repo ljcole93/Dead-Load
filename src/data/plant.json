@@ -7,5 +7,15 @@
   "swellSize": 11,
   "swellSeconds": 3,
   "steamValveSeconds": 5,
-  "feedwaterValveSeconds": 5
+  "feedwaterValveSeconds": 5,
+  "airSeconds": 5,
+  "airForFullFuel": 0.75,
+  "spareAir": 0.25,
+  "purgeAir": 0.4,
+  "purgeSeconds": 10,
+  "lightingFire": 0.2,
+  "fireOutBelow": 0.01,
+  "normalBinLevel": 0.8,
+  "binSeconds": 120,
+  "conveyorFlow": 1.5
 }
