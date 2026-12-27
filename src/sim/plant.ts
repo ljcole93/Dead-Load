@@ -9,6 +9,17 @@ import data from '../data/plant.json' with { type: 'json' };
 /** The machines the player can start and stop. */
 export type Machine = 'airFan' | 'exhaustFan' | 'conveyor' | 'feederA' | 'feederB' | 'backupGenerator';
 
+/** The steps the plant can refuse. A machine's name means starting it. */
+export type Step =
+  | Machine
+  | 'setFuel'
+  | 'setLoad'
+  | 'startPurge'
+  | 'lightFire'
+  | 'closeBreaker'
+  | 'resetBoiler'
+  | 'resetTurbine';
+
 /** Plain data, so it can be saved. Look at it through readPlant. */
 export interface Plant {
   /** Where the player has set each control. */
@@ -22,6 +33,7 @@ export interface Plant {
   /** Air moving through the furnace. */
   air: number;
   fireLit: boolean;
+  boilerTripped: boolean;
   /** Ticks of purge so far. 0 means none has started. */
   purgeTicks: number;
   /** How far open each valve is. They take time to travel. */
@@ -71,6 +83,8 @@ export interface Readings {
   /** Fuel going up the stack unburned. 0 is a clear stack. */
   smoke: number;
   fireLit: boolean;
+  /** Stays true, with no fire or fuel allowed, until the trip is reset. */
+  boilerTripped: boolean;
   /** 1 once the furnace is purged and safe to light. */
   purgeProgress: number;
   running: Readonly<Record<Machine, boolean>>;
@@ -79,6 +93,7 @@ export interface Readings {
   /** The matching dial, from -0.5 to 0.5 of a turn. Close the breaker near 0. */
   outOfStep: number;
   breakerClosed: boolean;
+  /** Stays true, with no steam allowed, until the trip is reset. */
   turbineTripped: boolean;
   /** The station's supply is live, from the backup generator or the plant itself. */
   stationPowered: boolean;
@@ -99,7 +114,7 @@ const share = (value: number): number => Math.min(1, Math.max(0, value));
  */
 export function runningPlant(load: number): Plant {
   const flow = share(load);
-  // With no load there is no fire, only a hot boiler.
+  // With no load there is no fire, only a hot boiler that slowly cools.
   const fireLit = flow > data.fireOutBelow;
   const air = goodAir(flow);
   const swell = fireSwell(flow);
@@ -119,6 +134,7 @@ export function runningPlant(load: number): Plant {
     fuelBin: data.normalBinLevel,
     air,
     fireLit,
+    boilerTripped: false,
     purgeTicks: 0,
     steamValve: flow,
     feedwaterValve: flow,
@@ -135,11 +151,66 @@ export function runningPlant(load: number): Plant {
   };
 }
 
-// Actions. Each sets a control from 0 to 1, and the plant takes time to follow.
+// What trips the plant. A trip can't be reset while its cause is still there, so
+// the trips and their resets both look here.
+
+const drumLevel = (p: Plant): number => share(p.water + p.swell);
+
+function boilerTripCause(p: Plant): string | undefined {
+  if (drumLevel(p) <= data.lowLevelTrip) return 'Drum level is too low. Add feedwater.';
+  return undefined;
+}
+
+function turbineTripCause(p: Plant): string | undefined {
+  if (drumLevel(p) >= data.highLevelTrip) return 'Drum level is too high. Cut feedwater.';
+  if (p.turbineSpeed > data.overspeedTrip) return 'The turbine is spinning too fast. Wait for it to slow down.';
+  return undefined;
+}
+
+const stationPowered = (p: Plant): boolean => p.running.backupGenerator || p.breakerClosed;
+
+/**
+ * Why the plant would refuse this step right now, in words for the player, or
+ * nothing if it would go ahead. A refused action changes nothing.
+ */
+export function whyNot(p: Plant, step: Step): string | undefined {
+  switch (step) {
+    case 'setFuel':
+      return p.boilerTripped ? 'The boiler has tripped. Reset it first.' : undefined;
+    case 'setLoad':
+      return p.turbineTripped ? 'The turbine has tripped. Reset it first.' : undefined;
+    case 'startPurge':
+      if (p.fireLit) return 'The fire is lit. Put it out first.';
+      if (p.purgeTicks > 0) return p.purgeTicks < PURGE_TICKS ? 'The purge is already running.' : 'The furnace is already purged.';
+      return p.air < data.purgeAir ? 'Not enough air. Run both fans and raise the air.' : undefined;
+    case 'lightFire':
+      if (p.fireLit) return 'The fire is already lit.';
+      if (p.boilerTripped) return 'The boiler has tripped. Reset it first.';
+      return p.purgeTicks < PURGE_TICKS ? 'The furnace needs a full purge first.' : undefined;
+    case 'feederA':
+    case 'feederB':
+      return p.fireLit ? undefined : 'There is no fire to feed. Light it first.';
+    case 'closeBreaker':
+      if (p.breakerClosed) return 'The breaker is already closed.';
+      if (p.turbineTripped) return 'The turbine has tripped. Reset it first.';
+      return stationPowered(p) ? undefined : 'There is no live supply to match. Start the backup generator.';
+    case 'resetBoiler':
+      return p.boilerTripped ? boilerTripCause(p) : 'The boiler has not tripped.';
+    case 'resetTurbine':
+      return p.turbineTripped ? turbineTripCause(p) : 'The turbine has not tripped.';
+    default:
+      return undefined;
+  }
+}
+
+// Actions. The set ones move a control from 0 to 1, and the plant takes time to
+// follow. Any that whyNot covers do nothing if it gives a reason.
 
 /** Until the breaker is closed, this only runs the turbine up to speed. */
-export const setLoad = (p: Plant, to: number): Plant => ({ ...p, loadDemand: share(to) });
-export const setFuel = (p: Plant, to: number): Plant => ({ ...p, fuelDemand: share(to) });
+export const setLoad = (p: Plant, to: number): Plant =>
+  whyNot(p, 'setLoad') ? p : { ...p, loadDemand: share(to) };
+export const setFuel = (p: Plant, to: number): Plant =>
+  whyNot(p, 'setFuel') ? p : { ...p, fuelDemand: share(to) };
 /** Goes past 1, so there is feedwater to spare when high pressure holds some back. */
 export const setFeedwater = (p: Plant, to: number): Plant => ({
   ...p,
@@ -147,30 +218,32 @@ export const setFeedwater = (p: Plant, to: number): Plant => ({
 });
 export const setAir = (p: Plant, to: number): Plant => ({ ...p, airDemand: share(to) });
 
-const isFeeder = (machine: Machine): boolean => machine === 'feederA' || machine === 'feederB';
-
-// These do nothing if the plant isn't ready for them.
-
 /** A feeder won't start without a fire to feed. */
 export const startMachine = (p: Plant, machine: Machine): Plant =>
-  isFeeder(machine) && !p.fireLit ? p : { ...p, running: { ...p.running, [machine]: true } };
+  whyNot(p, machine) ? p : { ...p, running: { ...p.running, [machine]: true } };
 
 export const stopMachine = (p: Plant, machine: Machine): Plant => ({
   ...p,
   running: { ...p.running, [machine]: false },
 });
 
-/** Starts blowing leftover fuel out of the furnace. Needs strong air and no fire. */
-export const startPurge = (p: Plant): Plant =>
-  p.fireLit || p.purgeTicks > 0 || p.air < data.purgeAir ? p : { ...p, purgeTicks: 1 };
+/** Starts blowing leftover fuel out of the furnace. It can run before a trip is reset. */
+export const startPurge = (p: Plant): Plant => (whyNot(p, 'startPurge') ? p : { ...p, purgeTicks: 1 });
 
 /** Lights a small fire, which soon dies unless the feeders are started. */
 export const lightFire = (p: Plant): Plant =>
-  p.purgeTicks < PURGE_TICKS
+  whyNot(p, 'lightFire')
     ? p
     : { ...p, fireLit: true, purgeTicks: 0, fire: Math.max(p.fire, data.lightingFire) };
 
-const stationPowered = (p: Plant): boolean => p.running.backupGenerator || p.breakerClosed;
+/** Stops the fuel at once. The turbine runs on while the boiler's stored heat lasts. */
+export const tripBoiler = (p: Plant): Plant => ({
+  ...p,
+  fuelDemand: 0,
+  fireLit: false,
+  running: { ...p.running, feederA: false, feederB: false },
+  boilerTripped: true,
+});
 
 /** Stops the turbine and cuts it off from the station at once. */
 export const tripTurbine = (p: Plant): Plant => ({
@@ -181,12 +254,18 @@ export const tripTurbine = (p: Plant): Plant => ({
   turbineTripped: true,
 });
 
+/** Only clears the trip. The furnace still has to be purged and lit. */
+export const resetBoiler = (p: Plant): Plant => (whyNot(p, 'resetBoiler') ? p : { ...p, boilerTripped: false });
+
+/** Only clears the trip. Raising the load then runs the turbine up again. */
+export const resetTurbine = (p: Plant): Plant => (whyNot(p, 'resetTurbine') ? p : { ...p, turbineTripped: false });
+
 /**
  * Connects the generator if it is in step with the station's supply, and trips
- * the turbine if it isn't. With no live supply there is nothing to match.
+ * the turbine if it isn't. Bad timing is the one mistake the plant won't refuse.
  */
 export function closeBreaker(p: Plant): Plant {
-  if (p.breakerClosed || p.turbineTripped || !stationPowered(p)) return p;
+  if (whyNot(p, 'closeBreaker')) return p;
   const inStep =
     Math.abs(p.turbineSpeed - 1) <= data.matchSpeed && Math.abs(p.outOfStep) <= data.matchTurn;
   return inStep ? { ...p, breakerClosed: true, turbineSpeed: 1, outOfStep: 0 } : tripTurbine(p);
@@ -232,7 +311,7 @@ export function readPlant(p: Plant): Readings {
     loadDemand: p.loadDemand,
     fuelDemand: p.fuelDemand,
     feedwaterDemand: p.feedwaterDemand,
-    drumLevel: share(p.water + p.swell),
+    drumLevel: drumLevel(p),
     steamPressure: p.pressure,
     steamFlow: steamFlow(p),
     safetyValves: safetyValves(p),
@@ -244,6 +323,7 @@ export function readPlant(p: Plant): Readings {
     furnaceHeat: p.fire,
     smoke: fuelFlow(p) - burning(p),
     fireLit: p.fireLit,
+    boilerTripped: p.boilerTripped,
     purgeProgress: p.purgeTicks / PURGE_TICKS,
     running: p.running,
     turbineSpeed: p.turbineSpeed,
@@ -290,8 +370,10 @@ const wrap = (turn: number): number => turn - Math.round(turn);
 /** Advances the plant by exactly one tick. */
 export function stepPlant(p: Plant): Plant {
   const steam = steamFlow(p) + safetyValves(p) * data.safetyFlow * p.pressure;
+  // With no fire, the heat stored in the boiler slowly leaks away.
+  const cooling = p.fireLit ? 0 : p.pressure / data.coolSeconds;
   // Making more steam than leaves raises pressure. Taking more lowers it.
-  const pressure = Math.max(0, p.pressure + ((p.heat - steam) * TICK) / data.pressureSeconds);
+  const pressure = Math.max(0, p.pressure + ((p.heat - steam) / data.pressureSeconds - cooling) * TICK);
   const pressureRate = (pressure - p.pressure) / TICK;
   // One fan pushes air in and the other pulls it out, so it takes both.
   const airTarget = p.running.airFan && p.running.exhaustFan ? p.airDemand : 0;
@@ -322,5 +404,6 @@ export function stepPlant(p: Plant): Plant {
     outOfStep: p.breakerClosed ? 0 : wrap(p.outOfStep + (p.turbineSpeed - 1) * data.dialTurnsPerSecond * TICK),
     powerSent: p.powerSent + townPower(p) * TICK,
   };
-  return next.turbineSpeed > data.overspeedTrip && !next.turbineTripped ? tripTurbine(next) : next;
+  const afterBoiler = !next.boilerTripped && boilerTripCause(next) ? tripBoiler(next) : next;
+  return !next.turbineTripped && turbineTripCause(next) ? tripTurbine(afterBoiler) : afterBoiler;
 }
