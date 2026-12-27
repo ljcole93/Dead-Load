@@ -72,7 +72,7 @@ body {
 }
 
 #sliders input {
-  height: 32px;
+  height: 28px;
   margin: 0;
   accent-color: var(--text);
 }
@@ -80,6 +80,26 @@ body {
 #sliders output {
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+#stamina {
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  left: 50%;
+  translate: -50% 0;
+  width: min(220px, 40vw);
+  height: 12px;
+  padding: 2px;
+  pointer-events: none;
+}
+
+#staminaFill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--text);
+}
+
+#stamina.spent #staminaFill {
+  background: var(--line);
 }
 
 #stick {
@@ -98,6 +118,7 @@ body {
 }
 
 #stick[hidden],
+#stamina[hidden],
 body.overhead .hud,
 body.overhead #sliders,
 body.overhead #rotate {
