@@ -27,6 +27,7 @@ interface State {
   triangles: number;
   stamina: number;
   valve: number;
+  look: string;
 }
 
 // Pictures are taken at full resolution, however slow this screen is.
@@ -262,11 +263,32 @@ try {
   // Three taps on the frame counter open the test menu.
   const tester = await open(844, 390, '');
   if (await tester.locator('#sliders').isVisible()) errors.push('The test menu was open at the start');
-  for (let i = 0; i < 3; i++) await tester.locator('#fps').tap();
+  // Sent together, as a tap that waits for a slow screen can miss the time allowed.
+  const finger = await tester.context().newCDPSession(tester);
+  const counter = (await tester.locator('#fps').boundingBox())!;
+  const spot = { id: 1, x: counter.x + counter.width / 2, y: counter.y + counter.height / 2 };
+  await Promise.all(
+    [1, 2, 3].flatMap(() => [
+      finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [spot] }),
+      finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+    ]),
+  );
   if (!(await tester.locator('#sliders').isVisible())) errors.push('Three taps did not open the test menu');
   await tester.waitForTimeout(3000);
   await tester.screenshot({ path: 'shots/test-menu.png' });
   console.log(`Test menu: ${await tester.locator('#stats').textContent()}`);
+  // The new look and the zombies start off. Asking for zombies turns both on.
+  const [look, zombies] = [tester.locator('#newLook'), tester.locator('#zombies')];
+  if ((await look.isChecked()) || (await zombies.isChecked())) errors.push('The new look was on at the start');
+  await zombies.check();
+  if (!(await look.isChecked())) errors.push('Asking for zombies did not turn on the new look');
+  await tester.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
+  await tester.waitForTimeout(2000);
+  await tester.screenshot({ path: 'shots/test-menu-new.png' });
+  console.log(`New look: ${await tester.locator('#stats').textContent()}`);
+  await look.uncheck();
+  await tester.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'plain', undefined, { timeout: 10000 });
+  if (await zombies.isChecked()) errors.push('The zombies stayed on in the plain look');
   await tester.close();
 
   const upright = await open(390, 844);

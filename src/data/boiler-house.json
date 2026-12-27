@@ -1,0 +1,49 @@
+{
+  "about": "The boiler house in the new look. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points.",
+  "area": "Boiler house",
+  "zones": [
+    {
+      "name": "ground",
+      "bottom": 0,
+      "top": 3,
+      "lamps": [
+        { "x": 14.8, "y": 3.2, "z": 12, "aim": [8, 0.8, 13.5] },
+        { "x": 14.8, "y": 3.2, "z": 26, "aim": [8.5, 0.4, 23.5] },
+        { "x": 0.2, "y": 3.2, "z": 8, "aim": [2.6, 0.4, 7] }
+      ]
+    },
+    {
+      "name": "upper",
+      "bottom": 3,
+      "top": 11,
+      "lamps": [
+        { "x": 14.8, "y": 6.5, "z": 10, "aim": [8.5, 4.6, 12.5] },
+        { "x": 14.8, "y": 6.5, "z": 23, "aim": [8.5, 4.6, 18] },
+        { "x": 0.2, "y": 10, "z": 15, "aim": [5, 8, 15] }
+      ]
+    }
+  ],
+  "plateMetres": 2,
+  "plateKeep": 0.34,
+  "plateBumps": 0.85,
+  "concreteMetres": 1.1,
+  "panelMetres": 2.4,
+  "jointMetres": 5,
+  "contactMetres": 0.7,
+  "contactDark": 0.62,
+  "wallColor": [0.34, 0.34, 0.325],
+  "floorColor": [0.2, 0.197, 0.19],
+  "deckColor": [0.2, 0.215, 0.215],
+  "steelColor": [0.15, 0.165, 0.17],
+  "stairColor": [0.2, 0.215, 0.22],
+  "railColor": [0.36, 0.38, 0.35],
+  "laggingColor": [0.4, 0.4, 0.375],
+  "doorColor": [0.22, 0.3, 0.32],
+  "zombieTint": 1.7,
+  "zombies": [
+    { "model": "basic", "x": 10.6, "z": 11, "height": 0, "facingDegrees": 200, "tall": 1.72, "moves": "Idle" },
+    { "model": "chubby", "x": 10.2, "z": 21.5, "height": 0, "facingDegrees": 155, "tall": 1.78, "moves": "Walk" },
+    { "model": "arm", "x": 8.2, "z": 13.3, "height": 0, "facingDegrees": 215, "tall": 1.7, "moves": "Walk" },
+    { "model": "ribcage", "x": 6.6, "z": 11.4, "height": 8, "facingDegrees": 10, "tall": 1.74, "moves": "Idle" }
+  ]
+}

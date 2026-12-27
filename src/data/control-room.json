@@ -1,5 +1,5 @@
 {
-  "about": "The sample of the semi-realistic look. x and z are cells, heights metres. A wall panel gives the wall point under its middle and the way it faces.",
+  "about": "The control room in the new look. A key light is lit in real time with shadows while the player is in the room. x and z are cells, heights metres. A wall panel gives the wall point under its middle and the way it faces.",
   "area": { "x": 16, "z": 15, "w": 12, "d": 15 },
   "floor": 4,
   "ceiling": 3.25,
@@ -18,13 +18,13 @@
   ],
   "clock": { "x": 16, "z": 21, "faces": "east", "height": 2.55 },
   "lights": [
-    { "x": 19, "z": 19, "shadow": false },
-    { "x": 25, "z": 19, "shadow": true },
-    { "x": 19, "z": 23, "shadow": true },
-    { "x": 25, "z": 26, "shadow": false }
+    { "x": 19, "z": 19, "key": false },
+    { "x": 25, "z": 19, "key": true },
+    { "x": 19, "z": 23, "key": true },
+    { "x": 25, "z": 26, "key": true }
   ],
-  "lightStrength": 11,
-  "fill": 0.55,
+  "fill": 0.16,
+  "fillColor": [0.9, 0.95, 1.0],
   "alarmWindows": ["Drum level high", "Drum level low", "Steam pressure", "Furnace draught", "Fan tripped", "Feed pump", "Condenser vacuum", "Lube oil", "Vibration", "Overspeed", "Breaker open", "Station battery", "Fuel feed", "Ash hopper", "Cooling water", "Generator"],
   "trays": [ { "x": 17.2, "z": 15, "length": 10, "height": 2.95 } ]
 }

@@ -97,10 +97,10 @@ export const paintedSteel = (color: string, seed: number) =>
     wear(pen, seed, 14, 0.12);
   });
 
-/** Four round gauge faces side by side, needles at different readings. */
-export const dials = () =>
-  canvas(1024, 256, (pen) => {
-    ['bar', 'MW', 'kg/s', '°C'].forEach((unit, i) => {
+/** Round gauge faces side by side, each needle part way round its scale. */
+export const dials = (faces: readonly [string, number][] = [['bar', 0.55], ['MW', 0.3], ['kg/s', 0.68], ['°C', 0.45]]) =>
+  canvas(faces.length * 256, 256, (pen) => {
+    faces.forEach(([unit, reading], i) => {
       const x = 128 + i * 256;
       pen.fillStyle = '#e7e4d6';
       pen.beginPath();
@@ -121,7 +121,7 @@ export const dials = () =>
         if (t % 10 === 0) pen.fillText(String(t * 5), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
       }
       pen.fillText(unit, x, 180);
-      const needle = Math.PI * (0.75 + [0.55, 0.3, 0.68, 0.45][i]! * 1.5);
+      const needle = Math.PI * (0.75 + reading * 1.5);
       pen.lineWidth = 6;
       pen.beginPath();
       pen.moveTo(x - Math.cos(needle) * 20, 128 - Math.sin(needle) * 20);
@@ -199,3 +199,41 @@ export const clockFace = () =>
     hand(0.84, 62, 10);
     hand(0.11, 96, 7);
   });
+
+/** Concrete cast against boards: one panel with its seams, tie holes and streaks. Light, to be tinted. */
+export const formwork = (metres: number) => {
+  const map = canvas(512, 512, (pen) => {
+    pen.fillStyle = '#d6d6d2';
+    pen.fillRect(0, 0, 512, 512);
+    const next = random(71);
+    for (let i = 0; i < 8; i++) {
+      pen.fillStyle = `rgba(${next() < 0.5 ? '0,0,0' : '255,255,255'},${next() * 0.05})`;
+      pen.fillRect(0, i * 64, 512, 64);
+    }
+    wear(pen, 72, 40, 0.08);
+    // Rain and rust run down from the seam above.
+    for (let i = 0; i < 26; i++) {
+      const [x, long, wide] = [next() * 512, 120 + next() * 380, 3 + next() * 16];
+      const run = pen.createLinearGradient(0, 0, 0, long);
+      run.addColorStop(0, `rgba(40,36,30,${0.05 + next() * 0.13})`);
+      run.addColorStop(1, 'rgba(40,36,30,0)');
+      pen.fillStyle = run;
+      pen.fillRect(x, 0, wide, long);
+    }
+    pen.fillStyle = 'rgba(20,20,18,0.5)';
+    pen.fillRect(0, 0, 512, 3);
+    pen.fillRect(0, 0, 3, 512);
+    pen.fillStyle = 'rgba(255,255,255,0.12)';
+    pen.fillRect(0, 3, 512, 2);
+    for (const x of [96, 416]) {
+      for (const y of [128, 384]) {
+        pen.fillStyle = 'rgba(15,15,14,0.6)';
+        pen.beginPath();
+        pen.arc(x, y, 5, 0, Math.PI * 2);
+        pen.fill();
+      }
+    }
+  });
+  map.repeat.set(1 / metres, 1 / metres);
+  return map;
+};

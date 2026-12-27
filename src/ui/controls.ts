@@ -1,4 +1,4 @@
-// The frame counter, the full screen button, the hidden test menu, stamina bar, stamina bar, valve
+// The frame counter, the full screen button, the hidden test menu, stamina bar, valve
 // gauge and Use button.
 import light from '../data/light.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
@@ -53,6 +53,44 @@ export function createSliders(): Settings {
     read();
   }
   return settings;
+}
+
+export interface LookSwitches {
+  readonly newLook: boolean;
+  readonly zombies: boolean;
+  /** Shows what the new look is up to beside its switch. */
+  report(state: 'plain' | 'loading' | 'new' | 'failed'): void;
+}
+
+/** The test menu's switches for the new look, and for the zombies standing in it. */
+export function createLookSwitches(newLook: boolean, zombies: boolean): LookSwitches {
+  const look = find<HTMLInputElement>('newLook');
+  const dead = find<HTMLInputElement>('zombies');
+  const lookState = find('newLookState');
+  const deadState = find('zombiesState');
+  look.checked = newLook;
+  dead.checked = zombies;
+  // The zombies are only made for the new look, so asking for them turns it on.
+  dead.addEventListener('change', () => {
+    if (dead.checked) look.checked = true;
+  });
+  look.addEventListener('change', () => {
+    if (!look.checked) dead.checked = false;
+  });
+  const words = { plain: 'Off', loading: 'Loading', new: 'On', failed: 'Failed' };
+  return {
+    get newLook() {
+      return look.checked;
+    },
+    get zombies() {
+      return dead.checked;
+    },
+    report(state) {
+      if (lookState.textContent !== words[state]) lookState.textContent = words[state];
+      const there = dead.checked && state === 'new' ? 'On' : 'Off';
+      if (deadState.textContent !== there) deadState.textContent = there;
+    },
+  };
 }
 
 /** The bar is on screen only while some stamina is missing. */

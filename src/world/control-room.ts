@@ -1,55 +1,44 @@
-// The control room in the semi-realistic look: lit on every pixel, with shadows.
+// The control room in the new look: lit on every pixel, with shadows.
 // It only dresses the room. What can be walked into is still the map's.
 import {
   BoxGeometry,
   BufferGeometry,
   CircleGeometry,
   CylinderGeometry,
-  HemisphereLight,
+  Color,
+  Group,
   type Material,
   Mesh,
-  MeshBasicMaterial,
   MeshLambertMaterial,
   type MeshLambertMaterialParameters,
   MeshStandardMaterial,
   type MeshStandardMaterialParameters,
   PlaneGeometry,
-  PointLight,
-  type Scene,
-  SpotLight,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import room from '../data/control-room.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
+import type { Lamps, Room } from './lamps.ts';
 import { STATION } from './layout.ts';
+import { CONTROL_ROOM } from './rooms.ts';
 import { annunciator, ceilingTiles, chart, clockFace, dials, floorTiles, paintedSteel, wallPaint } from './textures.ts';
 
 const { CELL, DECKS, DECK_THICKNESS, EQUIPMENT, SOLIDS, WALL_HEIGHT } = STATION;
 const floor = room.floor;
 const ceiling = floor + room.ceiling;
-const area = {
-  minX: room.area.x * CELL,
-  maxX: (room.area.x + room.area.w) * CELL,
-  minZ: room.area.z * CELL,
-  maxZ: (room.area.z + room.area.d) * CELL,
-};
+const area = CONTROL_ROOM;
 // How far a new surface stands proud of the old one under it.
 const SKIN = 0.006;
 // The yaw that turns something facing south to face each way.
 const TURN: Record<string, number> = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 };
 
-/** True inside the room, where the new look takes over. */
-export const inRoom = (at: { x: number; y: number; z: number }) =>
-  at.x > area.minX && at.x < area.maxX && at.z > area.minZ && at.z < area.maxZ && at.y > floor && at.y < ceiling;
-export const REPLACED = new Set(room.replaces);
-/** True for a doorway in or beside the room. */
-export const atRoom = (door: Rect & { bottom: number }) =>
-  door.bottom === floor && door.minX < area.maxX + 0.5 && door.maxX > area.minX - 0.5 && door.minZ < area.maxZ + 0.5 && door.maxZ > area.minZ - 0.5;
-
 /** A box by its corners, or nothing if it has no size. */
 function box(minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number): BoxGeometry | undefined {
   if (maxX <= minX || maxY <= minY || maxZ <= minZ) return undefined;
-  return new BoxGeometry(maxX - minX, maxY - minY, maxZ - minZ).translate((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+  // Cut up, so that stored light can vary along it.
+  const parts = (metres: number) => Math.max(1, Math.round(metres));
+  const [w, h, d] = [maxX - minX, maxY - minY, maxZ - minZ];
+  return new BoxGeometry(w, h, d, parts(w), parts(h), parts(d)).translate((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
 }
 
 /** Lays a texture by where each corner is, so it runs on across separate boxes. */
@@ -72,10 +61,24 @@ function cell(shape: BufferGeometry, column: number, columns: number): BufferGeo
   return shape;
 }
 
-export function buildRoom(scene: Scene): { door: MeshStandardMaterial } {
-  const material = (settings: MeshStandardMaterialParameters) => new MeshStandardMaterial(settings);
+export interface ControlRoom {
+  group: Group;
+  /** A door leaf in this look, where the leaf stands when shut. */
+  door(leaf: Rect & { bottom: number; top: number }): { shape: BufferGeometry; paint: Material };
+}
+
+export function buildControlRoom(lamps: Lamps): ControlRoom {
+  const hung = room.lights.map((l) => ({ x: l.x * CELL, y: ceiling - 0.1, z: l.z * CELL, key: l.key }));
+  const lit: Room = lamps.room(
+    [{ box: area, lamps: hung.filter((l) => l.key).map((l) => ({ ...l, aim: { x: l.x, y: floor, z: l.z } })) }],
+    hung.filter((l) => !l.key),
+    new Color(...(room.fillColor as [number, number, number])),
+    // Light thrown about by pale walls, a little less of it from below.
+    (normal) => room.fill * (0.75 + 0.25 * normal.y),
+  );
+  const material = (settings: MeshStandardMaterialParameters) => lamps.paint(new MeshStandardMaterial(settings), lit);
   // Matte surfaces get the cheap kind of lighting; only shiny ones pay for more.
-  const matte = (settings: MeshLambertMaterialParameters) => new MeshLambertMaterial(settings);
+  const matte = (settings: MeshLambertMaterialParameters) => lamps.paint(new MeshLambertMaterial(settings), lit);
   const paint = {
     wall: matte({ map: wallPaint(room.ceiling) }),
     floor: material({ map: floorTiles(), roughness: 0.42 }),
@@ -234,37 +237,25 @@ export function buildRoom(scene: Scene): { door: MeshStandardMaterial } {
     for (const side of [-0.09, 0, 0.08]) add(paint.dark, knob(0.025, tray.length).rotateX(Math.PI / 2).translate(x + side, y, z + tray.length / 2));
   }
 
+  const group = new Group();
+  const shadows: BufferGeometry[] = [];
   for (const [of, list] of shapes) {
-    const mesh = new Mesh(mergeGeometries(list), of);
-    mesh.castShadow = of !== paint.ceiling;
+    const mesh = new Mesh(lit.store(mergeGeometries(list)), of);
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    // Drawn before the plain look, which these mostly hide.
+    mesh.renderOrder = -1;
+    group.add(mesh);
+    if (of !== paint.ceiling) shadows.push(mesh.geometry);
   }
+  group.add(lamps.cast(shadows));
 
-  // Light panels in the ceiling, and the light that comes from them.
-  const glow = new MeshBasicMaterial({ color: 0xfff6e4, toneMapped: false });
-  for (const at of room.lights) {
-    const [x, z] = [at.x * CELL, at.z * CELL];
-    const diffuser = new Mesh(new PlaneGeometry(1.2, 0.6).rotateX(Math.PI / 2), glow);
-    diffuser.position.set(x, ceiling - 0.012, z);
-    scene.add(diffuser);
-    if (at.shadow) {
-      const light = new SpotLight(0xffefd8, room.lightStrength * 1.6, 12, 1.3, 0.8, 1.6);
-      light.position.set(x, ceiling - 0.1, z);
-      light.target.position.set(x, floor, z);
-      light.castShadow = true;
-      light.shadow.mapSize.set(1024, 1024);
-      light.shadow.bias = -0.001;
-      light.shadow.normalBias = 0.02;
-      light.shadow.radius = 4;
-      scene.add(light, light.target);
-    } else {
-      const light = new PointLight(0xffefd8, room.lightStrength, 11, 1.6);
-      light.position.set(x, ceiling - 0.35, z);
-      scene.add(light);
-    }
-  }
-  scene.add(new HemisphereLight(0xdfe6ee, 0x4a4438, room.fill));
+  // Light panels in the ceiling.
+  const panel = (x: number, z: number) => new PlaneGeometry(1.2, 0.6).rotateX(Math.PI / 2).translate(x, ceiling - 0.012, z);
+  group.add(new Mesh(mergeGeometries(hung.map((l) => panel(l.x, l.z))), lamps.glow(0xfff6e4)));
 
-  return { door: material({ map: paintedSteel('#56707c', 63), roughness: 0.45, metalness: 0.35 }) };
+  const steel = material({ map: paintedSteel('#56707c', 63), roughness: 0.45, metalness: 0.35 });
+  return {
+    group,
+    door: (leaf) => ({ shape: lit.store(lay(box(leaf.minX, leaf.maxX, leaf.bottom, leaf.top, leaf.minZ, leaf.maxZ)!, 1, 1)), paint: steel }),
+  };
 }
