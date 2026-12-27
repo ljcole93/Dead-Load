@@ -25,6 +25,7 @@ interface State {
   calls: number;
   triangles: number;
   stamina: number;
+  valve: number;
 }
 
 async function open(width: number, height: number, query = ''): Promise<Page> {
@@ -195,11 +196,57 @@ try {
   );
   await climber.close();
 
+  // Start the valve, look away, walk off partway, come back and finish.
+  const worker = await open(844, 390);
+  const grip = await worker.context().newCDPSession(worker);
+  const act = (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: [number, number]) =>
+    grip.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: point ? [{ id: 1, x: point[0], y: point[1] }] : [],
+    });
+  async function walkUntil(push: number, done: string): Promise<void> {
+    await act('touchStart', [150, 260]);
+    await act('touchMove', [150, 260 - push]);
+    await worker.waitForFunction(done, undefined, { polling: 'raf', timeout: 30000 });
+    await act('touchEnd');
+  }
+  async function face(degrees: number): Promise<void> {
+    const pixels = degrees / player.lookDegreesPerPixel;
+    await act('touchStart', [640 - pixels / 2, 200]);
+    await act('touchMove', [640 + pixels / 2, 200]);
+    await act('touchEnd');
+    await worker.waitForTimeout(300);
+  }
+  const button = worker.locator('#use');
+  await walkUntil(55, 'window.deadLoad().z < 7.6');
+  await face(-90);
+  await walkUntil(55, 'window.deadLoad().x < 1.6');
+  if ((await button.textContent()) !== 'Open valve') throw new Error('No Open valve button');
+  await worker.screenshot({ path: 'shots/valve.png' });
+  await button.tap();
+  await worker.waitForFunction('window.deadLoad().valve >= 0.3', undefined, { polling: 'raf' });
+  await face(40);
+  await worker.screenshot({ path: 'shots/turning.png' });
+  await face(-40);
+  await walkUntil(-55, 'window.deadLoad().x > 2.4');
+  const left = (await state(worker)).valve;
+  await worker.waitForTimeout(1000);
+  if ((await state(worker)).valve !== left) errors.push('The valve kept turning after walking away');
+  await walkUntil(55, 'window.deadLoad().x < 1.6');
+  await worker.screenshot({ path: 'shots/partway.png' });
+  await button.tap();
+  await worker.waitForFunction('window.deadLoad().valve === 1', undefined, { timeout: 30000 });
+  await worker.waitForTimeout(300);
+  await worker.screenshot({ path: 'shots/opened.png' });
+  if ((await button.textContent()) !== 'Close valve') errors.push('An open valve did not offer to close');
+  console.log(`Left the valve ${Math.round(left * 100)}% open, came back and opened it fully.`);
+  await worker.close();
+
   const above = await open(844, 390, '?overhead');
   await above.screenshot({ path: 'shots/overhead.png' });
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });
-  console.log('Saved room, walking, sprinting, spent, refilling, stairs, landing, door, open, shut, overhead and portrait pictures in shots/');
+  console.log('Saved room, walking, sprinting, spent, refilling, stairs, landing, door, open, shut, valve, turning, partway, opened, overhead and portrait pictures in shots/');
 } finally {
   await browser.close();
   await server.close();

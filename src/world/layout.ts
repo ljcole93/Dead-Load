@@ -4,7 +4,7 @@ import type { Ramp, Rect } from './collision.ts';
 import type { Doorway } from './doors.ts';
 
 export interface Block extends Rect {
-  kind: 'wall' | 'box' | 'pillar' | 'stair' | 'rail';
+  kind: 'wall' | 'box' | 'pillar' | 'stair' | 'rail' | 'valve';
 }
 
 interface Area {
@@ -60,6 +60,30 @@ export const DOORS: readonly Doorway[] = map.doors.map((d) => {
   };
 });
 
+const FACES = { north: { x: 0, z: -1 }, south: { x: 0, z: 1 }, east: { x: 1, z: 0 }, west: { x: -1, z: 0 } };
+// How far the valve stands out from its wall, and how wide its wheel is.
+export const VALVE_DEPTH = 0.4;
+export const VALVE_WIDTH = 0.6;
+
+/** The valve stands on one side of its cell, with its wheel facing the other. */
+export const VALVE = (() => {
+  const { x, z, faces, height } = map.valve;
+  const out = FACES[faces as keyof typeof FACES];
+  const middle = { x: (x + 0.5) * CELL, z: (z + 0.5) * CELL };
+  const at = { x: middle.x - (out.x * (CELL - VALVE_DEPTH)) / 2, z: middle.z - (out.z * (CELL - VALVE_DEPTH)) / 2 };
+  const half = { x: (out.x ? VALVE_DEPTH : VALVE_WIDTH) / 2, z: (out.z ? VALVE_DEPTH : VALVE_WIDTH) / 2 };
+  return {
+    minX: at.x - half.x,
+    maxX: at.x + half.x,
+    minZ: at.z - half.z,
+    maxZ: at.z + half.z,
+    top: height + VALVE_WIDTH / 2,
+    height,
+    out,
+    at,
+  };
+})();
+
 /** Everywhere feet can be: the ground, the landings and the stairs. */
 export const FLOORS: readonly Rect[] = [
   { minX: 0, minZ: 0, maxX: ROOM_WIDTH, maxZ: ROOM_DEPTH, top: 0 },
@@ -98,6 +122,7 @@ export const SOLIDS: readonly Block[] = [
   // Stairs are solid underneath, so they can only be walked onto from an end.
   ...STAIRS.map((s) => ({ ...s, kind: 'stair' as const })),
   ...stairRails,
+  { ...VALVE, kind: 'valve' as const },
   ...map.railings.map((r) => ({
     ...strip(r.x, r.z, r.along as 'x' | 'z', r.length),
     kind: 'rail' as const,

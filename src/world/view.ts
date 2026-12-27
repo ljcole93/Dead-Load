@@ -4,6 +4,7 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
+  CylinderGeometry,
   DirectionalLight,
   EdgesGeometry,
   Float32BufferAttribute,
@@ -17,9 +18,11 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  TorusGeometry,
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import valve from '../data/valve.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
@@ -34,18 +37,22 @@ import {
   SOLIDS,
   STAIRS,
   START,
+  VALVE,
+  VALVE_DEPTH,
+  VALVE_WIDTH,
   WALL_HEIGHT,
 } from './layout.ts';
 import type { Walker } from './walker.ts';
 
-const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885 };
+const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, pipe: 0x6b7f72, wheel: 0xd5d9db };
 // How tall each drawn step is, as near as the rise divides.
 const STEP_RISE = 0.2;
 const FLOOR = 0x4a4e52;
 const LINES = 0x2b2f33;
 
 export interface View {
-  draw(walker: Walker, fieldOfView: number, doors: readonly Door[]): void;
+  /** valveOpen runs from 0, shut, to 1, open. */
+  draw(walker: Walker, fieldOfView: number, doors: readonly Door[], valveOpen: number): void;
   resize(width: number, height: number, pixelRatio: number): void;
   counts(): { calls: number; triangles: number };
 }
@@ -116,6 +123,20 @@ function railing(rail: Rect): BufferGeometry[] {
   ];
 }
 
+/**
+ * A handwheel facing along z, centred on its own axle so it can be spun. One
+ * spoke is longer than the rim, which makes the turning easy to read.
+ */
+function handwheel(): BufferGeometry {
+  const radius = VALVE_WIDTH / 2 - 0.03;
+  return mergeGeometries([
+    new TorusGeometry(radius, 0.03, 8, 24),
+    new BoxGeometry(radius * 2, 0.04, 0.04),
+    new BoxGeometry(0.04, radius * 2, 0.04),
+    new BoxGeometry(0.09, 0.09, 0.09).translate(0, radius, 0),
+  ]);
+}
+
 /** With overhead set, looks straight down at the whole map. */
 export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -145,7 +166,7 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
     return mesh;
   }
   for (const solid of SOLIDS) {
-    if (solid.kind === 'stair' || solid.kind === 'rail') continue;
+    if (solid.kind === 'stair' || solid.kind === 'rail' || solid.kind === 'valve') continue;
     const bottom = solid.bottom ?? 0;
     // From above, the tops of doorways would hide the way through.
     if (overhead && bottom >= 2) continue;
@@ -157,6 +178,20 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   for (const stair of STAIRS) add(mergeGeometries(steps(stair)), COLORS['stair']);
   add(mergeGeometries(SOLIDS.filter((s) => s.kind === 'rail').flatMap(railing)), COLORS['rail'], false);
   const leaves = DOORS.map((door) => add(slab(door, door.bottom, door.top), COLORS['door']));
+
+  // The valve: a pipe up the wall, a short stem and the wheel on the end of it.
+  const { at, out, height } = VALVE;
+  const behind = VALVE_DEPTH / 2 - 0.1;
+  const pipe = new CylinderGeometry(0.1, 0.1, WALL_HEIGHT, 10);
+  pipe.translate(at.x - out.x * behind, WALL_HEIGHT / 2, at.z - out.z * behind);
+  add(pipe, COLORS['pipe'], false);
+  const stem = new CylinderGeometry(0.04, 0.04, VALVE_DEPTH - 0.1, 8).rotateX(Math.PI / 2);
+  stem.rotateY(Math.atan2(out.x, out.z)).translate(at.x, height, at.z);
+  add(stem, COLORS['pipe'], false);
+  const wheel = add(handwheel(), COLORS['wheel'], false);
+  wheel.position.set(at.x + out.x * (behind + 0.05), height, at.z + out.z * (behind + 0.05));
+  wheel.rotation.order = 'YXZ';
+  wheel.rotation.y = Math.atan2(out.x, out.z);
 
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.05, 100);
   eye.rotation.order = 'YXZ';
@@ -173,7 +208,9 @@ export function createView(canvas: HTMLCanvasElement, overhead = false): View {
   }
 
   return {
-    draw(walker, fieldOfView, doors) {
+    draw(walker, fieldOfView, doors, valveOpen) {
+      // Anticlockwise to open, as seen from in front.
+      wheel.rotation.z = valveOpen * valve.wheelTurns * Math.PI * 2;
       DOORS.forEach((doorway, i) => {
         const amount = doors[i]?.amount ?? 0;
         leaves[i]?.position.set(doorway.slide.x * amount, 0, doorway.slide.z * amount);
