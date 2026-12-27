@@ -103,10 +103,12 @@ Starting numbers, to be tuned:
 - A purge needs a feed pump running, so the boiler always has water before fire.
 - **Done when:** behaviors 13, 35 and 38 pass.
 
-### 6. Level controller and wear
+### 6. Level controller and wear (done)
 - Check: tests alone.
 - The rough controller, and wear. The balance command gains a scripted operator
   that starts the plant and runs it.
+- Working the feedwater by hand switches the controller off. Switching it back on
+  carries on from where the feedwater is set.
 - **Done when:** behaviors 7, 33 and 34 pass, and the scripted operator reaches
   full load from cold.
 
