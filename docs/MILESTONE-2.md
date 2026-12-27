@@ -20,7 +20,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 
 ## Tasks
 
-### 1. One room
+### 1. One room (done)
 - A gray room with a few boxes and a pillar, in landscape. The left thumb moves
   and the right thumb looks.
 - On screen: a frame counter, a full screen button, and sliders for walk speed,
@@ -30,7 +30,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
 - **Passed** on the owner's phone at 120 frames a second. Keep 3 m/s walk, 1x
   look and a 65 degree view.
 
-### 1b. Sprint and stamina
+### 1b. Sprint and stamina (done)
 - Pushing the left stick past its edge sprints at 5 m/s, mostly forward only.
   Easing back returns to a walk.
 - A stamina bar appears when it isn't full. Sprint lasts 6 seconds and refills
@@ -40,21 +40,21 @@ wrong on the owner's phone, the next session fixes it before moving on.
   accident, and report the slider numbers you like.
 - **Passed** on the owner's phone at 120 frames a second.
 
-### 2. Levels and stairs
+### 2. Levels and stairs (done)
 - The layout becomes grid data. A two-room test map has a raised landing,
   railings and two stairways.
 - **Done when:** you can go up one stairway, along the landing and down the
   other without falling, sticking or jolting.
 - **Passed** on the owner's phone at 120 frames a second.
 
-### 3. Doors and the Use button
+### 3. Doors and the Use button (done)
 - Use appears when the player is close to something and facing it, and says what
   it does.
 - **Done when:** you can open a door, walk through and shut it behind you. A
   shut door blocks you and never traps you inside it.
 - **Passed** on the owner's phone at 120 frames a second.
 
-### 4. The valve
+### 4. The valve (done)
 - Tap to start, look around while working, and walk away to stop partway. The
   simulation holds the valve's position, and the 3D wheel only shows it.
 - Sprint is off while working on it.
@@ -62,6 +62,7 @@ wrong on the owner's phone, the next session fixes it before moving on.
   you stopped.
 
 ### 5. The station, indoors
+- Read docs/REFERENCES.md first and start from its suggested arrangement.
 - Turbine hall, pump room and electrical room at ground level. The control room
   is one level up, overlooking the turbine hall. A walkway leads from it to the
   boiler house and its higher drum platform.
@@ -71,11 +72,13 @@ wrong on the owner's phone, the next session fixes it before moving on.
   areas and back by a different route.
 
 ### 6. The station, outdoors
+- Read docs/REFERENCES.md first and start from its suggested arrangement.
 - Fuel yard, fence line, gate and night sky.
 - **Done when:** the fence line is about 20 seconds from the control room, and
   neighboring areas are 5 to 8 seconds apart.
 
 ### 7. Equipment and signs
+- Read docs/REFERENCES.md first and start from its suggested arrangement.
 - Plain gray shapes for everything in the design's station table, plus area
   signs. The working valve moves to the pump room.
 - Tests check that every piece can be reached on foot.
