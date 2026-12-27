@@ -5,6 +5,7 @@
   "fireSeconds": 5,
   "heatSeconds": 8,
   "swellSize": 11,
+  "fireSwell": 0.4,
   "swellSeconds": 3,
   "steamValveSeconds": 5,
   "feedwaterValveSeconds": 5,
