@@ -1,8 +1,11 @@
-// The plant: fuel makes heat, heat makes steam, and feedwater replaces the
-// water that leaves as steam. Every amount is a share: 1 is full flow or normal
-// pressure, and drum level runs from 0, empty, to 1, full.
+// The plant: fuel and air make heat, heat makes steam, and feedwater replaces
+// the water that leaves as steam. Every amount is a share: 1 is full flow or
+// normal pressure, and drum and bin levels run from 0, empty, to 1, full.
 import night from '../data/night.json' with { type: 'json' };
 import data from '../data/plant.json' with { type: 'json' };
+
+/** The machines the player can start and stop. */
+export type Machine = 'airFan' | 'exhaustFan' | 'conveyor' | 'feederA' | 'feederB';
 
 /** Plain data, so it can be saved. Look at it through readPlant. */
 export interface Plant {
@@ -10,10 +13,19 @@ export interface Plant {
   loadDemand: number;
   fuelDemand: number;
   feedwaterDemand: number;
+  airDemand: number;
+  running: Readonly<Record<Machine, boolean>>;
+  /** Fuel waiting above the feeders. */
+  fuelBin: number;
+  /** Air moving through the furnace. */
+  air: number;
+  fireLit: boolean;
+  /** Ticks of purge so far. 0 means none has started. */
+  purgeTicks: number;
   /** How far open each valve is. They take time to travel. */
   steamValve: number;
   feedwaterValve: number;
-  /** How hard the fire burns, and how much of its heat has reached the water. */
+  /** Heat from the fire, and how much of it has reached the water. */
   fire: number;
   heat: number;
   pressure: number;
@@ -35,7 +47,22 @@ export interface Readings {
   steamPressure: number;
   steamFlow: number;
   feedwaterFlow: number;
+  airDemand: number;
+  airFlow: number;
+  /** Fuel reaching the furnace, which is less than demand if a feeder stops. */
+  fuelFlow: number;
+  fuelBinLevel: number;
+  /** Heat from the fire. Too little air or too much lowers it. */
+  furnaceHeat: number;
+  /** Fuel going up the stack unburned. 0 is a clear stack. */
+  smoke: number;
+  fireLit: boolean;
+  /** 1 once the furnace is purged and safe to light. */
+  purgeProgress: number;
+  running: Readonly<Record<Machine, boolean>>;
 }
+
+const PURGE_TICKS = data.purgeSeconds * night.ticksPerSecond;
 
 const share = (value: number): number => Math.min(1, Math.max(0, value));
 
@@ -45,10 +72,19 @@ const share = (value: number): number => Math.min(1, Math.max(0, value));
  */
 export function runningPlant(load: number): Plant {
   const flow = share(load);
+  // With no load there is no fire, only a hot boiler.
+  const fireLit = flow > data.fireOutBelow;
+  const air = goodAir(flow);
   return {
     loadDemand: flow,
     fuelDemand: flow,
     feedwaterDemand: flow,
+    airDemand: air,
+    running: { airFan: true, exhaustFan: true, conveyor: true, feederA: fireLit, feederB: fireLit },
+    fuelBin: data.normalBinLevel,
+    air,
+    fireLit,
+    purgeTicks: 0,
     steamValve: flow,
     feedwaterValve: flow,
     fire: flow,
@@ -63,8 +99,48 @@ export function runningPlant(load: number): Plant {
 export const setLoad = (p: Plant, to: number): Plant => ({ ...p, loadDemand: share(to) });
 export const setFuel = (p: Plant, to: number): Plant => ({ ...p, fuelDemand: share(to) });
 export const setFeedwater = (p: Plant, to: number): Plant => ({ ...p, feedwaterDemand: share(to) });
+export const setAir = (p: Plant, to: number): Plant => ({ ...p, airDemand: share(to) });
+
+const isFeeder = (machine: Machine): boolean => machine === 'feederA' || machine === 'feederB';
+
+// These do nothing if the plant isn't ready for them.
+
+/** A feeder won't start without a fire to feed. */
+export const startMachine = (p: Plant, machine: Machine): Plant =>
+  isFeeder(machine) && !p.fireLit ? p : { ...p, running: { ...p.running, [machine]: true } };
+
+export const stopMachine = (p: Plant, machine: Machine): Plant => ({
+  ...p,
+  running: { ...p.running, [machine]: false },
+});
+
+/** Starts blowing leftover fuel out of the furnace. Needs strong air and no fire. */
+export const startPurge = (p: Plant): Plant =>
+  p.fireLit || p.purgeTicks > 0 || p.air < data.purgeAir ? p : { ...p, purgeTicks: 1 };
+
+/** Lights a small fire, which soon dies unless the feeders are started. */
+export const lightFire = (p: Plant): Plant =>
+  p.purgeTicks < PURGE_TICKS
+    ? p
+    : { ...p, fireLit: true, purgeTicks: 0, fire: Math.max(p.fire, data.lightingFire) };
 
 const steamFlow = (p: Plant): number => p.steamValve * p.pressure;
+
+/** Each feeder carries half. */
+const fuelFlow = (p: Plant): number =>
+  p.fuelBin > 0 ? (p.fuelDemand * (Number(p.running.feederA) + Number(p.running.feederB))) / 2 : 0;
+
+/** Fuel that finds enough air to burn. The rest leaves as smoke. */
+const burning = (p: Plant): number => (p.fireLit ? Math.min(fuelFlow(p), p.air / data.airForFullFuel) : 0);
+
+/** The air that burns this much fuel cleanly, with the usual amount to spare. */
+const goodAir = (fuel: number): number => share(fuel * data.airForFullFuel * (1 + data.spareAir));
+
+/** Heat left in the furnace. Any air past the good amount carries some up the stack. */
+function heatMade(p: Plant): number {
+  const extraAir = Math.max(0, p.air - goodAir(fuelFlow(p)));
+  return burning(p) * Math.max(0, 1 - extraAir * data.extraAirLoss);
+}
 
 export function readPlant(p: Plant): Readings {
   return {
@@ -75,6 +151,15 @@ export function readPlant(p: Plant): Readings {
     steamPressure: p.pressure,
     steamFlow: steamFlow(p),
     feedwaterFlow: p.feedwaterValve,
+    airDemand: p.airDemand,
+    airFlow: p.air,
+    fuelFlow: fuelFlow(p),
+    fuelBinLevel: p.fuelBin,
+    furnaceHeat: p.fire,
+    smoke: fuelFlow(p) - burning(p),
+    fireLit: p.fireLit,
+    purgeProgress: p.purgeTicks / PURGE_TICKS,
+    running: p.running,
   };
 }
 
@@ -94,12 +179,24 @@ export function stepPlant(p: Plant): Plant {
   // Making more steam than leaves raises pressure. Taking more lowers it.
   const pressure = Math.max(0, p.pressure + ((p.heat - steam) * TICK) / data.pressureSeconds);
   const pressureRate = (pressure - p.pressure) / TICK;
+  // One fan pushes air in and the other pulls it out, so it takes both.
+  const airTarget = p.running.airFan && p.running.exhaustFan ? p.airDemand : 0;
+  // Two delays in a row, so new fuel barely shows at first.
+  const fire = settle(p.fire, heatMade(p), data.fireSeconds);
+  const fireLit = p.fireLit && fire >= data.fireOutBelow;
+  const purging = p.purgeTicks > 0 && p.air >= data.purgeAir;
+  const belt = p.running.conveyor ? data.conveyorFlow : 0;
   return {
     ...p,
+    fuelBin: Math.min(data.normalBinLevel, share(p.fuelBin + ((belt - fuelFlow(p)) * TICK) / data.binSeconds)),
+    air: travel(p.air, airTarget, data.airSeconds),
+    fireLit,
+    // The feeders stop with the fire, so no fuel piles up in a dead furnace.
+    running: fireLit ? p.running : { ...p.running, feederA: false, feederB: false },
+    purgeTicks: purging ? Math.min(PURGE_TICKS, p.purgeTicks + 1) : 0,
     steamValve: travel(p.steamValve, p.loadDemand, data.steamValveSeconds),
     feedwaterValve: travel(p.feedwaterValve, p.feedwaterDemand, data.feedwaterValveSeconds),
-    // Two delays in a row, so new fuel barely shows at first.
-    fire: settle(p.fire, p.fuelDemand, data.fireSeconds),
+    fire,
     heat: settle(p.heat, p.fire, data.heatSeconds),
     pressure,
     water: share(p.water + ((p.feedwaterValve - steam) * TICK) / data.drumFillSeconds),

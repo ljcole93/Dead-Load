@@ -41,6 +41,7 @@ so a new entry takes the next free one wherever it sits.
 37. A step taken too early is refused with a reason and never breaks the plant.
     A trip can't be reset while its cause is still there. The breaker is the one
     exception: closing it out of step isn't refused (6).
+46. Too much air carries heat up the stack.
 
 ## The old plant and the town (milestone 3)
 
