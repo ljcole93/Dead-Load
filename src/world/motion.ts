@@ -6,7 +6,7 @@ import data from '../data/signs.json' with { type: 'json' };
 import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
 import type { Readings } from '../sim/plant.ts';
 import { STATION } from './layout.ts';
-import { AT_REST, MOVERS, type Mover, type Speeds, jitter, shakeMetres, speedsNow, stepAngles, stepSpeeds } from './signs.ts';
+import { AT_REST, MOVERS, type Mover, type Speeds, TURNING_FROM, jitter, shakeMetres, speedsNow, stepAngles, stepSpeeds } from './signs.ts';
 
 interface Turns {
   on: string;
@@ -18,7 +18,7 @@ interface Turns {
 const movers = data.movers as Record<Mover, { shakes: string[]; turns?: Turns }>;
 const turning = MOVERS.filter((name) => movers[name].turns);
 /** Slot 0 never moves. Then comes one for each machine that shakes, then one for each shaft. */
-const SLOTS = 1 + MOVERS.length + turning.length;
+const SLOTS = TURNING_FROM + turning.length;
 
 /** Where an axle runs through, going by the machine or fixture it is on. */
 function axle({ on, at, along }: Turns): { pivot: Vector3; way: Vector3 } {
@@ -54,7 +54,7 @@ export function createMotion(): Motion {
     shaking: (name) => MOVERS.findIndex((mover) => movers[mover].shakes.includes(name)) + 1,
     turns(name) {
       const found = turning.findIndex((mover) => movers[mover].turns!.on === name);
-      return found < 0 ? undefined : { model: movers[turning[found]!].turns!.model, slot: 1 + MOVERS.length + found };
+      return found < 0 ? undefined : { model: movers[turning[found]!].turns!.model, slot: TURNING_FROM + found };
     },
     paint(material) {
       const before = material.onBeforeCompile.bind(material);
@@ -87,7 +87,7 @@ export function createMotion(): Motion {
         // Anticlockwise as seen from the south or the east.
         move.makeRotationAxis(way, angles[name]).setPosition(pivot);
         back.makeTranslation(-pivot.x, -pivot.y, -pivot.z);
-        uniform.value[1 + MOVERS.length + i]!.multiplyMatrices(uniform.value[1 + MOVERS.indexOf(name)]!, move).multiply(back);
+        uniform.value[TURNING_FROM + i]!.multiplyMatrices(uniform.value[1 + MOVERS.indexOf(name)]!, move).multiply(back);
       });
     },
   };

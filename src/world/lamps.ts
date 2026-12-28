@@ -20,7 +20,7 @@ import {
 import light from '../data/light.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
-import { type Burning, type Point, lightParts } from './light.ts';
+import { type Burning, type Point, lightParts, skyOn } from './light.ts';
 import { type Box, within } from './rooms.ts';
 import { SHADOWS } from './shadows.ts';
 
@@ -166,7 +166,7 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
               const all = [base, ...keys];
               const sum = all.reduce((total, p) => total + p.glow, 0) || 1;
               const way = (axis: 'x' | 'y' | 'z') => all.reduce((total, p) => total + p.toward[axis] * p.glow, 0) / sum;
-              found = [ambientAt ? ambientAt(facing) : base.sky, base.glow, keys[0]?.glow ?? 0, keys[1]?.glow ?? 0, way('x'), way('y'), way('z'), spareLight(point, facing, within).glow];
+              found = [ambientAt ? ambientAt(facing) : skyOn(facing, light.roomFill), base.glow, keys[0]?.glow ?? 0, keys[1]?.glow ?? 0, way('x'), way('y'), way('z'), spareLight(point, facing, within).glow];
               known.set(key, found);
             }
             stored.set(found.slice(0, 4), i * 4);

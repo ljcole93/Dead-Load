@@ -8,6 +8,11 @@ import type { Readings } from '../sim/plant.ts';
 
 export type Mover = keyof typeof data.movers;
 export const MOVERS = Object.keys(data.movers) as Mover[];
+/**
+ * The movement each corner of a machine follows is a number: 0 stands still, then
+ * one for each machine that shakes, and from this one on, one for each shaft.
+ */
+export const TURNING_FROM = 1 + MOVERS.length;
 
 const share = (value: number): number => Math.min(1, Math.max(0, value));
 
