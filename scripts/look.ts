@@ -55,6 +55,8 @@ const SPOTS: Record<string, string> = {
   'turbine-inlet': '34.7,8.6,4,-128,-6',
   'turbine-valve': '34.9,9.6,4,-8,2',
   'turbine-breaker': '36,21.3,4,-18,-10',
+  'turbine-dial': '37.5,19.8,4,-90,-6',
+  'turbine-stop': '35,10,4,0,-10',
   'turbine-window': '27.2,25,4,-70,-10',
   'steam-platform': '6.9,8.2,8,138,14',
   'steam-stair': '14,4,4,125,26',
@@ -113,7 +115,8 @@ async function photograph({ spot, look }: (typeof shots)[number]): Promise<void>
       performance.now = () => (frames * 1000) / 30;
     });
   }
-  await page.goto(`${url}?sharp&at=${SPOTS[spot]}${LOOKS[look]}`);
+  // A lit, running plant, as a session starts cold and dark.
+  await page.goto(`${url}?sharp&running&at=${SPOTS[spot]}${LOOKS[look]}`);
   await page.waitForFunction((want) => (window as unknown as { deadLoad?: () => State }).deadLoad?.().look === want, look === 'old' ? 'plain' : 'new', { timeout: 60000 });
   if (steamy(spot)) {
     await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#testPlant button')].find((b) => b.textContent === 'Trip turbine')!.click());

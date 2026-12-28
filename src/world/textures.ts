@@ -113,6 +113,13 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
     pen.font = 'bold 22px sans-serif';
     // One to match two speeds by has no numbers: the needle goes round while they differ, and stands at the top when they are in step.
     if (unit === 'Match') {
+      // The band at the top is where the breaker can be closed. Its needle moves, so the game draws it.
+      pen.strokeStyle = '#3f6b4f';
+      pen.lineWidth = 16;
+      pen.beginPath();
+      pen.arc(x, 128, 112, -Math.PI / 2 - Math.PI / 5, -Math.PI / 2 + Math.PI / 5);
+      pen.stroke();
+      pen.strokeStyle = '#1d1d1b';
       pen.lineWidth = 5;
       for (const way of [-1, 1]) {
         pen.fillText(way < 0 ? 'SLOW' : 'FAST', x + way * 52, 70);
@@ -139,7 +146,8 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
       pen.stroke();
       if (t % 10 === 0) pen.fillText(String(t * 5), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
     }
-    if (unit !== 'Match') pen.fillText(unit, x, 180);
+    if (unit === 'Match') return;
+    pen.fillText(unit, x, 180);
     const needle = Math.PI * (0.75 + reading * 1.5);
     pen.lineWidth = 6;
     pen.beginPath();

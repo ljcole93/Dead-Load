@@ -1,5 +1,5 @@
 {
-  "about": "Work done by hand out in the plant. Each job is at a machine on the map, or at the hand valve, by its name there. To `start` something runs a machine, and to `fix` it resets, frees or clears what is broken. To `open` or `close` it turns a handwheel, and `seconds` is then from one end to the other.",
+  "about": "Work done by hand out in the plant. Each job is at a machine on the map, or at the hand valve, by its name there. To `start` something runs a machine, and to `fix` it resets, frees or clears what is broken. To `open` or `close` it turns a handwheel, and `seconds` is then from one end to the other. To `connect` closes the generator breaker the moment it is pressed, so its `seconds` is 0.",
   "walkAwayMetres": 0.4,
   "wheelTurns": 6,
   "jobs": [
@@ -10,6 +10,9 @@
     { "at": "Feedwater valve", "does": "fix", "what": "feedwaterValve", "label": "Free valve", "seconds": 8 },
     { "at": "Feedwater valve", "does": "open", "what": "feedwaterValve", "label": "Open valve", "seconds": 12 },
     { "at": "Feedwater valve", "does": "close", "what": "feedwaterValve", "label": "Close valve", "seconds": 12 },
-    { "at": "Backup generator", "does": "start", "what": "backupGenerator", "label": "Start generator", "seconds": 5 }
+    { "at": "Backup generator", "does": "start", "what": "backupGenerator", "label": "Start generator", "seconds": 5 },
+    { "at": "Steam isolation valve", "does": "open", "what": "isolationValve", "label": "Open valve", "seconds": 8 },
+    { "at": "Steam isolation valve", "does": "close", "what": "isolationValve", "label": "Close valve", "seconds": 8 },
+    { "at": "Generator breaker", "does": "connect", "what": "breaker", "label": "Close breaker", "seconds": 0 }
   ]
 }
