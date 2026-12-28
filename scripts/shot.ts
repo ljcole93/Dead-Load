@@ -483,6 +483,16 @@ async function casualty(say: Say): Promise<void> {
     if (!(await stage.until(async () => (await panel.isVisible()) && (await panel.textContent()) === words, 30)))
       throw new Error(`The job panel never said "${words}": ${await panel.textContent()}`);
   };
+  // Switched off in the test menu, nothing breaks, however long it is left.
+  const toggle = async (): Promise<void> => {
+    await toggleTestMenu(stage);
+    await page.getByRole('checkbox', { name: 'Random breakdowns' }).tap();
+    await toggleTestMenu(stage);
+  };
+  await toggle();
+  await stage.play(140);
+  if (await sign.isVisible()) errors.push('Something broke down with random breakdowns off');
+  await toggle();
   let waited = 0;
   for (; !(await sign.isVisible()); waited += 5) {
     if (waited > 140) throw new Error('Nothing broke down');

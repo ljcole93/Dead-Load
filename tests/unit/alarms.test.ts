@@ -111,3 +111,15 @@ test('the gauges go dead only when the station is dark and its batteries are fla
   expect(readPlant(flat)).toMatchObject({ batteryCharge: 0, gaugesLive: false });
   expect(readPlant({ ...flat, running: { ...flat.running, backupGenerator: true } }).gaugesLive).toBe(true);
 });
+
+test('an alarm that went away unacknowledged and comes back is the newest, not the oldest', () => {
+  // A trip that is put right, with nobody pressing Acknowledge.
+  const tripped = run(tripBoiler(automatic(0.6)), 1);
+  const relit = run(automatic(0.6), 1, tripped.alarms);
+  expect(names(relit.alarms)).toContain('boilerTrip');
+  // Then a feed pump, which shows in the drum before it trips the boiler.
+  const second = run(breakDown(relit.plant, 'feedPumpA'), 120, relit.alarms);
+  expect(second.plant.boilerTripped).toBe(true);
+  expect(second.alarms.first).toBe('drumLevelCritical');
+  expect(names(second.alarms).indexOf('boilerTrip')).toBeGreaterThan(names(second.alarms).indexOf('drumLevelCritical'));
+});
