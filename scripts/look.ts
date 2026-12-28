@@ -14,6 +14,7 @@ const SPOTS: Record<string, string> = {
   'drum-valves': '6.9,14.2,8,12,4',
   'boiler-zombies': '11.6,17.2,0,152,2',
   'control-room': '24.5,23.5,4,-90,-6',
+  'safe-room': '20,29,4,30,10',
   'pump-room': '17.2,2.6,0,-125,6',
   'pump-valve': '18.8,13,0,56,-6',
   'pump-station': '21.5,8.6,0,115,2',
@@ -23,7 +24,7 @@ const SPOTS: Record<string, string> = {
   'pump-walkway': '17,7.2,4,-60,-12',
 };
 // No zombies can be seen from these.
-const EMPTY = /^(control|pump)-/;
+const EMPTY = /^(control|safe|pump)-/;
 const LOOKS: Record<string, string> = { old: '', new: '&new', zombies: '&new&zombies' };
 
 // Counting needs no detail, so it is done small and only the picture is full size.
