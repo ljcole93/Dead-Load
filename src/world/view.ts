@@ -828,8 +828,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
 
   const gauges = createDrumGauges();
   if (!overhead) {
-    for (const mesh of gauges.meshes) scene.add(mesh);
-    posted.push(...gauges.meshes);
+    scene.add(gauges.mesh);
+    posted.push(gauges.mesh);
   }
 
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);

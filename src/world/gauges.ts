@@ -1,24 +1,9 @@
 // The sight glass and the drum gauges, which show the real level in both looks.
 // They need no power, so they are never too dark to read.
-import {
-  BoxGeometry,
-  BufferGeometry,
-  CircleGeometry,
-  Color,
-  Float32BufferAttribute,
-  InstancedMesh,
-  Matrix4,
-  MeshBasicMaterial,
-  Sphere,
-  Vector3,
-} from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Sphere, Vector3 } from 'three';
 import { STATION } from './layout.ts';
-import { levelDial } from './textures.ts';
+import { type Swatch, levelDial, swatchAt } from './textures.ts';
 
-const WATER = new Color(0x4f7f8c);
-const EMPTY = new Color(0xc9cdc6);
-const NEEDLE = 0x151513;
 // How dim they get when everything else is out.
 const DIMMEST = 0.4;
 // Where art/boiler_house.py leaves room for them, from the middle of each machine's foot.
@@ -28,7 +13,7 @@ const GLASS = { from: 0.048, to: 0.094, half: 0.04, bottom: 0.38, top: 0.92 };
 const PROUD = 0.004;
 
 export interface DrumGauges {
-  meshes: InstancedMesh[];
+  mesh: Mesh;
   /** level is the drum's, from 0, empty, to 1. */
   set(level: number, newLook: boolean): void;
   /** How brightly the station's lamps burn, from 0 to 1. */
@@ -41,61 +26,88 @@ export function createDrumGauges(): DrumGauges {
   const glasses = named('Sight glass');
   const middle = (e: (typeof dials)[number]) => ({ x: (e.minX + e.maxX) / 2, z: (e.minZ + e.maxZ) / 2 });
 
-  // All the faces in one shape, facing east.
-  const faces = new MeshBasicMaterial({ map: levelDial(), toneMapped: false });
-  const disc = mergeGeometries(dials.map((e) => new CircleGeometry(FACE.radius, 18).rotateY(Math.PI / 2).translate(0, e.bottom + FACE.up, middle(e).z)));
-  const face = new InstancedMesh(disc, faces, 1);
-  // One triangle each, pointing up, turning about the dial's middle.
+  // The faces, their needles and what stands in the glass are one shape, drawn at
+  // once. What isn't a face takes its color from a corner of the face's picture.
+  const colored = (shape: BufferGeometry, swatch: Swatch): BufferGeometry => {
+    const uv = shape.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, ...swatchAt(swatch));
+    return shape;
+  };
+  // A face, facing east.
+  const disc = new CircleGeometry(FACE.radius, 18).rotateY(Math.PI / 2).toNonIndexed();
+  // One triangle, pointing up, to turn about the dial's middle.
   const [wide, tail, tip] = [FACE.radius * 0.09, FACE.radius * 0.2, FACE.radius * 0.82];
   const arrow = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([0, -tail, wide, 0, -tail, -wide, 0, tip, 0], 3));
-  const needles = new InstancedMesh(arrow, new MeshBasicMaterial({ color: NEEDLE, toneMapped: false }), dials.length);
-  // For each glass, the water and then the empty part over it.
-  const paint = new MeshBasicMaterial({ toneMapped: false });
-  const columns = new InstancedMesh(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0), paint, glasses.length * 2);
-  for (let i = 0; i < columns.count; i++) columns.setColorAt(i, i % 2 === 0 ? WATER : EMPTY);
-  // As they move, each is given room for wherever it may be.
-  for (const [mesh, list] of [[needles, dials], [columns, glasses]] as const) {
-    const all = list.map((e) => new Vector3(middle(e).x, e.bottom + 0.7, middle(e).z));
-    const centre = all.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(all.length);
-    mesh.boundingSphere = new Sphere(centre, Math.max(...all.map((p) => p.distanceTo(centre))) + 1);
-  }
+  arrow.setAttribute('uv', new Float32BufferAttribute(new Float32Array(6), 2));
+  colored(arrow, 'needle');
+  // The water, and the empty part over it, each a box stood on its foot.
+  const box = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0).toNonIndexed();
+  const water = colored(box.clone(), 'water');
+  const empty = colored(box.clone(), 'empty');
 
+  const parts = [...dials.flatMap(() => [disc, arrow]), ...glasses.flatMap(() => [water, empty])];
+  const count = parts.reduce((sum, part) => sum + part.getAttribute('position').count, 0);
+  const positions = new BufferAttribute(new Float32Array(count * 3), 3);
+  const uvs = new Float32Array(count * 2);
+  let filled = 0;
+  for (const part of parts) {
+    uvs.set(part.getAttribute('uv').array, filled * 2);
+    filled += part.getAttribute('position').count;
+  }
+  const shape = new BufferGeometry().setAttribute('position', positions).setAttribute('uv', new BufferAttribute(uvs, 2));
+  // As it moves, it is given room for wherever any of it may be.
+  const all = [...dials, ...glasses].map((e) => new Vector3(middle(e).x, e.bottom + 0.7, middle(e).z));
+  const centre = all.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(all.length);
+  shape.boundingSphere = new Sphere(centre, Math.max(...all.map((p) => p.distanceTo(centre))) + 1);
+  const paint = new MeshBasicMaterial({ map: levelDial(), toneMapped: false });
+
+  const corner = new Vector3();
   const place = new Matrix4();
-  const size = new Matrix4();
   let shown = '';
   function set(level: number, newLook: boolean): void {
     const now = `${level.toFixed(3)} ${newLook}`;
     if (now === shown) return;
     shown = now;
-    const first = dials[0]!;
-    const out = newLook ? middle(first).x + FACE.out : first.maxX + PROUD;
-    face.setMatrixAt(0, place.makeTranslation(out, 0, 0));
-    // The scale on the face runs clockwise from low on the left to low on the right.
+    let at = 0;
+    const put = (part: BufferGeometry): void => {
+      const from = part.getAttribute('position');
+      for (let i = 0; i < from.count; i++) {
+        corner.fromBufferAttribute(from, i).applyMatrix4(place);
+        positions.setXYZ(at++, corner.x, corner.y, corner.z);
+      }
+    };
+    // The scale on a face runs clockwise from low on the left to low on the right.
     const turn = Math.PI * (0.75 - 1.5 * level);
-    dials.forEach((e, i) => needles.setMatrixAt(i, place.makeRotationX(turn).setPosition(out + 0.002, e.bottom + FACE.up, middle(e).z)));
-    glasses.forEach((e, i) => {
+    for (const e of dials) {
+      const out = newLook ? middle(e).x + FACE.out : e.maxX + PROUD;
+      place.makeTranslation(out, e.bottom + FACE.up, middle(e).z);
+      put(disc);
+      place.makeRotationX(turn).setPosition(out + 0.002, e.bottom + FACE.up, middle(e).z);
+      put(arrow);
+    }
+    for (const e of glasses) {
       const { x, z } = middle(e);
       const deep = newLook ? GLASS.half * 2 : e.maxZ - e.minZ + PROUD * 2;
-      const wide = GLASS.to - GLASS.from;
-      const at = x + (GLASS.from + GLASS.to) / 2;
+      const across = GLASS.to - GLASS.from;
+      const centreX = x + (GLASS.from + GLASS.to) / 2;
       const low = e.bottom + GLASS.bottom;
       const tall = GLASS.top - GLASS.bottom;
-      const filled = Math.max(0.01, level) * tall;
-      for (const [part, from, height] of [[0, low, filled], [1, low + filled, Math.max(0.001, tall - filled)]] as const) {
-        columns.setMatrixAt(i * 2 + part, size.makeScale(wide, height, deep).setPosition(at, from, z));
+      const full = Math.max(0.01, level) * tall;
+      for (const [part, foot, height] of [[water, low, full], [empty, low + full, Math.max(0.001, tall - full)]] as const) {
+        place.makeScale(across, height, deep).setPosition(centreX, foot, z);
+        put(part);
       }
-    });
-    for (const mesh of [face, needles, columns]) mesh.instanceMatrix.needsUpdate = true;
+    }
+    positions.needsUpdate = true;
   }
   set(0.5, false);
+  shape.computeBoundingBox();
 
   return {
-    meshes: [face, needles, columns],
+    mesh: new Mesh(shape, paint),
     set,
     burn(station) {
-      const bright = Math.max(DIMMEST, station);
-      faces.color.setScalar(bright);
-      paint.color.setScalar(bright);
+      paint.color.setScalar(Math.max(DIMMEST, station));
     },
   };
 }

@@ -100,8 +100,25 @@ export const paintedSteel = (color: string, seed: number) =>
 /** Round gauge faces side by side, each needle part way round its scale. */
 export const dials = (faces: readonly [string, number][] = [['bar', 0.55], ['MW', 0.3], ['kg/s', 0.68], ['°C', 0.45]]) => canvas(faces.length * 256, 256, (pen) => gauges(pen, faces));
 
+/** Plain colors kept in the corners of the level gauge's face, outside its circle. */
+const SWATCHES = { water: ['#4f7f8c', 0, 0], empty: ['#c9cdc6', 1, 0], needle: ['#151513', 0, 1] } as const;
+export type Swatch = keyof typeof SWATCHES;
+
+/** Where in that picture a swatch is, as a shape names it. */
+export const swatchAt = (swatch: Swatch): [number, number] => {
+  const [, right, down] = SWATCHES[swatch];
+  return [right ? 1 - 8 / 256 : 8 / 256, down ? 8 / 256 : 1 - 8 / 256];
+};
+
 /** The face of a drum level gauge. Its needle moves, so the game draws that. */
-export const levelDial = () => canvas(256, 256, (pen) => gauges(pen, [['Level', 0]]));
+export const levelDial = () =>
+  canvas(256, 256, (pen) => {
+    gauges(pen, [['Level', 0]]);
+    for (const [color, right, down] of Object.values(SWATCHES)) {
+      pen.fillStyle = color;
+      pen.fillRect(right * 240, down * 240, 16, 16);
+    }
+  });
 
 function gauges(pen: Pen, faces: readonly [string, number][]): void {
   faces.forEach(([unit, reading], i) => {
@@ -156,10 +173,11 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
       pen.moveTo(x + Math.cos(a) * (long ? 88 : 98), 128 + Math.sin(a) * (long ? 88 : 98));
       pen.lineTo(x + Math.cos(a) * 112, 128 + Math.sin(a) * 112);
       pen.stroke();
-      if (t % 10 === 0) pen.fillText(String(t * 5), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
+      if (t % 10 === 0) pen.fillText(String(t * (unit === 'Level' ? 2.5 : 5)), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
     }
     if (unit === 'Match') return;
-    pen.fillText(unit === 'Level' ? 'LEVEL %' : unit, x, 180);
+    // Under the ends of the scale on a level gauge, where it is clear of the numbers.
+    pen.fillText(unit === 'Level' ? 'LEVEL %' : unit, x, unit === 'Level' ? 212 : 180);
     if (unit === 'Level') return;
     const needle = Math.PI * (0.75 + reading * 1.5);
     pen.lineWidth = 6;
