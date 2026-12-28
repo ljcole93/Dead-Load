@@ -10,6 +10,8 @@ import {
   Float32BufferAttribute,
   Group,
   type Material,
+  Matrix4,
+  type Object3D,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -17,7 +19,6 @@ import {
   PlaneGeometry,
   Quaternion,
   RepeatWrapping,
-  SphereGeometry,
   SRGBColorSpace,
   type Texture,
   TextureLoader,
@@ -31,6 +32,7 @@ import concreteNormal from '../assets/textures/Concrete049_1K-JPG_NormalGL.jpg';
 import plateColor from '../assets/textures/MetalPlates001_1K-JPG_Color.jpg';
 import plateNormal from '../assets/textures/MetalPlates001_1K-JPG_NormalGL.jpg';
 import plateRough from '../assets/textures/MetalPlates001_1K-JPG_Roughness.jpg';
+import fittingModels from '../assets/models/fittings.glb?url';
 import light from '../data/light.json' with { type: 'json' };
 import finishes from '../data/finish.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
@@ -39,6 +41,7 @@ import { type Rect, topAt } from './collision.ts';
 import { type Lamps, type Room } from './lamps.ts';
 import { STATION } from './layout.ts';
 import { modelName } from './models.ts';
+import { fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { HALLS, type HallName, doorstep, hallOf, pipeHall, within } from './rooms.ts';
 import { casts } from './shadows.ts';
 import { dials, formwork } from './textures.ts';
@@ -88,12 +91,20 @@ function block(minX: number, maxX: number, minY: number, maxY: number, minZ: num
   return tinted(laid(shape.translate(...middle)), tint);
 }
 
-/** A round bar or pipe between two points. */
-function bar(from: Vector3, to: Vector3, radius: number, tint: Tint, sides = 6): BufferGeometry {
+/** Takes away the sides of a plain box that can never be seen: 0 and 1 are its ends in x, 2 and 3 its top and bottom, 4 and 5 its ends in z. */
+function without(box: BufferGeometry, ...sides: number[]): BufferGeometry {
+  return box.setIndex([...box.index!.array].filter((_, i) => !sides.includes(Math.floor(i / 6))));
+}
+
+/** A round bar or pipe between two points. A fine one is cut up for the light, with a simpler shape to cast its shadow. */
+function bar(from: Vector3, to: Vector3, radius: number, tint: Tint, sides = 6, fine = true): BufferGeometry {
   const run = to.clone().sub(from);
-  const shape = new CylinderGeometry(radius, radius, run.length(), sides, Math.max(1, Math.round(run.length() / 1.5)), true);
-  shape.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), run.clone().normalize()));
-  return tinted(shape.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), tint);
+  const turned = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), run.clone().normalize());
+  const round = (around: number, cuts: number) =>
+    new CylinderGeometry(radius, radius, run.length(), around, cuts, true).applyQuaternion(turned).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
+  const shape = tinted(round(sides, fine ? Math.max(1, Math.round(run.length() / 1.5)) : 1), tint);
+  if (fine) shape.userData['caster'] = round(radius > 0.04 ? 4 : 3, 1);
+  return shape;
 }
 
 /** A soft dark edge round the foot of something: solid at the inside, nothing at the outside. */
@@ -160,17 +171,20 @@ export interface Kit {
   plateRough: Texture;
   panels: Texture;
   dial: Texture;
+  /** The valves that go on pipes in any hall. */
+  fittings: Object3D;
 }
 
 export async function loadKit(): Promise<Kit> {
-  const [concrete, concreteBumps, plate, plateBumps, plateShine] = await Promise.all([
+  const [concrete, concreteBumps, plate, plateBumps, plateShine, fittings] = await Promise.all([
     texture(concreteColor, finishes.concreteMetres, true),
     texture(concreteNormal, finishes.concreteMetres),
     texture(plateColor, finishes.plateMetres, true),
     texture(plateNormal, finishes.plateMetres),
     texture(plateRough, finishes.plateMetres),
+    new GLTFLoader().loadAsync(fittingModels),
   ]);
-  return { concrete, concreteBumps, plate, plateBumps, plateRough: plateShine, panels: formwork(finishes.panelMetres), dial: dials([['%', 0.27]]) };
+  return { concrete, concreteBumps, plate, plateBumps, plateRough: plateShine, panels: formwork(finishes.panelMetres), dial: dials([['%', 0.27]]), fittings: fittings.scene };
 }
 
 /** What a hall's own data file says about it. */
@@ -197,6 +211,8 @@ export interface HallPlan {
 
 export interface Hall {
   group: Group;
+  /** All of it that never moves, in a few large parts. */
+  still: Mesh[];
   /** The parts that run on out of the room, which the yards see too. */
   outside: Group;
   room: Room;
@@ -402,19 +418,28 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     const count = Math.ceil(Math.abs(to - from) / STEP_RISE);
     const [min, max] = along === 'x' ? [stair.minX, stair.maxX] : [stair.minZ, stair.maxZ];
     const side = 0.05;
+    const under = (top: number) => Math.max(stair.bottom ?? 0, stair.base === undefined ? 0 : top - 0.45);
+    // One slope just under the treads casts the shadow of them all.
+    const slab = new BoxGeometry(stair.maxX - stair.minX, 1, stair.maxZ - stair.minZ).translate((stair.minX + stair.maxX) / 2, 0, (stair.minZ + stair.maxZ) / 2);
+    const corners = slab.getAttribute('position');
+    for (let i = 0; i < corners.count; i++) {
+      const top = topAt(stair, corners.getX(i), corners.getZ(i)) - STEP_RISE / 2 - 0.035;
+      corners.setY(i, corners.getY(i) > 0 ? top : Math.min(top, under(top)));
+    }
+    shadows.push(slab);
     for (let i = 0; i < count; i++) {
       const a = min + ((max - min) * i) / count;
       const b = min + ((max - min) * (i + 1)) / count;
       const [x, z] = along === 'x' ? [(a + b) / 2, stair.minZ] : [stair.minX, (a + b) / 2];
       const top = topAt(stair, x, z);
-      const bottom = Math.max(stair.bottom ?? 0, stair.base === undefined ? 0 : top - 0.45);
+      const bottom = under(top);
       const nose = 0.03;
       const tread = (grow: number, lowY: number, highY: number, tint: Tint) =>
         along === 'x'
           ? block(a - grow, b + grow, lowY, highY, stair.minZ + side, stair.maxZ - side, tint, false)
           : block(stair.minX + side, stair.maxX - side, lowY, highY, a - grow, b + grow, tint, false);
-      put('paint', true, tread(0, bottom, top - 0.035, finish.steelColor));
-      put('plate', false, tread(nose, top - 0.035, top, finish.stairColor));
+      put('paint', false, without(tread(0, bottom, top - 0.035, finish.steelColor), 2));
+      put('plate', false, without(tread(nose, top - 0.035, top, finish.stairColor), ...(along === 'x' ? [4, 5] : [0, 1])));
     }
     const rise = to - from;
     const run = max - min;
@@ -439,7 +464,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       return new Vector3(x, topAt(rail, x, z) - drop, z);
     };
     const tall = rail.ramp ? Math.min(rail.ramp.from, rail.ramp.to) - (rail.base ?? 0) : (rail.top ?? 0) - (rail.bottom ?? 0);
-    for (const drop of [0.024, tall / 2]) put('paint', drop < 0.1, bar(spot(min, drop), spot(max, drop), 0.024, finish.railColor));
+    for (const drop of [0.024, tall / 2]) put('paint', drop < 0.1, bar(spot(min, drop), spot(max, drop), 0.024, finish.railColor, 5));
     const posts = Math.max(1, Math.round((max - min) / (CELL * 1.5)));
     for (let i = 0; i <= posts; i++) {
       const a = min + ((max - min) * i) / posts;
@@ -447,23 +472,27 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       const key = `${top.x.toFixed(1)},${top.y.toFixed(1)},${top.z.toFixed(1)}`;
       if (stood.has(key)) continue;
       stood.add(key);
-      put('paint', true, bar(spot(a, tall), top, 0.024, finish.railColor));
+      put('paint', true, bar(spot(a, tall), top, 0.024, finish.railColor, 5));
     }
     if (rail.ramp) continue;
     const foot = rail.bottom ?? 0;
     put('paint', false, along === 'x' ? block(min, max, foot, foot + 0.1, mz - 0.006, mz + 0.006, finish.steelColor) : block(mx - 0.006, mx + 0.006, foot, foot + 0.1, min, max, finish.steelColor));
   }
 
-  // The steam pipe in its lagging, and the covered belt that brings the wood.
-  for (const pipe of PIPES.filter((p) => pipeHall(p) === name)) {
-    const belt = pipe.sides <= 4;
+  // The pipes, painted by what is in them, and the covered belt that brings the wood.
+  const pipes = PIPES.filter((p) => pipeHall(p) === name);
+  for (const pipe of pipes) {
+    const color = pipeColor(pipe.carries).toArray();
+    const sides = pipeSides(pipe.radius);
+    if (!pipe.belt) {
+      put('paint', false, ...pipeLengths(pipe.points, pipe.radius, sides, 1.5).map((shape) => tinted(shape, color)));
+      shadows.push(...pipeLengths(pipe.points, pipe.radius, pipe.radius > 0.1 ? 6 : 4, Infinity));
+    }
     pipe.points.slice(1).forEach((end, i) => {
       const start = pipe.points[i]!;
       const [a, b] = [new Vector3(start.x, start.y, start.z), new Vector3(end.x, end.y, end.z)];
       const long = a.distanceTo(b);
-      // One that sets off level comes out of the bottom of something, so close the bend.
-      if (i === 0 && !belt && a.y === b.y) put('paint', false, tinted(new SphereGeometry(pipe.radius * 1.02, 12, 8).translate(a.x, a.y, a.z), finish.laggingColor));
-      if (belt) {
+      if (pipe.belt) {
         const way = b.clone().sub(a).normalize();
         const steep = Math.hypot(way.x, way.z) < 0.5;
         const turned = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), way);
@@ -475,12 +504,12 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
         }
         return;
       }
-      put('paint', true, bar(a, b, pipe.radius, finish.laggingColor, 14));
-      put('paint', false, tinted(new SphereGeometry(pipe.radius * 1.02, 12, 8).translate(b.x, b.y, b.z), finish.laggingColor));
       const way = b.clone().sub(a).normalize();
-      for (let m = 0.5; m < long; m += 1.2) {
+      // Clips hold it, clear of its bends and valves.
+      for (let m = 0.6; m < long - Math.max(0.3, pipe.radius * 2); m += 2.4) {
         const at = a.clone().addScaledVector(way, m);
-        put('paint', false, bar(at, at.clone().addScaledVector(way, 0.05), pipe.radius + 0.012, finish.steelColor, 14));
+        if (pipe.valves.some((v) => at.distanceTo(new Vector3(v.x, v.y, v.z)) < 0.3 * v.size)) continue;
+        put('paint', false, bar(at, at.clone().addScaledVector(way, 0.05), pipe.radius + 0.012, finish.steelColor, sides, false));
       }
     });
   }
@@ -488,8 +517,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   // The machines, each standing in the box the map gives it.
   const { boxCasters } = plan;
   /** The pieces of a model, one for each thing it is painted with. */
-  function pieces(name: string): { kind: string; shape: BufferGeometry }[] {
-    const found = model.scene.getObjectByName(modelName.inScene(name));
+  function pieces(name: string, from: Object3D = model.scene): { kind: string; shape: BufferGeometry }[] {
+    const found = from.getObjectByName(modelName.inScene(name));
     if (!found) throw new Error(`No model called ${name}`);
     found.updateMatrixWorld(true);
     const list: { kind: string; shape: BufferGeometry }[] = [];
@@ -503,14 +532,15 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     });
     return list;
   }
-  function stand(name: string, x: number, y: number, z: number, turn = 0, shades = true): void {
+  function place(name: string, where: Matrix4, shades = true, from?: Object3D): void {
     // Small fittings are left out of the shadows, where they'd never be missed.
     const boxed = boxCasters[name.split(' ')[0]!] !== undefined;
-    for (const { kind, shape } of pieces(name)) {
-      shape.rotateY(turn).translate(x, y, z);
-      put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape);
+    for (const { kind, shape } of pieces(name, from)) {
+      put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape.applyMatrix4(where));
     }
   }
+  const stand = (name: string, x: number, y: number, z: number, turn = 0, shades = true): void =>
+    place(name, new Matrix4().makeRotationY(turn).setPosition(x, y, z), shades);
   const floors = new Set([0, ...DECKS.map((d) => d.top ?? 0)]);
   for (const e of EQUIPMENT.filter(mine)) {
     stand(modelName.of(e), (e.minX + e.maxX) / 2, e.bottom, (e.minZ + e.maxZ) / 2);
@@ -555,38 +585,38 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     put('paint', false, bar(new Vector3(lamp.x, lamp.y + 0.45, lamp.z), new Vector3(lamp.x, top, lamp.z), 0.012, finish.steelColor));
   }
 
-  // The hand valve, on a pipe up the wall.
+  // The valves that are only for show, and then the one to turn. All are made on an upright pipe, facing east.
+  for (const v of pipes.flatMap((pipe) => pipe.valves)) place(v.check ? 'Check valve' : 'Gate valve', fitted(v, v.along!, v.faces, v.size), false, kit.fittings);
   const facing = Math.atan2(VALVE.out.x, VALVE.out.z);
   const valveHere = within(area, VALVE.at.x, VALVE.height, VALVE.at.z);
   if (valveHere) {
-    const { pipe, height } = VALVE;
-    // It is made facing east.
-    stand('Valve', pipe.x, height, pipe.z, facing - Math.PI / 2);
-    for (const [low, high] of [[0, height - 0.2], [height + 0.2, WALL_HEIGHT]] as const) {
-      put('paint', true, bar(new Vector3(pipe.x, low, pipe.z), new Vector3(pipe.x, high, pipe.z), 0.066, finish.laggingColor, 14));
-    }
-    for (let y = 0.5; y < WALL_HEIGHT; y += 1.7) put('paint', false, bar(new Vector3(pipe.x, y, pipe.z), new Vector3(pipe.x, y + 0.04, pipe.z), 0.078, finish.steelColor, 14));
+    const { pipe, height, along, out } = VALVE;
+    place('Valve', fitted({ ...pipe, y: height }, along, { ...out, y: 0 }));
   }
 
   const group = new Group();
   // What runs on out of the room, and so can be seen from the yards too.
   const outside = new Group();
+  const still: Mesh[] = [];
   for (const [kind, list] of shapes) {
-    // In halves, so that the one behind you needn't be drawn.
-    const parts: Record<'north' | 'south' | 'beyond', BufferGeometry[]> = { north: [], south: [], beyond: [] };
+    // In halves, or quarters for the paint on all the steel, so that what is behind you needn't
+    // be drawn. Steel that spans the room is kept apart, or a quarter would reach all the way over.
+    const parts = new Map<string, BufferGeometry[]>();
     for (const shape of list) {
       shape.computeBoundingBox();
       const { min, max } = shape.boundingBox!;
-      const half = (min.z + max.z) / 2 < (minZ + maxZ) / 2 ? 'north' : 'south';
-      parts[min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : half].push(plain(shape));
+      const half = min.z + max.z < minZ + maxZ ? 'north' : 'south';
+      const side = max.x - min.x > (maxX - minX) / 2 ? 'across' : min.x + max.x < minX + maxX ? 'west' : 'east';
+      const where = min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      parts.set(where, [...(parts.get(where) ?? []), plain(shape)]);
     }
-    for (const [where, some] of Object.entries(parts)) {
-      if (some.length === 0) continue;
+    for (const [where, some] of parts) {
       const mesh = new Mesh(room.store(mergeGeometries(some)), paints[kind]);
       mesh.receiveShadow = kind !== 'glow';
       // Drawn before the plain look, which these mostly hide.
       mesh.renderOrder = -1;
       (where === 'beyond' ? outside : group).add(mesh);
+      still.push(mesh);
     }
   }
   group.add(lamps.cast(shadows, room));
@@ -610,6 +640,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
 
   return {
     group,
+    still,
     outside,
     room,
     wheel,

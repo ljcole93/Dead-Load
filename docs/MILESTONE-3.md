@@ -150,7 +150,7 @@ Starting numbers, to be tuned:
 
 ## Part 3: hands-on equipment
 
-### Pipes and valves
+### Pipes and valves (done)
 - Check: phone.
 - Starts once the pump room has the new look, and comes before the turbine hall
   gets it, so that no art is made twice.
@@ -159,10 +159,10 @@ Starting numbers, to be tuned:
   They go around doors, walkways and headroom.
 - The feedwater valve moves off its bare wall and onto the pipe it controls.
 - A small pump under the turbine sends water back from the condenser. For show.
-- Show valves, about 27: 8 at the feed pumps, 3 around the feedwater valve, 7 on
-  the boiler, 7 on the turbine and condenser and 2 at the cooling water pumps.
-- They share one simple model, drawn as repeated parts. The boiler house is at
-  its triangle limit when it is busiest, so make room there first.
+- Show valves, 26: 8 at the feed pumps, 3 around the feedwater valve, 6 on the
+  boiler, 7 on the turbine and condenser and 2 at the cooling water pumps.
+- They share two simple models, merged into each room's surfaces. The boiler
+  house is at its triangle limit when it is busiest, so make room there first.
 - Tests check that every pipe starts and ends at a machine, and that nothing
   blocks a way through or a machine the player has to reach.
 - **Done when:** you can follow the water by eye from the feed pumps to the

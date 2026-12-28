@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from parts import DARK, EAST, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, dial, flange, make_room, wheel
+from parts import DARK, EAST, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, dial, flange, make_room
 from shapes import Model
 
 # A little brighter than the machines, so that the wheel to turn is easy to find.
@@ -82,13 +82,10 @@ def feed_pump(name, w, h, d, bottom):
         m.stud((0.48, y, dz), EAST, 0.02, DARK)
         m.stud((0.075, y, dz), WEST, 0.02, DARK)
 
-    # Water leaves to the north and goes down through the floor, past a valve.
-    m.tube([(0.16, cy + 0.06, -0.2), (0.16, cy + 0.06, -0.36), (0.16, cy + 0.02, -0.46), (0.16, cy - 0.08, -0.5), (0.16, 0.13, -0.5)], 0.07, LAGGING, sides=14, caps=False)
-    flange(m, (0.16, cy + 0.06, -0.32), NORTH, 0.115, STEEL, bolts=8, thick=0.025, sides=16)
-    flange(m, (0.16, 0.13, -0.5), UP, 0.12, STEEL, bolts=0, thick=0.02, sides=16)
-    m.tube([(0.16, 0.24, -0.5), (0.16, 0.27, -0.5), (0.16, 0.38, -0.5), (0.16, 0.41, -0.5)], [0.105, 0.09, 0.09, 0.105], PIPE, sides=14)
-    m.tube([(0.16, 0.325, -0.5), (0.3, 0.325, -0.5)], 0.045, PIPE, sides=10)
-    wheel(m, (0.38, 0.325, -0.5), EAST, 0.095)
+    # Water leaves to the north and turns up into the pipe the map puts there.
+    m.tube([(0.16, cy + 0.06, -0.2), (0.16, cy + 0.06, -0.36), (0.16, cy + 0.09, -0.45), (0.16, cy + 0.17, -0.5), (0.16, 0.95, -0.5)], 0.08, PIPE, sides=12, caps=False)
+    flange(m, (0.16, cy + 0.06, -0.3), NORTH, 0.125, STEEL, bolts=8, thick=0.025, sides=16)
+    flange(m, (0.16, 0.92, -0.5), UP, 0.13, STEEL, bolts=8, thick=0.03, sides=16)
 
     # Pressure before and after, for whoever is starting it.
     m.tube([(0.12, cy + 0.2, 0.06), (0.12, 0.89, 0.06)], 0.011, WORN, sides=6, caps=False)
