@@ -98,40 +98,238 @@ export const paintedSteel = (color: string, seed: number) =>
   });
 
 /** Round gauge faces side by side, each needle part way round its scale. */
-export const dials = (faces: readonly [string, number][] = [['bar', 0.55], ['MW', 0.3], ['kg/s', 0.68], ['°C', 0.45]]) =>
-  canvas(faces.length * 256, 256, (pen) => {
-    faces.forEach(([unit, reading], i) => {
-      const x = 128 + i * 256;
-      pen.fillStyle = '#e7e4d6';
+export const dials = (faces: readonly [string, number][] = [['bar', 0.55], ['MW', 0.3], ['kg/s', 0.68], ['°C', 0.45]]) => canvas(faces.length * 256, 256, (pen) => gauges(pen, faces));
+
+function gauges(pen: Pen, faces: readonly [string, number][]): void {
+  faces.forEach(([unit, reading], i) => {
+    const x = 128 + i * 256;
+    pen.fillStyle = '#e7e4d6';
+    pen.beginPath();
+    pen.arc(x, 128, 126, 0, Math.PI * 2);
+    pen.fill();
+    pen.strokeStyle = pen.fillStyle = '#1d1d1b';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.font = 'bold 22px sans-serif';
+    for (let t = 0; t <= 40; t++) {
+      const a = Math.PI * (0.75 + (t / 40) * 1.5);
+      const long = t % 5 === 0;
+      pen.lineWidth = long ? 5 : 2;
       pen.beginPath();
-      pen.arc(x, 128, 126, 0, Math.PI * 2);
-      pen.fill();
-      pen.strokeStyle = pen.fillStyle = '#1d1d1b';
-      pen.textAlign = 'center';
-      pen.textBaseline = 'middle';
-      pen.font = 'bold 22px sans-serif';
-      for (let t = 0; t <= 40; t++) {
-        const a = Math.PI * (0.75 + (t / 40) * 1.5);
-        const long = t % 5 === 0;
-        pen.lineWidth = long ? 5 : 2;
-        pen.beginPath();
-        pen.moveTo(x + Math.cos(a) * (long ? 88 : 98), 128 + Math.sin(a) * (long ? 88 : 98));
-        pen.lineTo(x + Math.cos(a) * 112, 128 + Math.sin(a) * 112);
-        pen.stroke();
-        if (t % 10 === 0) pen.fillText(String(t * 5), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
-      }
-      pen.fillText(unit, x, 180);
-      const needle = Math.PI * (0.75 + reading * 1.5);
-      pen.lineWidth = 6;
+      pen.moveTo(x + Math.cos(a) * (long ? 88 : 98), 128 + Math.sin(a) * (long ? 88 : 98));
+      pen.lineTo(x + Math.cos(a) * 112, 128 + Math.sin(a) * 112);
+      pen.stroke();
+      if (t % 10 === 0) pen.fillText(String(t * 5), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
+    }
+    pen.fillText(unit, x, 180);
+    const needle = Math.PI * (0.75 + reading * 1.5);
+    pen.lineWidth = 6;
+    pen.beginPath();
+    pen.moveTo(x - Math.cos(needle) * 20, 128 - Math.sin(needle) * 20);
+    pen.lineTo(x + Math.cos(needle) * 98, 128 + Math.sin(needle) * 98);
+    pen.stroke();
+    pen.beginPath();
+    pen.arc(x, 128, 11, 0, Math.PI * 2);
+    pen.fill();
+  });
+}
+
+/** What a room's machines have written on them. */
+export interface PlateList {
+  /** Gauge faces: a unit, and how far round its scale the needle is. Four at most. */
+  dials: readonly { unit: string; reading: number }[];
+  /** Square signs with a picture. Four at most. */
+  signs: readonly string[];
+  /** Names engraved on plates. */
+  words: readonly string[];
+}
+
+/** The pictures on the signs, each drawn about the middle of a square from -100 to 100. */
+const PICTURES: Record<string, { back: string; ink: string; draw(pen: Pen): void }> = {
+  'Eye wash': {
+    back: '#2f6a4b',
+    ink: '#e4e6dc',
+    draw(pen) {
+      pen.lineWidth = 9;
       pen.beginPath();
-      pen.moveTo(x - Math.cos(needle) * 20, 128 - Math.sin(needle) * 20);
-      pen.lineTo(x + Math.cos(needle) * 98, 128 + Math.sin(needle) * 98);
+      pen.moveTo(-74, 0);
+      pen.quadraticCurveTo(0, -62, 74, 0);
+      pen.quadraticCurveTo(0, 62, -74, 0);
       pen.stroke();
       pen.beginPath();
-      pen.arc(x, 128, 11, 0, Math.PI * 2);
+      pen.arc(0, 0, 17, 0, Math.PI * 2);
       pen.fill();
+      for (const [x, y] of [[-52, 62], [-26, 50], [26, 50], [52, 62]] as const) {
+        pen.beginPath();
+        pen.moveTo(x, y - 14);
+        pen.quadraticCurveTo(x + 13, y + 10, x, y + 12);
+        pen.quadraticCurveTo(x - 13, y + 10, x, y - 14);
+        pen.fill();
+      }
+    },
+  },
+  'Fire extinguisher': {
+    back: '#d3d1c4',
+    ink: '#24282a',
+    draw(pen) {
+      pen.beginPath();
+      pen.roundRect(-26, -34, 46, 112, 14);
+      pen.fill();
+      pen.fillRect(-11, -54, 16, 24);
+      pen.lineWidth = 9;
+      pen.beginPath();
+      pen.moveTo(-34, -66);
+      pen.lineTo(30, -58);
+      pen.moveTo(3, -46);
+      pen.quadraticCurveTo(52, -46, 48, 8);
+      pen.lineTo(44, 34);
+      pen.stroke();
+      pen.beginPath();
+      pen.moveTo(34, 30);
+      pen.lineTo(54, 32);
+      pen.lineTo(64, 74);
+      pen.lineTo(26, 72);
+      pen.fill();
+    },
+  },
+  'Live parts': {
+    back: '#d3d1c4',
+    ink: '#1b1d1e',
+    draw(pen) {
+      pen.lineWidth = 11;
+      pen.lineJoin = 'round';
+      pen.beginPath();
+      pen.moveTo(0, -76);
+      pen.lineTo(84, 70);
+      pen.lineTo(-84, 70);
+      pen.closePath();
+      pen.stroke();
+      pen.beginPath();
+      for (const [x, y] of [[8, -40], [-24, 18], [-2, 14], [-12, 58], [24, -4], [2, 0]] as const) pen.lineTo(x, y);
+      pen.fill();
+    },
+  },
+  'No flames': {
+    back: '#d3d1c4',
+    ink: '#1b1d1e',
+    draw(pen) {
+      pen.beginPath();
+      pen.moveTo(4, -56);
+      pen.bezierCurveTo(10, -20, 44, -8, 38, 30);
+      pen.bezierCurveTo(34, 58, -34, 60, -38, 26);
+      pen.bezierCurveTo(-40, 4, -20, -4, -22, -26);
+      pen.bezierCurveTo(-6, -18, -2, -34, 4, -56);
+      pen.fill();
+      pen.lineWidth = 12;
+      pen.beginPath();
+      pen.arc(0, 4, 74, 0, Math.PI * 2);
+      pen.moveTo(-52, -48);
+      pen.lineTo(52, 56);
+      pen.stroke();
+    },
+  },
+};
+
+/** Everything written in one room, in one picture: gauges along the top, then signs, then nameplates. art/parts.py finds its way round it by the same rules. */
+export const plates = ({ dials: faces, signs, words }: PlateList) =>
+  canvas(1024, 512 + 64 * Math.ceil(words.length / 4), (pen) => {
+    gauges(pen, faces.map(({ unit, reading }) => [unit, reading]));
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    /** Writes a line as large as fits, up to a size. */
+    const write = (text: string, x: number, y: number, wide: number, size: number) => {
+      pen.font = `bold ${size}px sans-serif`;
+      const fits = Math.min(size, (size * wide) / pen.measureText(text).width);
+      pen.font = `bold ${fits}px sans-serif`;
+      pen.fillText(text, x, y);
+    };
+    signs.forEach((name, i) => {
+      const { back, ink, draw } = PICTURES[name]!;
+      pen.fillStyle = back;
+      pen.fillRect(i * 256, 256, 256, 256);
+      pen.strokeStyle = pen.fillStyle = ink;
+      pen.lineWidth = 4;
+      pen.strokeRect(i * 256 + 9, 265, 238, 238);
+      pen.save();
+      pen.translate(i * 256 + 128, 364);
+      pen.scale(0.9, 0.9);
+      draw(pen);
+      pen.restore();
+      write(name, i * 256 + 128, 474, 214, 30);
+    });
+    words.forEach((word, i) => {
+      const [x, y] = [(i % 4) * 256, 512 + Math.floor(i / 4) * 64];
+      pen.fillStyle = '#d8d5c8';
+      pen.fillRect(x, y, 256, 64);
+      pen.strokeStyle = '#8b897f';
+      pen.lineWidth = 3;
+      pen.strokeRect(x + 3, y + 3, 250, 58);
+      pen.fillStyle = '#5d5c56';
+      for (const at of [13, 243]) {
+        pen.beginPath();
+        pen.arc(x + at, y + 32, 4, 0, Math.PI * 2);
+        pen.fill();
+      }
+      pen.fillStyle = '#1c1d1d';
+      write(word, x + 128, y + 34, 204, 33);
     });
   });
+
+/** Sprayed steel after some years: smudges, runs and scratches, on white to be tinted. It repeats without a seam. */
+export const wornPaint = (metres: number) => {
+  const size = 512;
+  const map = canvas(size, size, (pen) => {
+    pen.fillStyle = '#efefec';
+    pen.fillRect(0, 0, size, size);
+    const next = random(83);
+    /** Draws something again wherever it runs over an edge. */
+    const wrapped = (x: number, y: number, reach: number, draw: (x: number, y: number) => void) => {
+      for (const dx of [-size, 0, size]) {
+        for (const dy of [-size, 0, size]) {
+          if (x + dx > -reach && x + dx < size + reach && y + dy > -reach && y + dy < size + reach) draw(x + dx, y + dy);
+        }
+      }
+    };
+    for (let i = 0; i < 90; i++) {
+      const [r, light, strength] = [14 + next() * 80, next() < 0.3, 0.03 + next() * 0.09];
+      wrapped(next() * size, next() * size, r, (x, y) => {
+        const blot = pen.createRadialGradient(x, y, 0, x, y, r);
+        const ink = light ? '255,255,250' : '52,46,38';
+        blot.addColorStop(0, `rgba(${ink},${strength})`);
+        blot.addColorStop(1, `rgba(${ink},0)`);
+        pen.fillStyle = blot;
+        pen.fillRect(x - r, y - r, r * 2, r * 2);
+      });
+    }
+    for (let i = 0; i < 34; i++) {
+      const [long, wide, strength] = [60 + next() * 220, 1.5 + next() * 7, 0.04 + next() * 0.1];
+      wrapped(next() * size, next() * size, long, (x, y) => {
+        const run = pen.createLinearGradient(0, y, 0, y + long);
+        run.addColorStop(0, `rgba(58,48,36,${strength})`);
+        run.addColorStop(1, 'rgba(58,48,36,0)');
+        pen.fillStyle = run;
+        pen.fillRect(x, y, wide, long);
+      });
+    }
+    for (let i = 0; i < 70; i++) {
+      const [turn, long] = [next() * Math.PI, 5 + next() * 34];
+      pen.lineWidth = 0.6 + next();
+      pen.strokeStyle = next() < 0.6 ? `rgba(30,28,25,${0.12 + next() * 0.22})` : `rgba(255,255,255,${0.2 + next() * 0.3})`;
+      wrapped(next() * size, next() * size, long, (x, y) => {
+        pen.beginPath();
+        pen.moveTo(x, y);
+        pen.lineTo(x + Math.cos(turn) * long, y + Math.sin(turn) * long);
+        pen.stroke();
+      });
+    }
+    for (let i = 0; i < 5200; i++) {
+      pen.fillStyle = next() < 0.6 ? `rgba(30,28,24,${next() * 0.13})` : `rgba(255,255,255,${next() * 0.16})`;
+      pen.fillRect(next() * size, next() * size, 1 + next(), 1 + next());
+    }
+  });
+  map.repeat.set(1 / metres, 1 / metres);
+  return map;
+};
 
 /** Unlit alarm windows, four by four. Amber and red wait for real alarms. */
 export const annunciator = (words: string[]) =>

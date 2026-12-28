@@ -70,8 +70,8 @@ def wheel(m, at, way, radius, tint=WORN):
     m.tube([[p - w * 0.06 for p, w in zip(at, way)], at], 0.014, DARK, sides=6)
 
 
-def dial(m, at, way, radius):
-    """A round gauge face in a dark case, level with its front."""
+def dial(m, at, way, radius, on=lambda u, v: (u, v)):
+    """A round gauge face in a dark case, level with its front. on is where the face is in the room's picture of them."""
     m.tube([[p - w * 0.03 for p, w in zip(at, way)], at], radius * 1.12, DARK, sides=18)
     # Which way is right for somebody looking at it.
     right = (way[2], 0, -way[0])
@@ -80,8 +80,42 @@ def dial(m, at, way, radius):
         a = 2 * math.pi * i / 18
         u, v = math.cos(a), math.sin(a)
         points.append((at[0] + way[0] * 0.002 + right[0] * u * radius, at[1] + v * radius, at[2] + way[2] * 0.002 + right[2] * u * radius))
-        uvs.append((0.5 + u / 2, 0.5 + v / 2))
+        uvs.append(on(0.5 + u / 2, 0.5 + v / 2))
     m.face(points, (1, 1, 1), 'dial', uvs=uvs)
+
+
+class Plates:
+    """
+    Where to find each gauge face, sign and name in the one picture a room keeps
+    them in. The game draws it from the same list, in src/world/textures.ts.
+    """
+
+    def __init__(self, file):
+        with open(os.path.join(ROOT, 'src/data', file)) as f:
+            self.list = json.load(f)['plates']
+        self.wide = 1024
+        self.tall = 512 + 64 * math.ceil(len(self.list['words']) / 4)
+
+    def cell(self, x, y, w, h):
+        """Turns a place in one cell, measured in pixels from the top, into a place in the picture."""
+        return lambda u, v: ((x + u * w) / self.wide, 1 - (y + (1 - v) * h) / self.tall)
+
+    def dial(self, m, at, way, radius, unit):
+        i = [face['unit'] for face in self.list['dials']].index(unit)
+        dial(m, at, way, radius, self.cell(i * 256, 0, 256, 256))
+
+    def _flat(self, m, at, way, wide, tall, on):
+        # Just inside the cell, so that its neighbors never show at the edge.
+        m.flat(at, way, wide, tall, (1, 1, 1), 'dial', uvs=[on(u, v) for u, v in ((0.01, 0.02), (0.99, 0.02), (0.99, 0.98), (0.01, 0.98))])
+
+    def sign(self, m, at, way, size, name):
+        i = self.list['signs'].index(name)
+        self._flat(m, at, way, size, size, self.cell(i * 256, 256, 256, 256))
+
+    def word(self, m, at, way, wide, name):
+        """A nameplate, a quarter as tall as it is wide."""
+        i = self.list['words'].index(name)
+        self._flat(m, at, way, wide, wide / 4, self.cell(i % 4 * 256, 512 + i // 4 * 64, 256, 64))
 
 
 def make_room(area, makers, out, loose, top=math.inf):

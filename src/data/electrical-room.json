@@ -1,5 +1,5 @@
 {
-  "about": "The electrical room in the new look. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points. A fixture hangs on a wall or from something: x and z are the middle of its back, height is its foot, and it faces away from the wall.",
+  "about": "The electrical room in the new look. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points. A fixture hangs on a wall or from something: x and z are the middle of its back, height is its foot, and it faces away from the wall. Plates holds all that is written in the room: gauge faces with how far round each needle is, signs, and the names of what the cabinets feed. After changing Plates, run art/electrical_room.py again, as the models know each one by its place in the list.",
   "area": "Electrical room",
   "top": 3.8,
   "zones": [
@@ -9,8 +9,8 @@
       "top": 3.8,
       "lamps": [
         { "x": 21, "z": 18, "y": 3.4, "aim": [18.8, 0.8, 18.6] },
-        { "x": 25, "z": 21, "y": 3.4, "aim": [25.4, 0.6, 17.8] },
-        { "x": 20, "z": 27, "y": 3.4, "aim": [19.8, 0.4, 25.4] }
+        { "x": 22.8, "z": 20.5, "y": 3.4, "aim": [22.2, 0.3, 21] },
+        { "x": 20, "z": 27, "y": 3.4, "aim": [19.9, 0.7, 27.6] }
       ]
     }
   ],
@@ -19,15 +19,37 @@
   "band": { "height": 1.2, "color": [0.17, 0.19, 0.205] },
   "ceiling": { "color": [0.27, 0.27, 0.255], "beamMetres": 3.75, "beamWide": 0.16, "beamDeep": 0.24 },
   "marking": { "away": 0.35, "wide": 0.07, "color": [0.4, 0.41, 0.38] },
+  "wornPaintMetres": 1.7,
+  "plates": {
+    "dials": [{ "unit": "V", "reading": 0.62 }, { "unit": "A", "reading": 0.38 }, { "unit": "°C", "reading": 0.31 }, { "unit": "%", "reading": 0.5 }],
+    "signs": ["Eye wash", "Fire extinguisher", "Live parts", "No flames"],
+    "words": [
+      "Motor cabinets", "Feed pump A", "Feed pump B", "Air fan",
+      "Exhaust fan", "Dust collector", "Fuel feeder A", "Fuel feeder B",
+      "Conveyor", "Ash hopper", "Chemical pump", "Make-up pump",
+      "Condensate pump A", "Condensate pump B", "Air removal pump", "Main oil pump",
+      "Backup oil pump", "Cooling water pump A", "Cooling water pump B", "Water intake screens",
+      "Turning gear", "Traveling crane", "Room fan", "Battery charger",
+      "Battery panel", "Battery switch", "Station transformer", "Backup generator",
+      "Transfer switch", "Town", "Relays", "Fence",
+      "Gate", "Yard lights", "Door motors", "Boiler house lights",
+      "Turbine hall lights", "Pump room lights", "Control room", "Safe room",
+      "Stair lights", "Lights and sockets", "Welding sockets", "Emergency lamps",
+      "Gauges", "Breaker controls", "Spare", "Spare breaker",
+      "Start", "Stop", "Diesel", "Main switch"
+    ]
+  },
   "covers": [
     { "x": 17.05, "z": 16.9, "w": 1, "d": 10.2, "kind": "rubber" },
-    { "x": 18.05, "z": 20.35, "w": 0.98, "d": 0.5, "kind": "steel" }
+    { "x": 18.05, "z": 20.35, "w": 0.98, "d": 0.5, "kind": "steel" },
+    { "x": 23.5, "z": 17.9, "w": 0.9, "d": 4.2, "kind": "rubber" },
+    { "x": 25.4, "z": 17.9, "w": 0.9, "d": 4.2, "kind": "rubber" }
   ],
   "trays": [
     { "x": 16.45, "z": 15.2, "along": "z", "length": 14.6, "height": 2.87 },
     { "x": 16.7, "z": 19.4, "along": "x", "length": 10.9, "height": 2.95, "hung": true },
     { "x": 27.72, "z": 15.2, "along": "z", "length": 9.6, "height": 2.87 },
-    { "x": 16.7, "z": 29.74, "along": "x", "length": 8.1, "height": 2.87 },
+    { "x": 16.7, "z": 29.74, "along": "x", "length": 8.8, "height": 2.87 },
     { "x": 16.7, "z": 15.26, "along": "x", "length": 6.1, "height": 2.87 }
   ],
   "fixtures": [
@@ -40,6 +62,15 @@
     { "model": "Distribution board", "x": 28, "z": 21.6, "height": 0.82, "faces": "west" },
     { "model": "Transfer switch", "x": 20.2, "z": 15, "height": 0.82, "faces": "south" },
     { "model": "Battery charger", "x": 23.4, "z": 30, "height": 0.82, "faces": "north" },
-    { "model": "Silencer", "x": 18, "z": 25.6, "height": 3.2, "faces": "south" }
+    { "model": "Silencer", "x": 18, "z": 25.6, "height": 3.2, "faces": "south" },
+    { "model": "Cable drop", "x": 16.4, "z": 15.9, "height": 2.2, "faces": "east" },
+    { "model": "Cable drop", "x": 24.7, "z": 19.4, "height": 2.2, "faces": "south" },
+    { "model": "Battery switch", "x": 22.25, "z": 30, "height": 0.45, "faces": "north" },
+    { "model": "Battery charger", "x": 24.2, "z": 30, "height": 0.82, "faces": "north" },
+    { "model": "Battery panel", "x": 25.05, "z": 30, "height": 0.82, "faces": "north" },
+    { "model": "Fan and louvre", "x": 19.95, "z": 30, "height": 1.55, "faces": "north" },
+    { "model": "Eye wash", "x": 22.72, "z": 30, "height": 0.95, "faces": "north" },
+    { "model": "Fire extinguisher", "x": 25.9, "z": 15, "height": 0.8, "faces": "south" },
+    { "model": "Fire extinguisher", "x": 28, "z": 24.1, "height": 0.8, "faces": "west" }
   ]
 }
