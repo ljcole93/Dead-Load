@@ -69,6 +69,11 @@ export interface LightParts {
   toward: Point;
 }
 
+/** How much of the night sky's light a surface gets, facing the way of its normal. */
+export function skyOn(normal: Point, { up, side, down, lean }: Omit<typeof light.moon, 'color'>): number {
+  return normal.y > 0.5 ? up : normal.y < -0.5 ? down : side + lean * (normal.x + 0.5 * normal.z);
+}
+
 /**
  * Returns a function giving the light on a surface at a point, facing the way of
  * its normal. The parts are apart so that the lamps can go out on their own.
@@ -89,7 +94,7 @@ export function lightParts(lamps: readonly Point[], occluders: readonly Rect[]):
   }));
 
   return (at, normal, within = false) => {
-    const sky = normal.y > 0.5 ? moon.up : normal.y < -0.5 ? moon.down : moon.side + moon.lean * (normal.x + 0.5 * normal.z);
+    const sky = skyOn(normal, moon);
     // Just off the surface, so it doesn't stand in its own light.
     const from = { x: at.x + normal.x * 0.05, y: at.y + normal.y * 0.05, z: at.z + normal.z * 0.05 };
     let glow = 0;

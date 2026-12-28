@@ -512,3 +512,91 @@ export const puffs = () =>
       }
     }
   });
+
+/** Profiled steel sheet on the outside walls: upright ribs, a joint between sheets and years of rain. Light, to be tinted. It covers a square of so many metres. */
+export const cladding = (metres: number) => {
+  const map = canvas(512, 512, (pen) => {
+    pen.fillStyle = '#d2d3cf';
+    pen.fillRect(0, 0, 512, 512);
+    // A rib catches the light on one side and throws a shadow on the other.
+    for (let x = 0; x < 512; x += 32) {
+      pen.fillStyle = 'rgba(255,255,255,0.4)';
+      pen.fillRect(x, 0, 6, 512);
+      pen.fillStyle = 'rgba(0,0,0,0.36)';
+      pen.fillRect(x + 11, 0, 5, 512);
+      pen.fillStyle = 'rgba(0,0,0,0.12)';
+      pen.fillRect(x + 16, 0, 4, 512);
+    }
+    wear(pen, 91, 34, 0.11);
+    const next = random(92);
+    for (let i = 0; i < 40; i++) {
+      const [x, long, wide] = [next() * 512, 90 + next() * 400, 2 + next() * 12];
+      const run = pen.createLinearGradient(0, 0, 0, long);
+      run.addColorStop(0, `rgba(48,40,30,${0.06 + next() * 0.16})`);
+      run.addColorStop(1, 'rgba(48,40,30,0)');
+      pen.fillStyle = run;
+      pen.fillRect(x, 0, wide, long);
+    }
+    // The lap between two sheets, with its screws.
+    pen.fillStyle = 'rgba(0,0,0,0.4)';
+    pen.fillRect(0, 0, 512, 4);
+    pen.fillStyle = 'rgba(255,255,255,0.3)';
+    pen.fillRect(0, 4, 512, 3);
+    pen.fillStyle = 'rgba(20,20,18,0.65)';
+    for (let x = 3; x < 512; x += 32) pen.fillRect(x, 14, 4, 4);
+  });
+  map.repeat.set(1 / metres, 1 / metres);
+  return map;
+};
+
+/** Chipped wood: splinters lying over one another, on white to be tinted. It repeats without a seam. */
+export const woodChips = (metres: number) => {
+  const size = 512;
+  const map = canvas(size, size, (pen) => {
+    pen.fillStyle = '#5b5650';
+    pen.fillRect(0, 0, size, size);
+    const next = random(97);
+    for (let i = 0; i < 2600; i++) {
+      const [x, y, turn] = [next() * size, next() * size, next() * Math.PI];
+      const [long, wide, tone] = [10 + next() * 30, 4 + next() * 9, 110 + next() * 145];
+      for (const dx of [-size, 0, size]) {
+        for (const dy of [-size, 0, size]) {
+          if (x + dx < -40 || x + dx > size + 40 || y + dy < -40 || y + dy > size + 40) continue;
+          pen.save();
+          pen.translate(x + dx, y + dy);
+          pen.rotate(turn);
+          pen.fillStyle = 'rgba(0,0,0,0.45)';
+          pen.fillRect(-long / 2 + 2, -wide / 2 + 3, long, wide);
+          pen.fillStyle = `rgb(${tone},${tone * 0.96},${tone * 0.9})`;
+          pen.fillRect(-long / 2, -wide / 2, long, wide);
+          pen.restore();
+        }
+      }
+    }
+  });
+  map.repeat.set(1 / metres, 1 / metres);
+  return map;
+};
+
+/** A fence panel of chain link, about 3 m by 2.4 m, with nothing between the wires. The foot of the picture is solid, for the rails. */
+export const chainLink = () =>
+  canvas(512, 512, (pen) => {
+    pen.strokeStyle = '#d0d3d2';
+    pen.lineWidth = 2.4;
+    const across = 512 / 26;
+    pen.save();
+    pen.beginPath();
+    pen.rect(0, 0, 512, 480);
+    pen.clip();
+    for (let i = -20; i < 48; i++) {
+      for (const way of [1, -1]) {
+        pen.beginPath();
+        pen.moveTo(i * across, 0);
+        pen.lineTo(i * across + way * 18 * across, 480);
+        pen.stroke();
+      }
+    }
+    pen.restore();
+    pen.fillStyle = '#d0d3d2';
+    pen.fillRect(0, 488, 512, 24);
+  });

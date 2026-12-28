@@ -120,18 +120,21 @@ class Plates:
         self._flat(m, at, way, wide, wide / 4, self.cell(i % 4 * 256, 512 + i // 4 * 64, 256, 64))
 
 
-def make_room(area, makers, out, loose, top=math.inf):
+def make_room(area, makers, out, loose, top=math.inf, wanted=None):
     """
     Makes every machine that stands in one area of the map, each checked against
     the box it has there. loose holds what isn't a machine on the map, by name.
-    top is where the room ends, if another is above it.
+    top is where the room ends, if another is above it. Given no area, wanted
+    says which machines to make, by their row in the map.
     """
     with open(os.path.join(ROOT, 'src/data/map.json')) as f:
         station = json.load(f)
-    room = next(a for a in station['areas'] if a['name'] == area)
+    if area:
+        room = next(a for a in station['areas'] if a['name'] == area)
+        wanted = lambda e: e['bottom'] < top and room['x'] <= e['x'] < room['x'] + room['w'] and room['z'] <= e['z'] < room['z'] + room['d']
     models = {}
     for e in station['equipment']:
-        if e['bottom'] >= top or not (room['x'] <= e['x'] < room['x'] + room['w'] and room['z'] <= e['z'] < room['z'] + room['d']):
+        if not wanted(e):
             continue
         w, h, d = e['w'], round(e['h'] - e['bottom'], 3), e['d']
         # Machines of one kind and size share a model. The game finds it by this name.

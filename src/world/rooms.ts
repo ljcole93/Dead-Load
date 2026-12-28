@@ -1,4 +1,4 @@
-// Which parts of the station the new look dresses. The yards keep the plain look for now.
+// Which parts of the station are indoors, room by room, and which are out of doors.
 import boilerHouse from '../data/boiler-house.json' with { type: 'json' };
 import controlRoom from '../data/control-room.json' with { type: 'json' };
 import electricalRoom from '../data/electrical-room.json' with { type: 'json' };
@@ -6,6 +6,7 @@ import look from '../data/look.json' with { type: 'json' };
 import map from '../data/map.json' with { type: 'json' };
 import pumpRoom from '../data/pump-room.json' with { type: 'json' };
 import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
+import yards from '../data/yards.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import { STATION } from './layout.ts';
 
@@ -30,6 +31,12 @@ function hall(name: string, top = STATION.WALL_HEIGHT): Box {
   if (!area) throw new Error(`No area called ${name}`);
   return box(area, 0, top);
 }
+
+/** The station's buildings, from the outside of one wall to the outside of the other. */
+export const BUILDING: Box = box(yards.building, 0, yards.building.top);
+
+/** True for a point out of doors. */
+export const outdoors = (x: number, z: number): boolean => x < BUILDING.minX || x > BUILDING.maxX || z < BUILDING.minZ || z > BUILDING.maxZ;
 
 /** The big rooms, which are all built the same way. */
 export const HALLS = {
