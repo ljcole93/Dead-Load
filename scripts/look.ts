@@ -22,7 +22,7 @@ const SPOTS: Record<string, string> = {
   'zombie-stoker': '9.95,9.2,0,-160,-12',
   'zombie-fitter': '11.1,19.4,0,157,-10',
   'zombie-ashman': '7,11.3,0,-150,-12',
-  'zombie-yardman': '3.1,18.9,0,57,-6',
+  'zombie-yardman': '3.3,19.1,0,57,-11',
   'control-room': '24.5,23.5,4,-90,-6',
   'safe-room': '20,29,4,30,10',
   'pump-room': '17.2,2.6,0,-125,6',

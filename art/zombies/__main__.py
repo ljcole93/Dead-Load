@@ -4,7 +4,7 @@
 #
 #   python art/zombies <MakeHuman's data folder> <an empty folder to work in>
 #
-# Needs bpy, numpy and pillow. It takes about three minutes.
+# Needs bpy, numpy and pillow. It takes about four minutes.
 #
 # The body starts from MakeHuman's base mesh, shapes and bone weights, which are
 # CC0. They are not kept here. docs/ASSETS.md says where they come from. The
