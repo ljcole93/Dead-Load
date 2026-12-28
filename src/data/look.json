@@ -13,6 +13,7 @@
   "zoneMargin": 0.6,
   "movingShadowsPerSecond": 15,
   "contactOnDirect": 0.45,
+  "reflections": 0.35,
   "leastCaster": 0.012,
   "casterBlock": { "long": 6, "tall": 4 },
   "anisotropy": 2,

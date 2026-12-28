@@ -10,9 +10,10 @@ import {
   Mesh,
   MeshBasicMaterial,
   type MeshLambertMaterial,
-  type MeshStandardMaterial,
+  MeshStandardMaterial,
   ShaderChunk,
   SpotLight,
+  type Texture,
   Vector3,
 } from 'three';
 import light from '../data/light.json' with { type: 'json' };
@@ -75,7 +76,8 @@ export function skipUnlit(chunk: string): string {
   return chunk.slice(0, spot) + rest;
 }
 
-export function createLamps(occluders: readonly Rect[]): Lamps {
+/** Surroundings, if given, show as a sheen on the surfaces that can shine. */
+export function createLamps(occluders: readonly Rect[], surroundings?: Texture): Lamps {
   const power = { value: 1 };
   const lampColor = { value: new Color(...(light.lamp.color as [number, number, number])) };
   const rooms: Room[] = [];
@@ -168,6 +170,10 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
 
     paint(material, room, mute) {
       const [liveA, liveB] = room.live;
+      if (surroundings && material instanceof MeshStandardMaterial) {
+        material.envMap = surroundings;
+        material.envMapIntensity = look.reflections;
+      }
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, { liveA, liveB, lampPower: power, lampColor, ambientColor: room.ambient });
         if (mute) Object.assign(shader.uniforms, { muteTo: { value: mute.average }, muteKeep: { value: mute.keep } });
@@ -181,6 +187,23 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
           )
           .replace('#include <map_fragment>', `#include <map_fragment>\n${mute ? 'diffuseColor.rgb = mix(muteTo, diffuseColor.rgb, muteKeep);' : ''}`)
           .replace('#include <lights_fragment_begin>', skipUnlit(ShaderChunk.lights_fragment_begin))
+          .replace(
+            '#include <lights_fragment_maps>',
+            `#if defined( USE_ENVMAP ) && defined( STANDARD )
+              vec3 roomFill = irradiance;
+            #endif
+            #include <lights_fragment_maps>
+            // Only the sheen is wanted: the stored light already fills the room.
+            // It goes out with the lamps, and is dimmed where things meet.
+            #if defined( USE_ENVMAP ) && defined( STANDARD )
+              irradiance = roomFill;
+              #ifdef USE_COLOR_ALPHA
+                radiance *= lampPower * vColor.a;
+              #else
+                radiance *= lampPower;
+              #endif
+            #endif`,
+          )
           .replace(
             '#include <lights_fragment_end>',
             `#include <lights_fragment_end>
