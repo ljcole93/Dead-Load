@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import board from '../../src/data/board.json' with { type: 'json' };
+import map from '../../src/data/map.json' with { type: 'json' };
 import data from '../../src/data/sounds.json' with { type: 'json' };
 import { NO_ALARMS, acknowledge, stepAlarms } from '../../src/sim/alarms.ts';
 import { breakDown } from '../../src/sim/casualties.ts';
@@ -61,6 +62,20 @@ test('the alarm tone lasts until acknowledged, and a dead board has none', () =>
   expect(hear(plant, AT_BOARD, alarms).alarm.gain).toBeGreaterThan(0);
   expect(hear(plant, AT_BOARD, acknowledge(alarms)).alarm.gain).toBe(0);
   expect(hear({ ...plant, battery: 0 }, AT_BOARD, alarms).alarm.gain).toBe(0);
+});
+
+test('the alarm can be heard in every hall and both yards', () => {
+  const plant = stepPlant(turnIsolationValve(coldPlant(), 0));
+  const alarms = stepAlarms(NO_ALARMS, readPlant(plant));
+  const atBoard = hear(plant, AT_BOARD, alarms).alarm.gain;
+  for (const name of ['Boiler house', 'Pump room', 'Electrical room', 'Turbine hall', 'Fuel yard', 'Gate yard']) {
+    const { x, z, w, d, height } = map.areas.find((a) => a.name === name)!;
+    // The four corners and the middle, as the farthest spot is always a corner.
+    for (const [across, along] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]] as const) {
+      const ear = { x: x + w * across, y: height + 1.6, z: z + d * along };
+      expect(hear(plant, ear, alarms).alarm.gain, name).toBeGreaterThan(0.45 * atBoard);
+    }
+  }
 });
 
 test('everything sounding at once still fits, wherever it is heard from', () => {

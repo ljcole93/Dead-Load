@@ -191,8 +191,9 @@ function frame(now: number): void {
   if (!ready) {
     view.show(looks.newLook, looks.zombies, looks.crowd);
     view.draw(walker, settings.fieldOfView, doors, moving(), 0);
+    const built = sound.prepare();
     // If it can't be loaded, the game goes on in the plain look.
-    ready = view.look() === 'new' || view.look() === 'failed';
+    ready = built && (view.look() === 'new' || view.look() === 'failed');
     cover.hidden = ready;
     last = now;
     requestAnimationFrame(frame);

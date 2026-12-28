@@ -1,6 +1,7 @@
 {
-  "about": "Signs you can hear, made in code until milestone 8 replaces them. Each voice is a loop of loopSeconds built from steady tones [Hz, amount], a hiss between two pitches, a throb, or beeps [start seconds, seconds, Hz]. Tones, throbs and beeps must fit the loop a whole number of times. volume is its peak at the machine, out of 1. a voice with its own nearMetres carries further. at is the machine's name on the map, and clearIn the places with no wall between: a dressed room, or outside. Distances are metres.",
+  "about": "Signs you can hear, made in code until milestone 8 replaces them. Each voice is a loop of loopSeconds built from steady tones [Hz, amount], a hiss between two pitches, a throb, or beeps [start seconds, seconds, Hz]. Tones, throbs and beeps must fit the loop a whole number of times. volume is its peak at the machine, out of 1. a voice can have its own nearMetres, falloff, wallGain and wallHz, to carry in its own way. at is the machine's name on the map, and clearIn the places with no wall between: a dressed room, or outside. Distances are metres.",
   "loopSeconds": 2,
+  "loopRate": 24000,
   "nearMetres": 4,
   "falloff": 0.6,
   "wallGain": 0.6,
@@ -18,31 +19,33 @@
     "airFan": {
       "at": "Air fan",
       "clearIn": ["boiler"],
-      "volume": 0.45,
-      "tones": [[230, 0.5], [460, 0.25], [690, 0.12]],
-      "hiss": { "amount": 0.7, "from": 150, "to": 700 },
+      "volume": 0.57,
+      "tones": [[230, 0.4], [460, 0.6], [575, 0.5]],
+      "hiss": { "amount": 0.5, "from": 150, "to": 700 },
       "throb": { "hz": 7, "depth": 0.3 }
     },
     "exhaustFan": {
       "at": "Exhaust fan",
       "clearIn": ["boiler"],
-      "volume": 0.45,
-      "tones": [[330, 0.5], [660, 0.22], [990, 0.1]],
-      "hiss": { "amount": 0.6, "from": 200, "to": 900 },
+      "volume": 0.53,
+      "tones": [[330, 0.4], [825, 0.8]],
+      "hiss": { "amount": 0.4, "from": 200, "to": 900 },
       "throb": { "hz": 11, "depth": 0.3 }
     },
     "feedPumpA": {
       "at": "Feed pump A",
       "clearIn": ["pump"],
       "volume": 0.2,
-      "tones": [[575, 0.15], [1150, 0.5], [2300, 0.2]],
+      "wallGain": 0.15,
+      "tones": [[1150, 0.5], [2300, 0.2]],
       "hiss": { "amount": 0.1, "from": 1000, "to": 4000 }
     },
     "feedPumpB": {
       "at": "Feed pump B",
       "clearIn": ["pump"],
       "volume": 0.2,
-      "tones": [[592, 0.15], [1184, 0.5], [2368, 0.2]],
+      "wallGain": 0.15,
+      "tones": [[1184, 0.5], [2368, 0.2]],
       "hiss": { "amount": 0.1, "from": 1000, "to": 4000 }
     },
     "safetyValves": {
@@ -57,7 +60,10 @@
       "at": "Alarm panel",
       "clearIn": ["control"],
       "volume": 0.14,
-      "beeps": [[0, 0.16, 880], [0.24, 0.16, 660]]
+      "falloff": 0.25,
+      "wallGain": 0.8,
+      "wallHz": 2000,
+      "beeps": [[0, 0.16, 1320], [0.24, 0.16, 990]]
     }
   }
 }

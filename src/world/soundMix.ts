@@ -70,6 +70,16 @@ export interface Voice {
   cutoff: number;
 }
 
+/** What the data can say about a voice's carrying. Left out, it is as the rest. */
+interface Voicing {
+  volume: number;
+  clearIn: string[];
+  nearMetres?: number;
+  falloff?: number;
+  wallGain?: number;
+  wallHz?: number;
+}
+
 export type Mix = Record<VoiceName, Voice>;
 
 /** The alarm panel sounds while anything is unacknowledged, and is dead with the board. */
@@ -90,18 +100,19 @@ export function mixAt(spins: Spins, now: Readings, alarms: Alarms, ear: Point): 
   const rooms = roomsAt(ear);
   const level = levels(spins, now, alarms);
   const voices = VOICES.map((name) => {
-    const { volume, clearIn, ...voice } = data.voices[name];
+    // A voice can carry in its own way.
+    const voice: Voicing = data.voices[name];
     const at = SOURCES[name];
     const away = Math.hypot(ear.x - at.x, ear.y - at.y, ear.z - at.z);
-    const full = 'nearMetres' in voice ? voice.nearMetres : data.nearMetres;
-    const near = (full / Math.max(full, away)) ** data.falloff;
-    const clear = rooms.some((room) => (clearIn as string[]).includes(room));
+    const full = voice.nearMetres ?? data.nearMetres;
+    const near = (full / Math.max(full, away)) ** (voice.falloff ?? data.falloff);
+    const clear = rooms.some((room) => voice.clearIn.includes(room));
     const spin = name in spins ? spins[name as keyof Spins] : 1;
     return {
       name,
-      gain: volume * level[name] * near * (clear ? 1 : data.wallGain),
+      gain: voice.volume * level[name] * near * (clear ? 1 : (voice.wallGain ?? data.wallGain)),
       pitch: data.slowPitch + (1 - data.slowPitch) * spin,
-      cutoff: clear ? data.openHz : data.wallHz,
+      cutoff: clear ? data.openHz : (voice.wallHz ?? data.wallHz),
     };
   });
   // Everything peaking together must still fit, so the lot is turned down if it would not.

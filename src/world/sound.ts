@@ -74,15 +74,21 @@ function control(ctx: BaseAudioContext, param: AudioParam, seconds: number): (to
   };
 }
 
+export type Loops = Record<VoiceName, Float32Array<ArrayBuffer>>;
+
+/** Every loop at once, which is slow. The game builds them one at a time instead. */
+export const allLoops = (): Loops => Object.fromEntries(VOICES.map((name) => [name, loopOf(name, data.loopRate)])) as Loops;
+
 /** A looping source, a filter for the walls and a volume for each voice, made once. */
-export function makeVoices(ctx: BaseAudioContext): Voices {
+export function makeVoices(ctx: BaseAudioContext, loops: Loops): Voices {
   const { level, walls } = data.smoothSeconds;
   const master = ctx.createGain();
   master.connect(ctx.destination);
   const voices = VOICES.map((name) => {
     const source = ctx.createBufferSource();
-    const samples = loopOf(name, ctx.sampleRate);
-    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    const samples = loops[name];
+    // Made at our own rate, which the device's need not match.
+    const buffer = ctx.createBuffer(1, samples.length, data.loopRate);
     buffer.copyToChannel(samples, 0);
     source.buffer = buffer;
     source.loop = true;
@@ -114,33 +120,66 @@ export function makeVoices(ctx: BaseAudioContext): Voices {
 }
 
 export interface Sound {
+  /** Does the next piece of building. Call once a frame behind the loading screen, until it returns true. */
+  prepare(): boolean;
   /** Call once a frame. */
   update(now: Readings, alarms: Alarms, ear: Point, volume: number, seconds: number): void;
   /** For the screenshot command: whether it is playing. */
   state(): AudioContextState | 'none';
 }
 
-/** The game's sound. It starts on the first touch, and rests while the app is away. */
+/** The game's sound. It is heard from the first touch, and rests while the app is away. */
 export function createSound(): Sound {
   let ctx: AudioContext | undefined;
   let voices: Voices | undefined;
   let spins: Spins | undefined;
   let failed = false;
+  const loops: Partial<Loops> = {};
+  let built = false;
+  let touched = false;
+  const giveUp = (error: unknown): void => {
+    failed = true;
+    console.warn('No sound', error);
+  };
+  /** Once there is both somewhere to play them and something to play. */
+  const connect = (): void => {
+    if (ctx && built && !voices) voices = makeVoices(ctx, loops as Loops);
+  };
+  // A loop at a time, then the device's side of it, which is slow to make the
+  // first time. So the first touch has next to nothing left to do.
+  const prepare = (): boolean => {
+    if (failed || voices) return true;
+    try {
+      const next = VOICES.find((name) => !loops[name]);
+      if (next) {
+        loops[next] = loopOf(next, data.loopRate);
+        built = VOICES.every((name) => loops[name]);
+        return false;
+      }
+      if (!ctx) {
+        ctx = new AudioContext();
+        // Held until the player touches, on a device that would not hold it itself.
+        run((c) => c.suspend());
+      }
+      connect();
+    } catch (error) {
+      giveUp(error);
+    }
+    return true;
+  };
   const run = (act: (c: AudioContext) => Promise<void>): void => {
     // A phone may refuse, and the next touch asks again.
     if (ctx) act(ctx).catch(() => {});
   };
   const wake = (): void => {
     if (failed || document.hidden) return;
+    touched = true;
     try {
-      if (!ctx) {
-        ctx = new AudioContext();
-        voices = makeVoices(ctx);
-      }
+      ctx ??= new AudioContext();
+      connect();
       if (ctx.state !== 'running') run((c) => c.resume());
     } catch (error) {
-      failed = true;
-      console.warn('No sound', error);
+      giveUp(error);
     }
   };
   // Phones count a touch when the finger lifts, and a mouse when it goes down.
@@ -148,10 +187,13 @@ export function createSound(): Sound {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) run((c) => c.suspend());
     // If the phone won't have it back yet, the next touch will.
-    else if (ctx) wake();
+    else if (touched) wake();
   });
   return {
+    prepare,
     update(now, alarms, ear, volume, seconds) {
+      // With no loading screen, the loops are built in the first few frames.
+      prepare();
       spins = spins ? stepSpins(spins, now, seconds) : spinsNow(now);
       voices?.turn(volume);
       voices?.set(mixAt(spins, now, alarms, ear));

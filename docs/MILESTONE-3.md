@@ -281,8 +281,10 @@ Starting numbers, to be tuned:
   losing one fan takes its note away.
 - A wall makes a sound quieter and duller, by one rule: the player is in another
   room. Shut doors make no difference.
-- The safety valves carry further than the rest. Barely open, they can still be
-  heard.
+- The safety valves and the alarm carry further than the rest, the alarm to every
+  room and both yards. Barely open, the safety valves can still be heard.
+- Each fan has most of its sound above 450 Hz, as a phone speaker plays little
+  below that.
 - Sound starts on the first touch. The test menu has its volume.
 
 ### 16. The whole shift
