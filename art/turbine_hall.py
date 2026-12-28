@@ -16,7 +16,7 @@ from boiler_house import safety_valve
 from electrical_room import light, pilot, slats
 from mathutils import Vector
 
-from parts import DARK, EAST, KERB, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, Plates, flange, make_room, wheel
+from parts import DARK, EAST, KERB, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, Plates, flange, make_room, wheel, GRIP
 from pump_room import GRIP
 from shapes import Model
 
@@ -299,14 +299,25 @@ def generator(name, w, h, d, bottom):
 
 
 def coupling(name):
-    """The guard over the shaft where the turbine drives the generator."""
+    """What stays still where the turbine drives the generator."""
     m = Model(name)
-    m.box((-0.3, 0.02, 0.015), (0.3, 0.8, 0.485), WORN, skip='bottom top')
-    arch(m, 0.015, 0.485, 0.3, 0.8, WORN, 12, 'north south')
-    hoop(m, 0.23, 0.27, 0.3, 0.315, 0.8, STEEL, 12)
-    for s, way in ((-1, WEST), (1, EAST)):
+    for s in (-1, 1):
         m.box((min(s * 0.3, s * 0.36), 0.0, 0.03), (max(s * 0.3, s * 0.36), 0.03, 0.47), STEEL)
-        slats(m, (s * 0.3, 0.5, 0.25), way, 0.34, 0.36, 5, WORN)
+    return m
+
+
+def coupling_turning(name):
+    """The bare shaft from the turbine to the generator, and the two flanges that join it. It takes the place of a guard."""
+    m = Model(name)
+    cy = 0.8
+    m.tube([(0, cy, 0.015), (0, cy, 0.485)], 0.13, BRIGHT, sides=10, caps=False)
+    for z in (0.17, 0.26):
+        m.tube([(0, cy, z), (0, cy, z + 0.075)], 0.27, IRON, sides=12)
+    # A pale key on one side and a dark one opposite, for the eye to follow.
+    m.box((-0.045, cy + 0.255, 0.165), (0.045, cy + 0.3, 0.34), GRIP)
+    m.box((-0.035, cy - 0.29, 0.17), (0.035, cy - 0.25, 0.335), DARK)
+    for x in (-0.19, 0.19):
+        m.stud((x, cy, 0.335), SOUTH, 0.035, DARK)
     return m
 
 
@@ -883,6 +894,7 @@ MAKERS = {
 LOOSE = {
     'Hanging lamp': lamp,
     'Coupling': coupling,
+    'Coupling turning': coupling_turning,
     'Isolation wheel': isolation_wheel,
     'Roof truss': truss,
     'Purlin': purlin,

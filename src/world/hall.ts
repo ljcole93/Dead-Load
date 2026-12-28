@@ -43,6 +43,7 @@ import { emergencyLamp, lightFrom } from './emergency.ts';
 import { type Lamps, type Room } from './lamps.ts';
 import { STATION } from './layout.ts';
 import { TURN, modelName } from './models.ts';
+import type { Motion } from './motion.ts';
 import { ductLengths, ductRibs, fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { HALLS, type HallName, deckHall, doorstep, hallOf, pipeHall, within } from './rooms.ts';
 import { casts } from './shadows.ts';
@@ -237,7 +238,7 @@ export interface Hall {
   door(leaf: Rect & { bottom: number; top: number }): { shape: BufferGeometry; paint: Material };
 }
 
-export async function buildHall(name: HallName, plan: HallPlan, modelFile: string, kit: Kit, lamps: Lamps): Promise<Hall> {
+export async function buildHall(name: HallName, plan: HallPlan, modelFile: string, kit: Kit, lamps: Lamps, motion: Motion): Promise<Hall> {
   const model = await new GLTFLoader().loadAsync(modelFile);
   const finish = { ...finishes, ...plan.finish };
   const area = HALLS[name];
@@ -274,6 +275,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   };
   (paints.floor as MeshLambertMaterial).color = over(concreteAverage);
   (paints.plate as MeshStandardMaterial).color = over(plateAverage);
+  // What machines are painted with can move them.
+  for (const paint of [paints.paint, paints.plate, paints.dial]) motion.paint(paint);
 
   const shapes = new Map<Paint, BufferGeometry[]>(Object.keys(paints).map((k) => [k as Paint, []]));
   const shadows: BufferGeometry[] = [];
@@ -593,19 +596,26 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     });
     return list;
   }
-  function place(name: string, where: Matrix4, shades = true, from?: Object3D, leaveOut?: string): void {
+  function place(name: string, where: Matrix4, shades = true, from?: Object3D, leaveOut?: string, slot = 0): void {
     // Small fittings are left out of the shadows, where they'd never be missed.
     const boxed = boxCasters[name.split(' ')[0]!] !== undefined;
     for (const { kind, shape } of pieces(name, from)) {
       if (kind === leaveOut) continue;
+      if (slot) shape.setAttribute('motion', new Float32BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(slot), 1));
       put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape.applyMatrix4(where));
     }
   }
-  const stand = (name: string, x: number, y: number, z: number, turn = 0, shades = true): void =>
-    place(name, new Matrix4().makeRotationY(turn).setPosition(x, y, z), shades);
+  const stand = (name: string, x: number, y: number, z: number, turn = 0, shades = true, slot = 0): void =>
+    place(name, new Matrix4().makeRotationY(turn).setPosition(x, y, z), shades, undefined, undefined, slot);
+  /** Stands a machine or fixture by the name it has, along with whatever turns on it, which casts no shadow. */
+  const run = (called: string, model: string, x: number, y: number, z: number, turn = 0, shades = true): void => {
+    stand(model, x, y, z, turn, shades, motion.shaking(called));
+    const turns = motion.turns(called);
+    if (turns) stand(turns.model, x, y, z, turn, false, turns.slot);
+  };
   const floors = new Set([0, ...DECKS.map((d) => d.top ?? 0)]);
   for (const e of EQUIPMENT.filter(mine)) {
-    stand(modelName.of(e), (e.minX + e.maxX) / 2, e.bottom, (e.minZ + e.maxZ) / 2);
+    run(e.name, modelName.of(e), (e.minX + e.maxX) / 2, e.bottom, (e.minZ + e.maxZ) / 2);
     const inset = boxCasters[e.name];
     if (inset !== undefined) {
       const [w, h, d] = [e.maxX - e.minX - 2 * inset, e.top - e.bottom - inset, e.maxZ - e.minZ];
@@ -657,7 +667,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
 
   // Nothing over the highest lamp throws a shadow into the room.
   const highest = Math.max(...real.map((l) => l.y));
-  for (const f of plan.fixtures ?? []) stand(f.model, f.x * CELL, f.height, f.z * CELL, TURN[f.faces], f.height < highest);
+  for (const f of plan.fixtures ?? []) run(f.model, f.model, f.x * CELL, f.height, f.z * CELL, TURN[f.faces], f.height < highest);
 
   // The valves that are only for show, and then the one to turn. All are made on an upright pipe, facing east.
   const { kinds, bigFrom } = pipeData.fittings;
@@ -760,6 +770,8 @@ function plain(shape: BufferGeometry): BufferGeometry {
   const flat = shape.index ? shape.toNonIndexed() : shape;
   const out = new BufferGeometry();
   for (const name of ['position', 'normal', 'uv', 'color']) out.setAttribute(name, flat.getAttribute(name));
+  // Which movement it follows, 0 being none.
+  out.setAttribute('motion', flat.getAttribute('motion') ?? new Float32BufferAttribute(new Float32Array(flat.getAttribute('position').count), 1));
   return out;
 }
 

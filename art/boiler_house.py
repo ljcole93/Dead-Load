@@ -307,9 +307,9 @@ def fan(name, w, h, d, bottom=0):
         a = math.pi * i / 3
         u, v = math.cos(a) * 0.35 * size, math.sin(a) * 0.35 * size
         m.tube([(cx - u, cy - v, z - 0.16), (cx + u, cy + v, z - 0.16)], 0.01, STEEL, sides=4, caps=False)
-    # Pedestal, coupling and motor behind.
-    m.box((cx - 0.2, base, -0.44), (cx + 0.2, cy - 0.1, -0.2), STEEL, bevel=0.02)
-    m.box((cx - 0.13, cy - 0.12, -0.42), (cx + 0.13, cy + 0.11, -0.22), WORN, bevel=0.03)
+    # Bearing and motor behind. The coupling between them turns, so it is made apart.
+    m.box((cx - 0.2, base, -0.24), (cx + 0.2, cy - 0.1, -0.12), STEEL, bevel=0.02)
+    m.box((cx - 0.13, cy - 0.12, -0.23), (cx + 0.13, cy + 0.11, -0.11), WORN, bevel=0.03)
     m.tube([(cx, cy, -0.5), (cx, cy, back)], 0.045, WORN, sides=10, caps=False)
     m.box((cx - 0.26, base, -z + 0.08), (cx + 0.26, cy - 0.24 * size, -0.5), STEEL, bevel=0.02)
     m.tube([(cx, cy, -z + 0.1), (cx, cy, -0.5)], 0.25 * size, MOTOR, sides=20)
@@ -319,6 +319,41 @@ def fan(name, w, h, d, bottom=0):
     m.box((cx + 0.2 * size, cy - 0.08, -0.78), (cx + 0.36 * size, cy + 0.12, -0.56), STEEL, bevel=0.015)
     for dx in (-0.72, 0.8):
         m.box((cx + dx - 0.06, base, 0.1), (cx + dx + 0.06, cy - 0.3 * size, 0.42), STEEL)
+    return m
+
+
+def fan_turning(tall):
+    """What is seen to turn on a fan this tall: the coupling on its shaft, and the wheel inside its inlet."""
+
+    def make(name):
+        m = Model(name)
+        size = min(tall, 2.0) / 2.0
+        cx, cy = 0.12, 0.16 + 0.86 * size
+        r = 0.22 * size
+        for z in (-0.45, -0.34):
+            m.tube([(cx, cy, z), (cx, cy, z + 0.07)], r, STEEL, sides=14)
+        # A pale key on one side of the rim and a dark one opposite, for the eye to follow.
+        m.box((cx - 0.045, cy + r - 0.01, -0.46), (cx + 0.045, cy + r + 0.035, -0.26), GRIP)
+        m.box((cx - 0.025, cy - r - 0.018, -0.45), (cx + 0.025, cy - r + 0.01, -0.27), DARK)
+        # The wheel, one blade of it painted pale.
+        z = 0.73
+        m.disc((cx, cy, z - 0.02), SOUTH, 0.08 * size, 0.05, STEEL, sides=10)
+        for i in range(5):
+            a = 2 * math.pi * i / 5
+            at = lambda out, turn, deep: (cx + math.cos(a + turn) * out * size, cy + math.sin(a + turn) * out * size, z + deep)
+            m.face([at(0.07, -0.3, 0), at(0.29, -0.12, 0), at(0.29, 0.34, 0.02), at(0.07, 0.4, 0.02)], GRIP if i == 0 else WORN)
+        return m
+
+    return make
+
+
+def feeder_turning(name):
+    """The end of the feeder motor's shaft, with a pale key across it."""
+    m = Model(name)
+    y, z = 0.5, 0.4
+    m.disc((0.38, y, z), EAST, 0.095, 0.012, STEEL, sides=12)
+    m.box((0.39, y - 0.02, z - 0.03), (0.399, y + 0.14, z + 0.03), GRIP)
+    m.box((0.39, y - 0.08, z - 0.024), (0.397, y - 0.02, z + 0.024), DARK)
     return m
 
 
@@ -536,4 +571,10 @@ MAKERS = {
 
 
 if __name__ == '__main__':
-    make_room('Boiler house', MAKERS, 'boiler-house.glb', {'Lamp': lamp, 'Drain wheel': drain_wheel})
+    make_room('Boiler house', MAKERS, 'boiler-house.glb', {
+        'Lamp': lamp,
+        'Drain wheel': drain_wheel,
+        'Air fan turning': fan_turning(1.6),
+        'Exhaust fan turning': fan_turning(2.0),
+        'Fuel feeder turning': feeder_turning,
+    })

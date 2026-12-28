@@ -161,10 +161,15 @@ water, cooling water, oil, air, smoke or chemicals. All are muted.
 Steam blows out of the safety valves' pipes, over the roof, for as long as the
 valves are lifted. Its settings are in src/data/steam.json.
 
+The plant shows what it is doing. Shafts turn and machines tremble while they
+run, more when worn. The stack's smoke is a faint wisp from a good fire and dark
+and thick with too little air. The town's lights come on along the horizon as
+power reaches it. Their settings are in src/data/signs.json.
+
 ## Architecture
 - TypeScript, Vite and Three.js. No physics engine: the player and enemies are
   simple shapes that collide with walls and boxes.
-- three.quarks draws the steam. It is not used in the plain look.
+- three.quarks draws the steam and the smoke. It is not used in the plain look.
 - Plain DOM for menus, the handheld and touch buttons, over the 3D view.
 - Capacitor wraps the finished web build for Android. GitHub Actions builds it.
 - Everything ships inside the app and works offline, except ads.

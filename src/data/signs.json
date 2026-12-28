@@ -1,0 +1,52 @@
+{
+  "about": "Signs you can see, in the new look. A mover is a machine by the plant's name for it. shakes is what trembles with it, by name on the map or a fixture's model. turns is what is seen to go round: the model, what it is mounted on, its axle (the two coordinates across it, from the middle of that machine's foot: x and y for along z, y and z for along x) and how fast, chosen to read as turning and not to be true. The turbine goes by its real speed, and the rest run up and down as their sounds do. Metres, and revolutions a second.",
+  "shake": { "running": 0.0011, "worn": 0.0034, "hz": [11.3, 13.7, 12.1] },
+  "movers": {
+    "airFan": { "shakes": ["Air fan"], "turns": { "on": "Air fan", "model": "Air fan turning", "at": [0.12, 0.848], "along": "z", "revsPerSecond": 0.9 } },
+    "exhaustFan": { "shakes": ["Exhaust fan"], "turns": { "on": "Exhaust fan", "model": "Exhaust fan turning", "at": [0.12, 1.02], "along": "z", "revsPerSecond": 0.8 } },
+    "feedPumpA": { "shakes": ["Feed pump A"], "turns": { "on": "Feed pump A", "model": "Feed pump turning", "at": [0.6, 0], "along": "x", "revsPerSecond": 1.2 } },
+    "feedPumpB": { "shakes": ["Feed pump B"], "turns": { "on": "Feed pump B", "model": "Feed pump turning", "at": [0.6, 0], "along": "x", "revsPerSecond": 1.2 } },
+    "feederA": { "shakes": ["Fuel feeder A"], "turns": { "on": "Fuel feeder A", "model": "Fuel feeder turning", "at": [0.5, 0.4], "along": "x", "revsPerSecond": 0.5 } },
+    "feederB": { "shakes": ["Fuel feeder B"], "turns": { "on": "Fuel feeder B", "model": "Fuel feeder turning", "at": [0.5, 0.4], "along": "x", "revsPerSecond": 0.5 } },
+    "turbine": { "shakes": ["Turbine", "Generator", "Coupling"], "turns": { "on": "Coupling", "model": "Coupling turning", "at": [0, 0.8], "along": "z", "revsPerSecond": 1 } },
+    "backupGenerator": { "shakes": ["Backup generator"] }
+  },
+  "smoke": {
+    "about": "Out of the top of the stack while there is a fire. A clean fire leaves a faint pale wisp. thickAt is how much unburned fuel makes it as dark and thick as it gets. Pairs under clean and thick are the least and the most. Colors are linear. fogged is how much of the night fog falls on it, from 0 to 1: all of it would hide a dark plume.",
+    "machine": "Stack",
+    "cleanBelow": 0.02,
+    "thickAt": 0.2,
+    "clean": { "perSecond": 5, "size": [0.7, 1], "color": [0.2, 0.22, 0.25], "opacity": 0.09 },
+    "thick": { "perSecond": 36, "size": [2.2, 3], "color": [0.075, 0.062, 0.048], "opacity": 1 },
+    "life": [6, 8],
+    "speed": [2.2, 3],
+    "slowsTo": 1.2,
+    "slowing": 0.04,
+    "rise": 0.25,
+    "drift": [0.35, 0.15],
+    "grows": 3.5,
+    "spinDegrees": 20,
+    "inTheDark": 0.5,
+    "fogged": 0.3,
+    "nearFade": [0.4, 1.8]
+  },
+  "town": {
+    "about": "The town's lights, low along the horizon to the east, past the gate. It is invented. They stay the same way off wherever the player walks, and no fog hides them. Bearings and heights are degrees, clockwise from north and up from level with the eye. Each cluster is a part of the town: its middle, how wide, and its share of the lights. More of them are lit, and brighter, the more power the town gets. The color is warm white, not amber.",
+    "seed": 11,
+    "lights": 260,
+    "leastLit": 12,
+    "leastBright": 0.45,
+    "pixels": 2.5,
+    "color": "#e6dcc2",
+    "distance": 150,
+    "heights": [-0.5, 1.7],
+    "rows": 5,
+    "clusters": [
+      { "bearing": 66, "wide": 16, "share": 0.18 },
+      { "bearing": 88, "wide": 24, "share": 0.4 },
+      { "bearing": 112, "wide": 14, "share": 0.22 },
+      { "bearing": 34, "wide": 9, "share": 0.08 },
+      { "bearing": 146, "wide": 12, "share": 0.12 }
+    ]
+  }
+}

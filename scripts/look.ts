@@ -77,12 +77,22 @@ const SPOTS: Record<string, string> = {
   'fuel-door-open': '-2,15,0,-90',
   'fuel-out': '-2,15,0,90',
   'fuel-corner': '-15,30,0,-50',
+  'sign-fan': '6.2,28,0,90,-8',
+  'sign-fan-inlet': '3.4,29.6,0,8,-14',
+  'sign-fan-exhaust': '6.4,2.4,0,95,-6',
+  'sign-pump': '25.9,10.3,0,4,-34',
+  'sign-pumps': '23,10.4,0,-90,-20',
+  'sign-feeder': '10.6,12,4,90,-20',
+  'sign-turbine': '34.6,13.6,4,-78,-14',
+  'sign-smoke': '-13,19,0,-38,30',
+  'sign-town': '50,15,0,-90,3',
+  'sign-town-gate': '66,6,0,-100,4',
   'strip-north': '22,-10,0,180',
   'strip-south': '22,40,0,0',
 };
 const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
-const EMPTY = /^(control|safe|pump|electrical|turbine|steam|gate|strip)-/;
+const EMPTY = /^(control|safe|pump|electrical|turbine|steam|gate|strip|sign)-/;
 // In the last two the station has no power, and in the very last its batteries are flat too.
 const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies', crowd: '&crowd', dark: '&dark', flat: '&dark=0' };
 const LIMITS = { calls: 100, triangles: 100_000 };

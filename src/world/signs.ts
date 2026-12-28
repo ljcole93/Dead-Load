@@ -1,0 +1,106 @@
+// What the signs you can see should be doing, worked out from what the plant
+// reads. It only listens, and draws nothing itself.
+import plant from '../data/plant.json' with { type: 'json' };
+import data from '../data/signs.json' with { type: 'json' };
+import sounds from '../data/sounds.json' with { type: 'json' };
+import { nextRandom } from '../sim/rng.ts';
+import type { Readings } from '../sim/plant.ts';
+
+export type Mover = keyof typeof data.movers;
+export const MOVERS = Object.keys(data.movers) as Mover[];
+
+const share = (value: number): number => Math.min(1, Math.max(0, value));
+
+/** How fast each machine is going: 0 is stopped and 1 full speed. Only the turbine can pass it. */
+export type Speeds = Record<Mover, number>;
+
+const each = <T>(value: (name: Mover) => T): Record<Mover, T> => Object.fromEntries(MOVERS.map((name) => [name, value(name)])) as Record<Mover, T>;
+
+/** Where everything settles, if nothing changes. */
+export const speedsNow = ({ running, turbineSpeed }: Readings): Speeds => each((name) => (name === 'turbine' ? Math.max(0, turbineSpeed) : Number(running[name])));
+
+/** A machine takes a moment to run up and longer to run down, as its sound does. The turbine is where the plant has it. */
+export function stepSpeeds(speeds: Speeds, now: Readings, seconds: number): Speeds {
+  const target = speedsNow(now);
+  return each((name) => {
+    if (name === 'turbine') return target.turbine;
+    return target[name] > speeds[name] ? Math.min(1, speeds[name] + seconds / sounds.runUpSeconds) : Math.max(target[name], speeds[name] - seconds / sounds.runDownSeconds);
+  });
+}
+
+/** How far round each shaft is, in radians. */
+export type Angles = Record<Mover, number>;
+
+export const AT_REST: Angles = each(() => 0);
+
+export function stepAngles(angles: Angles, speeds: Speeds, seconds: number): Angles {
+  return each((name) => {
+    const { turns } = data.movers[name] as { turns?: { revsPerSecond: number } };
+    return (angles[name] + (turns?.revsPerSecond ?? 0) * speeds[name] * seconds * Math.PI * 2) % (Math.PI * 2);
+  });
+}
+
+/** How far a machine trembles, in metres. A worn one shakes more, and a stopped one not at all. */
+export const shakeMetres = (speed: number, wear: number): number => share(speed) * (data.shake.running + data.shake.worn * share(wear));
+
+/** Which way a shaking machine is off its place at this moment, each way from -1 to 1. No two shake in step. */
+export function jitter(seconds: number, which: number): [number, number, number] {
+  const [x, y, z] = data.shake.hz.map((hz, i) => Math.sin(Math.PI * 2 * hz * seconds + which * 2.4 + i * 1.7));
+  return [x!, y!, z!];
+}
+
+export interface Smoke {
+  /** Puffs a second from the stack. */
+  perSecond: number;
+  size: [number, number];
+  color: [number, number, number];
+  opacity: number;
+}
+
+/** What comes out of the stack. Without a fire there is nothing. */
+export function smokeFrom({ fireLit, smoke }: Readings): Smoke {
+  const { clean, thick, cleanBelow, thickAt } = data.smoke;
+  const dark = share((smoke - cleanBelow) / (thickAt - cleanBelow));
+  const between = (a: number, b: number) => a + (b - a) * dark;
+  return {
+    perSecond: fireLit ? between(clean.perSecond, thick.perSecond) : 0,
+    size: [between(clean.size[0]!, thick.size[0]!), between(clean.size[1]!, thick.size[1]!)],
+    color: [between(clean.color[0]!, thick.color[0]!), between(clean.color[1]!, thick.color[1]!), between(clean.color[2]!, thick.color[2]!)],
+    opacity: between(clean.opacity, thick.opacity),
+  };
+}
+
+export interface TownLight {
+  /** Degrees clockwise from north. */
+  bearing: number;
+  /** Degrees up from level with the eye. */
+  height: number;
+}
+
+/** Every light the town has, in the order they come on. It is the same town every time. */
+export const TOWN: readonly TownLight[] = (() => {
+  const { seed, lights, heights, rows, clusters } = data.town;
+  let state = seed;
+  const random = () => {
+    const next = nextRandom(state);
+    state = next.state;
+    return next.value;
+  };
+  const [low, high] = heights as [number, number];
+  return Array.from({ length: lights }, () => {
+    let pick = random();
+    const cluster = clusters.find((c) => (pick -= c.share) < 0) ?? clusters[0]!;
+    // Thick in the middle of its part of town, and in streets one over another.
+    const bearing = cluster.bearing + ((random() + random() - 1) * cluster.wide) / 2;
+    const row = Math.floor(random() * random() * rows);
+    return { bearing, height: low + ((row + random() * 0.35) / rows) * (high - low) };
+  });
+})();
+
+/** How many lights are lit, and how brightly, from 0 to 1. None without power to the town. */
+export function townLit({ townPower }: Readings): { lights: number; brightness: number } {
+  if (townPower <= 0) return { lights: 0, brightness: 0 };
+  const { lights, leastLit, leastBright } = data.town;
+  const got = share(townPower / (1 - plant.stationUse));
+  return { lights: Math.round(leastLit + (lights - leastLit) * got), brightness: leastBright + (1 - leastBright) * got };
+}

@@ -265,12 +265,21 @@ Starting numbers, to be tuned:
 - The drain passes twice a full feedwater flow, so it beats the pumps, and takes
   the drum from normal to the low trip in about half a minute.
 
-### 14. Signs you can see
+### 14. Signs you can see (done)
 - Check: phone.
 - Safety valve steam (built, in the new look), stack smoke, turning shafts and shaking machines. The
   town's lights come on along the horizon as you send power.
 - **Done when:** you can tell what is wrong by looking, and it still runs at 30
   frames a second or better.
+- Signs follow readings only, and are only in the new look. Their numbers are in
+  src/data/signs.json.
+- Shafts go round far slower than a real one would, so the eye can follow them.
+  Each has a pale key. The guard over the turbine's coupling is gone, as is the
+  one on each feed pump, and each fan has a wheel to see in its inlet.
+- Shafts and shaking machines are moved by the graphics chip where they are, so
+  they cost no extra draw calls. They cast no moving shadows.
+- The town is to the east, past the gate. It only shows from the yards.
+- The fog hides only a little of the smoke, or a dark plume would be lost.
 
 ### 15. Signs you can hear (done)
 - Check: phone.
