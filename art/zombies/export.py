@@ -1,6 +1,5 @@
-"""Step 7: bones, two animations and two pictures, in one small file."""
+"""Step 7: the body, its bones and its animations in one small file, and the pictures of each look beside it."""
 
-import io
 import json
 import math
 import os
@@ -10,9 +9,10 @@ import numpy as np
 from mathutils import Vector
 from PIL import Image
 
-from places import OUT, WORK
+from places import MODEL, PICTURES, WORK
 from detail import tri, vertex_normals
 from light import bary, nearest, tree
+from looks import LOOKS
 from moves import CLIPS, J
 from shape import BONES, NAMES, smooth
 
@@ -187,7 +187,7 @@ def main():
         kids = [k for k in range(len(NAMES)) if PARENT[k] == i]
         if kids:
             nodes[i]['children'] = kids
-    nodes += [{'name': 'zombie-stoker', 'mesh': 0, 'skin': 0}, {'name': 'rig', 'children': [0, len(NAMES)]}]
+    nodes += [{'name': 'zombie', 'mesh': 0, 'skin': 0}, {'name': 'rig', 'children': [0, len(NAMES)]}]
     clips = []
     for name, (f, long_, count) in CLIPS.items():
         poses = [f(k / count) for k in range(count)]
@@ -208,37 +208,16 @@ def main():
             track(i, 'rotation', add(np.round(np.array(qs) * 32767).astype(np.int16), 'VEC4', norm=True))
         track(0, 'translation', add(np.array([up(J['hips'] + base + p.lift) for p in poses]).astype('f'), 'VEC3'))
         clips.append({'name': name, 'channels': ch, 'samplers': sa})
-    images = []
-    for f, q in (('color.png', COLOR_QUALITY), ('normal.png', NORMAL_QUALITY)):
-        o = io.BytesIO()
-        Image.open(f'{WORK}/{f}').save(o, 'WEBP', quality=q, method=6)
-        while len(blob) % 4:
-            blob.append(0)
-        views.append({'buffer': 0, 'byteOffset': len(blob), 'byteLength': o.tell()})
-        blob.extend(o.getvalue())
-        images.append({'bufferView': len(views) - 1, 'mimeType': 'image/webp', 'name': f[:-4]})
     doc = {
-        'asset': {'version': '2.0', 'generator': 'art/stoker'},
-        'extensionsUsed': ['EXT_texture_webp', 'KHR_mesh_quantization'],
-        'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization'],
+        'asset': {'version': '2.0', 'generator': 'art/zombies'},
+        'extensionsUsed': ['KHR_mesh_quantization'],
+        'extensionsRequired': ['KHR_mesh_quantization'],
         'scene': 0,
         'scenes': [{'nodes': [len(NAMES) + 1]}],
         'nodes': nodes,
-        'meshes': [{'name': 'zombie-stoker', 'primitives': [{'attributes': at, 'indices': idx, 'material': 0}]}],
+        'meshes': [{'name': 'zombie', 'primitives': [{'attributes': at, 'indices': idx, 'material': 0}]}],
         'skins': [{'joints': list(range(len(NAMES))), 'inverseBindMatrices': inv, 'skeleton': 0}],
-        'materials': [
-            {
-                'name': 'skin',
-                'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': 0.85},
-                'normalTexture': {'index': 1},
-            }
-        ],
-        'textures': [
-            {'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': 0}}},
-            {'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': 1}}},
-        ],
-        'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}],
-        'images': images,
+        'materials': [{'name': 'skin'}],
         'animations': clips,
         'accessors': acc,
         'bufferViews': views,
@@ -249,11 +228,16 @@ def main():
     doc['buffers'][0]['byteLength'] = len(blob)
     js = json.dumps(doc, separators=(',', ':')).encode()
     js += b' ' * (-len(js) % 4)
-    open(OUT, 'wb').write(
+    open(MODEL, 'wb').write(
         struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(blob))
         + struct.pack('<II', len(js), 0x4E4F534A)
         + js
         + struct.pack('<II', len(blob), 0x004E4942)
         + blob
     )
-    print(f'{len(fs)} triangles, {len(src)} vertices, {len(NAMES)} bones, {os.path.getsize(OUT):,} bytes')
+    print(f'{len(fs)} triangles, {len(src)} vertices, {len(NAMES)} bones, {os.path.getsize(MODEL):,} bytes')
+    for name in LOOKS:
+        for part, quality in (('', COLOR_QUALITY), ('-bumps', NORMAL_QUALITY)):
+            to = os.path.join(PICTURES, f'zombie-{name}{part}.webp')
+            Image.open(f'{WORK}/{name}{part}.png').save(to, 'WEBP', quality=quality, method=6)
+            print(f'{os.path.basename(to)}: {os.path.getsize(to):,} bytes')

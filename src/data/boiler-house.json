@@ -29,12 +29,16 @@
     { "x": 8.66, "z": 9.95, "along": "z", "length": 0.8 },
     { "x": 1.84, "z": 20.2, "along": "z", "length": 0.8 }
   ],
-  "zombieTint": 1.7,
-  "zombiePictureTint": 2,
+  "zombieTint": 2,
+  "zombieBlendSeconds": 0.7,
   "zombies": [
-    { "model": "stoker", "x": 10.6, "z": 11, "height": 0, "facingDegrees": 200, "tall": 1.72, "moves": "Idle" },
-    { "model": "chubby", "x": 10.2, "z": 21.5, "height": 0, "facingDegrees": 155, "tall": 1.78, "moves": "Walk" },
-    { "model": "arm", "x": 8.2, "z": 13.3, "height": 0, "facingDegrees": 215, "tall": 1.7, "moves": "Walk" },
-    { "model": "ribcage", "x": 6.6, "z": 11.4, "height": 8, "facingDegrees": 10, "tall": 1.74, "moves": "Idle" }
+    { "look": "stoker", "x": 10.6, "z": 11, "height": 0, "facingDegrees": 200, "tall": 1.72, "wide": 1, "pace": 0.55,
+      "habits": [{ "moves": "Idle", "times": 2 }, { "moves": "Listen", "times": 1 }] },
+    { "look": "fitter", "x": 10.2, "z": 21.5, "height": 0, "facingDegrees": 155, "tall": 1.8, "wide": 1.06, "pace": 0.6,
+      "habits": [{ "moves": "Walk", "times": 4 }, { "moves": "Idle", "times": 1 }] },
+    { "look": "ashman", "x": 8.2, "z": 13.3, "height": 0, "facingDegrees": 215, "tall": 1.7, "wide": 0.96, "pace": 0.5,
+      "habits": [{ "moves": "Drag", "times": 4 }, { "moves": "Listen", "times": 1 }] },
+    { "look": "yardman", "x": 0.98, "z": 17.4, "height": 0, "facingDegrees": 270, "tall": 1.77, "wide": 1.02, "pace": 0.7,
+      "habits": [{ "moves": "Pound", "times": 5 }, { "moves": "Idle", "times": 1 }] }
   ]
 }

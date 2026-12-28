@@ -1,4 +1,4 @@
-"""Step 6: paints the detailed shape, and keeps it as two pictures for the light one."""
+"""Step 6: paints the detailed shape, and keeps each look as two pictures for the light one."""
 
 import numpy as np
 from mathutils import Vector
@@ -7,6 +7,7 @@ from PIL import Image
 from places import WORK
 from detail import tri, vertex_normals
 from light import bary, tree
+from looks import LOOKS
 from paint import paint_boots, paint_cloth, paint_skin
 
 SIZE = 1024
@@ -57,7 +58,7 @@ def raster(uv):
     return face, w
 
 
-def main():
+def main(only=None):
     d = np.load(f'{WORK}/low.npz')
     co, fs, who = d['co'], d['fs'], d['who']
     names = list(d['names'])
@@ -109,10 +110,9 @@ def main():
         'teeth': 0.006,
         'boots': 0.018,
     }
-    color = np.zeros((len(P), 3))
-    height = np.zeros(len(P))
-    normal = np.zeros((len(P), 3))
+    bare = np.zeros((len(P), 3))
     W_ = who[F]
+    parts = []
     cavs = {k: cavity(*high[k]) for k in ('cloth', 'body', 'boots')}
     norms = {k: vertex_normals(*v) for k, v in high.items()}
     for i, name in enumerate(names):
@@ -137,20 +137,16 @@ def main():
         lerp = lambda a: (a[tri_] * (b3[:, :, None] if a.ndim > 1 else b3)).sum(1)
         nn = lerp(norms[src[name]])
         nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-9)[:, None]
+        bare[k] = nn
         if name in ('shirt', 'collar', 'trousers'):
-            c, hh = paint_cloth(hit, lerp(h['grest']), nn, h['gzone'][tri_[np.arange(len(k)), b3.argmax(1)]], [lerp(x) for x in cavs['cloth']])
+            zone = h['gzone'][tri_[np.arange(len(k)), b3.argmax(1)]]
+            parts.append((k, paint_cloth, (hit, lerp(h['grest']), nn, zone, [lerp(x) for x in cavs['cloth']])))
         elif name == 'boots':
-            c, hh = paint_boots(hit, nn, None)
+            parts.append((k, paint_boots, (hit, nn, None)))
         else:
             kind = np.full(len(k), {'eyes': 1, 'teeth': 2}.get(name, 0))
-            c, hh = paint_skin(hit, lerp(h['straight']), nn, kind, [lerp(x) for x in cavs['body']], mouth, bend)
-            nn[mouth] = n[mouth]
-        color[k] = c
-        height[k] = hh
-        normal[k] = nn
-    # fine bumps, from how the height changes across the picture
-    H = np.zeros((R, R))
-    H[m] = height
+            parts.append((k, paint_skin, (hit, lerp(h['straight']), nn, kind, [lerp(x) for x in cavs['body']], mouth, bend)))
+            bare[k[mouth]] = n[mouth]
     L = np.full((R, R), -1)
     L[m] = piece[F]
     e1, e2 = co[fs[:, 1]] - co[fs[:, 0]], co[fs[:, 2]] - co[fs[:, 0]]
@@ -164,25 +160,10 @@ def main():
     det = (np.cross(e1, e2) * N).sum(1)
     gu, gv = T / det[:, None], Bt / det[:, None]  # how u and v change per meter over the surface
 
-    def slope(axis):
-        a, b = np.roll(H, -1, axis), np.roll(H, 1, axis)
-        la, lb = np.roll(L, -1, axis) == L, np.roll(L, 1, axis) == L
-        return ((np.where(la, a, H) - np.where(lb, b, H)) / np.maximum(la.astype(int) + lb, 1))[m] * R
-
-    grad = gu * slope(1)[:, None] + gv * slope(0)[:, None]
-    long_ = np.linalg.norm(grad, axis=1)
-    grad *= np.minimum(1, 1.1 / np.maximum(long_, 1e-9))[:, None]
-    normal = normal - grad
-    normal /= np.linalg.norm(normal, axis=1)[:, None]
     scale = 1 / np.sqrt(np.maximum((T * T).sum(1), (Bt * Bt).sum(1)))
     M = np.stack([T * scale[:, None], Bt * scale[:, None], N], 2)
     bad = abs(np.linalg.det(M)) < 1e-3
     M[bad] = np.eye(3)
-    t = np.linalg.solve(M, normal[:, :, None])[:, :, 0]
-    t[bad] = (0, 0, 1)
-    t[:, 1] *= -1
-    t[:, 2] = np.maximum(t[:, 2], 0.12)
-    t /= np.linalg.norm(t, axis=1)[:, None]
 
     def picture(v, size, fill, unit=False):
         im = np.zeros((R, R, 3))
@@ -208,5 +189,33 @@ def main():
             im = im * 0.5 + 0.5
         return Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8))
 
-    picture(color, SIZE, (0.25, 0.26, 0.27)).save(f'{WORK}/color.png')
-    picture(t, SIZE // 2, (0, 0, 1), True).save(f'{WORK}/normal.png')
+    def draw(name):
+        color = np.zeros((len(P), 3))
+        H = np.zeros((R, R))
+        height = np.zeros(len(P))
+        for k, paint, seen in parts:
+            color[k], height[k] = paint(LOOKS[name], *seen)
+        H[m] = height
+
+        # Fine bumps, from how the height changes across the picture.
+        def slope(axis):
+            a, b = np.roll(H, -1, axis), np.roll(H, 1, axis)
+            la, lb = np.roll(L, -1, axis) == L, np.roll(L, 1, axis) == L
+            return ((np.where(la, a, H) - np.where(lb, b, H)) / np.maximum(la.astype(int) + lb, 1))[m] * R
+
+        grad = gu * slope(1)[:, None] + gv * slope(0)[:, None]
+        long_ = np.linalg.norm(grad, axis=1)
+        grad *= np.minimum(1, 1.1 / np.maximum(long_, 1e-9))[:, None]
+        normal = bare - grad
+        normal /= np.linalg.norm(normal, axis=1)[:, None]
+        t = np.linalg.solve(M, normal[:, :, None])[:, :, 0]
+        t[bad] = (0, 0, 1)
+        t[:, 1] *= -1
+        t[:, 2] = np.maximum(t[:, 2], 0.12)
+        t /= np.linalg.norm(t, axis=1)[:, None]
+
+        picture(color, SIZE, (0.25, 0.26, 0.27)).save(f'{WORK}/{name}.png')
+        picture(t, SIZE // 2, (0, 0, 1), True).save(f'{WORK}/{name}-bumps.png')
+
+    for name in only or LOOKS:
+        draw(name)

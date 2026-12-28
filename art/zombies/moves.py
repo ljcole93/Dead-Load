@@ -1,4 +1,4 @@
-"""How he stands and how he walks. The game plays both at about half this speed."""
+"""How the dead move. The game plays all of it slower than this, by an amount for each of them."""
 
 import json
 import math
@@ -147,5 +147,83 @@ def walk(t):
     return p
 
 
+def drag(t):
+    """Bent over and twisted, hauling a dead leg along behind, one arm out and the other hanging."""
+    p = Pose()
+    haul = wave(t, -0.06)
+    p.lift = np.array([0.045 + 0.030 * wave(t, 0.02), -0.02, -0.105 + 0.022 * wave(t, 0.30) - 0.008 * wave(t, 0.1, 2)])
+    p.local['hips'] = turn(13 + 2 * haul, 7 - 5 * wave(t, 0.02), -14 + 6 * wave(t, 0.28))
+    p.local['belly'] = turn(13 + 3 * haul, 4 + 3 * haul, -5)
+    p.local['chest'] = turn(13 + 4 * haul, 6 + 3 * haul, -8 - 4 * wave(t, 0.28))
+    p.local['neck'] = turn(-3 + 2 * haul, -7 + 3 * wave(t, 0.1), 9)
+    p.local['head'] = turn(-23 - 3 * haul, -13 + 4 * wave(t, 0.06), 11 + 3 * wave(t, 0.2))
+    p.local['jaw'] = turn(9 + 4 * wave(t, 0.2))
+    p.local['collarL'] = turn(0, -8 + 3 * haul, -14)
+    p.local['collarR'] = turn(0, 15, 4)
+    g = wave(t, 0.1)
+    p.arm('L', (0.24, -0.90 + 0.05 * g, -0.42 + 0.10 * g), (0.05, -0.93, 0.16 + 0.12 * g), (-14 + 12 * wave(t, 0.4), 0, 5), 25)
+    g = wave(t, -0.2)  # dead weight, a beat behind the rest of him
+    p.arm('R', (-0.16 + 0.05 * g, -0.10 - 0.10 * g, -1), (-0.05 + 0.10 * g, -0.12 - 0.17 * g, -1), (6 + 6 * g, 0, 0), -8)
+    # The good leg takes a short step, then the other is pulled up to it with its toes turned out.
+    u = t % 1
+    step = ease(u / 0.36) if u < 0.36 else 1 - ease((u - 0.36) / 0.64)
+    up = 0.060 * math.sin(math.pi * u / 0.36) if u < 0.36 else 0
+    p.leg('L', (0.135, 0.13 - 0.30 * step, J['footL'][2] + up), 12 * (1 - u / 0.2) if u < 0.2 else 0, 8, 0.2)
+    pull = ease((u - 0.40) / 0.42) if u < 0.86 else 1 - (u - 0.86) / 0.14
+    p.leg('R', (-0.175, 0.33 - 0.13 * pull, J['footR'][2] + 0.022), 24, -62, 0.75)
+    return p
+
+
+def listen(t):
+    """Droops as if asleep on its feet. Something wakes it: the head comes up, looks one way, then the other."""
+    p = Pose()
+    awake = ease((t - 0.20) / 0.035) - ease((t - 0.86) / 0.12)
+    look = ease((t - 0.27) / 0.07) - 1.9 * ease((t - 0.52) / 0.06) + 0.9 * ease((t - 0.84) / 0.12)
+    start = math.exp(-(((t - 0.225) / 0.016) ** 2)) + 0.6 * math.exp(-(((t - 0.545) / 0.016) ** 2))
+    breath = wave(t, 0.1, 3)
+    sway = wave(t)
+    p.lift = np.array([0.018 * sway - 0.006, 0.012 * (1 - awake), -0.028 + 0.012 * awake - 0.002 * breath])
+    p.local['hips'] = turn(4 - 2 * awake, -2 * sway, -5 + 5 * look)
+    p.local['belly'] = turn(9 - 6 * awake + breath, 2 + sway, 2 + 4 * look)
+    p.local['chest'] = turn(13 - 9 * awake + 1.4 * breath - 3 * start, 3 + 1.4 * sway, 4 + 7 * look)
+    p.local['neck'] = turn(24 - 21 * awake - 4 * start, 6 - 5 * awake, 12 * look)
+    p.local['head'] = turn(17 - 25 * awake - 7 * start, 11 - 4 * awake + 7 * look, 26 * look)
+    p.local['jaw'] = turn(9 - 5 * awake + 7 * start + breath)
+    p.local['collarL'] = turn(0, 4 - 9 * awake - 5 * start, -3)
+    p.local['collarR'] = turn(0, -4 + 9 * awake + 5 * start, 3)
+    p.arm('L', (0.30 + 0.10 * awake, -0.16, -1), (0.10 + 0.08 * awake, -0.28 - 0.38 * awake, -1 + 0.12 * awake), (-3 - 10 * start, 0, 4), 10)
+    p.arm('R', (-0.28 - 0.10 * awake, -0.10, -1), (-0.10 - 0.10 * awake, -0.20 - 0.24 * awake, -1), (-2 - 10 * start, 0, -4), -12)
+    p.leg('L', (0.185, -0.045, J['footL'][2]), out=12)
+    p.leg('R', (-0.180, 0.045, J['footR'][2]), out=-20, knee_out=0.25)
+    return p
+
+
+def pound(t):
+    """Leans at a wall or a door and beats on it, one slow arm after the other."""
+    p = Pose()
+
+    def blow(at):
+        u = (t - at) % 1  # hangs back, falls fast, then slides off
+        return ease(u / 0.10) if u < 0.10 else 1 - ease((u - 0.16) / 0.62)
+
+    left, right = blow(0.16), blow(0.60)
+    both = left + right
+    p.lift = np.array([0.022 * (left - right), -0.055 - 0.030 * both, -0.050 - 0.008 * both])
+    p.local['hips'] = turn(7 + 2 * both, 0, 5 * (right - left))
+    p.local['belly'] = turn(5 + 4 * both, 3 * (right - left), 4 * (right - left))
+    p.local['chest'] = turn(2 + 7 * both, 4 * (right - left), 9 * (right - left))
+    p.local['neck'] = turn(5 + 4 * both, 5 + 2 * wave(t, 0.2), -3 * (right - left))
+    p.local['head'] = turn(-6 + 9 * both, 8 * (left - right) + 4, 6 * (left - right))
+    p.local['jaw'] = turn(6 + 6 * both)
+    for s, k, hit in (('L', 1, left), ('R', -1, right)):
+        p.local['collar' + s] = turn(0, -k * (20 - 14 * hit), -k * (4 + 8 * hit))
+        upper = np.array([k * 0.50, -0.62, 0.42]) * (1 - hit) + np.array([k * 0.26, -0.97, -0.10]) * hit
+        lower = np.array([k * 0.02, -0.26, 0.96]) * (1 - hit) + np.array([-k * 0.10, -0.80, 0.52]) * hit
+        p.arm(s, upper, lower, (-30 + 22 * hit, 0, 0), k * 20)
+    p.leg('L', (0.150, -0.150, J['footL'][2]), out=10)
+    p.leg('R', (-0.165, 0.170, J['footR'][2] + 0.012), 10, -22, 0.25)
+    return p
+
+
 # Each one's poses, how many seconds it lasts, and how many poses to keep.
-CLIPS = {'Idle': (idle, 2.4, 24), 'Walk': (walk, 1.45, 20)}
+CLIPS = {'Idle': (idle, 2.4, 24), 'Walk': (walk, 1.45, 20), 'Drag': (drag, 1.7, 22), 'Listen': (listen, 5.2, 44), 'Pound': (pound, 1.7, 24)}
