@@ -59,6 +59,8 @@ export interface Yards {
   tall: Group;
   /** All of it that never moves, in a few large parts, to leave out what is off the screen. */
   still: Mesh[];
+  /** Those of them that stand along one end of the building only. */
+  flank: Record<'west' | 'east', Mesh[]>;
   /** Leans a fence section into the station, in radians, or takes it away. */
   stand(section: number, tilt: number, gone?: boolean): void;
 }
@@ -120,7 +122,7 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
     paint: lamps.paint(new MeshStandardMaterial({ map: wornPaint(finishes.plateMetres), roughness: 0.6, metalness: 0.15, vertexColors: true }), room),
     chips: lamps.paint(new MeshLambertMaterial({ map: chips, vertexColors: true }), room),
     // Soaked wood shines a little, which tells it from dry in any light.
-    wet: lamps.paint(new MeshStandardMaterial({ map: chips, roughness: 0.28, metalness: 0.1, vertexColors: true }), room),
+    wet: lamps.paint(new MeshStandardMaterial({ map: chips, roughness: 0.45, metalness: 0.45, vertexColors: true }), room),
     water: lamps.paint(new MeshStandardMaterial({ roughness: 0.08, metalness: 0.6, vertexColors: true }), room),
     dial: lamps.paint(new MeshLambertMaterial({ map: plates(yards.plates), vertexColors: true }), room),
   };
@@ -309,8 +311,11 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
   // The yard lamps' posts, and the fence lights'.
   const posts = [...SOLIDS.filter((s) => s.kind === 'pillar'), ...EQUIPMENT.filter((e) => e.name === 'Fence light' && e.bottom === 0)].filter((s) => outdoors(s.minX, s.minZ));
   for (const post of SOLIDS.filter((s) => s.kind === 'pillar' && outdoors(s.minX, s.minZ))) {
-    stand('Lamp post', (post.minX + post.maxX) / 2, 0, (post.minZ + post.maxZ) / 2);
-    dark.push(skirt(post, 0.016, 0.3, finishes.contactDark));
+    const [x, z] = [(post.minX + post.maxX) / 2, (post.minZ + post.maxZ) / 2];
+    // It casts no shadow: its own lamp sits on its top, and would throw a disc round its foot.
+    stand('Lamp post', x, 0, z, 0, false);
+    // Dark round the post's own foot, not the whole of the cell it stands in.
+    dark.push(skirt({ minX: x - 0.1, maxX: x + 0.1, minZ: z - 0.1, maxZ: z + 0.1 }, 0.016, 0.25, finishes.contactDark));
   }
   // Over each lamp its hood. One that isn't on top of its post is held out from
   // it, or from the wall, on an arm.
@@ -345,13 +350,16 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
   const group = new Group();
   const tall = new Group();
   const still: Mesh[] = [];
-  for (const { paint, tall: over, list } of shapes.values()) {
+  const flank: Yards['flank'] = { west: [], east: [] };
+  for (const [key, { paint, tall: over, list }] of shapes) {
     const mesh = new Mesh(room.store(mergeGeometries(list), paint === 'paint' || paint === 'dial'), paints[paint]);
     mesh.receiveShadow = true;
     // Drawn before the plain look, which these mostly hide.
     mesh.renderOrder = -1;
     (over ? tall : group).add(mesh);
     still.push(mesh);
+    const end = key.split(' ')[0];
+    if (end === 'west' || end === 'east') flank[end].push(mesh);
   }
   const soot = new Mesh(mergeGeometries(dark), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, ...ahead(2) }));
   soot.renderOrder = 1;
@@ -409,6 +417,7 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
     group,
     tall,
     still,
+    flank,
     stand(section, tilt, gone = false) {
       fence.setMatrixAt(section, sectionMatrix(sections[section]!, tilt, gone));
       fence.instanceMatrix.needsUpdate = true;

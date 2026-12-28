@@ -1,7 +1,7 @@
 import { BoxGeometry, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { expect, test } from 'vitest';
 import type { Door } from '../../src/world/doors.ts';
-import { cellsOf, IN_WALL, leafSeen, openings, seenThrough } from '../../src/world/doorway.ts';
+import { cellsOf, IN_WALL, leafSeen, openings, screened, seenThrough } from '../../src/world/doorway.ts';
 import { STATION } from '../../src/world/layout.ts';
 import { CONTROL_ROOM, HALLS, type HallName, within } from '../../src/world/rooms.ts';
 import type { Place } from '../../src/world/sight.ts';
@@ -123,4 +123,28 @@ test('a door’s leaf is drawn from a side it can be seen from, and left out oth
   // From within a room, its own doors.
   expect(leafSeen(everything, { x: 37, y: 1.7, z: 15 }, east, open)).toBe(true);
   expect(leafSeen(new Set(), gateYard, east, open)).toBe(false);
+});
+
+test('the yard left out from beside the building can’t be seen from there', () => {
+  const doors = DOORS.map(() => ({ open: true, amount: 1 }));
+  let state = 11;
+  const random = (low: number, high: number) => {
+    const next = nextRandom(state);
+    state = next.state;
+    return low + next.value * (high - low);
+  };
+  let checked = 0;
+  for (let n = 0; n < 4000; n++) {
+    const eye = { x: n % 2 ? random(46, 50) : random(-5, -1), y: 1.7, z: random(-1, 31) };
+    const side = screened(eye);
+    if (!side) continue;
+    for (let m = 0; m < 20; m++) {
+      const at = { x: side === 'west' ? random(-16, -1.01) : random(46.01, 72), y: random(0, WALL_HEIGHT), z: random(-12, 42) };
+      expect(hidden(eye, at, doors), `${JSON.stringify(at)} from ${JSON.stringify(eye)}`).toBe(true);
+      checked++;
+    }
+  }
+  expect(checked).toBeGreaterThan(20000);
+  expect(screened({ x: 70, y: 1.7, z: 15 })).toBeUndefined();
+  expect(screened({ x: 47, y: 1.7, z: 30 })).toBeUndefined();
 });

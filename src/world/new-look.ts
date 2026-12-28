@@ -14,7 +14,7 @@ import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import { buildControlRoom } from './control-room.ts';
 import type { Door, Doorway } from './doors.ts';
-import { cellsOf, IN_WALL, leafSeen, openings, seenThrough } from './doorway.ts';
+import { cellsOf, IN_WALL, leafSeen, openings, screened, seenThrough } from './doorway.ts';
 import { lightFrom } from './emergency.ts';
 import { buildHall, loadKit } from './hall.ts';
 import { createLamps } from './lamps.ts';
@@ -155,6 +155,8 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       // The boiler house has no roof.
       yards.tall.visible = seen.has('open') || seen.has('boiler');
       for (const { part, box } of still) part.visible = view.intersectsBox(box);
+      const hidden = screened(eye);
+      if (hidden) for (const mesh of yards.flank[hidden]) mesh.visible = false;
     },
     burn: (burning) => lamps.burn(burning),
   };

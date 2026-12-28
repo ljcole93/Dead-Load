@@ -4,7 +4,7 @@
 import { BufferAttribute, type BufferGeometry, DynamicDrawUsage, type Mesh } from 'three';
 import type { Door } from './doors.ts';
 import { STATION } from './layout.ts';
-import { CONTROL_ROOM, HALLS, type HallName, type Box, within } from './rooms.ts';
+import { BUILDING, CONTROL_ROOM, HALLS, type HallName, type Box, within } from './rooms.ts';
 import { doorSeen, type Place, SIDES, WINDOWS } from './sight.ts';
 
 const { CELL, DOORS } = STATION;
@@ -137,6 +137,21 @@ export function leafSeen(seen: ReadonlySet<Place>, eye: Spot, door: number, door
     }
     return seen.has(side) && (within(area(side)!, eye.x, eye.y, eye.z, IN_WALL) || seenThrough(eye, side, openings(side, doors))(leaf));
   });
+}
+
+/** How near the building, and how far in from its corners, an eye is when it can see nothing past it. */
+const CLOSE = 4;
+const IN_FROM_CORNERS = 3;
+
+/**
+ * The yard that the building hides altogether, below the tops of its walls,
+ * from an eye close against the other side of it.
+ */
+export function screened(eye: Spot): 'west' | 'east' | undefined {
+  if (eye.z < BUILDING.minZ + IN_FROM_CORNERS || eye.z > BUILDING.maxZ - IN_FROM_CORNERS || eye.y > STATION.WALL_HEIGHT) return undefined;
+  if (eye.x > BUILDING.maxX && eye.x <= BUILDING.maxX + CLOSE) return 'west';
+  if (eye.x < BUILDING.minX && eye.x >= BUILDING.minX - CLOSE) return 'east';
+  return undefined;
 }
 
 // Metres across and up.

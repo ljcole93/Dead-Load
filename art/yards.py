@@ -19,10 +19,10 @@ from parts import DARK, EAST, KERB, MOTOR, NORTH, PIPE, ROOT, SOUTH, STEEL, UP, 
 from shapes import Model
 
 # The fuel is waste wood: broken pallets, offcuts and chips. Wet wood is darker.
-DRY = (0.23, 0.165, 0.095)
-DRY_PALE = (0.34, 0.265, 0.17)
-WET = (0.070, 0.052, 0.035)
-WET_PALE = (0.115, 0.090, 0.062)
+DRY = (0.33, 0.24, 0.14)
+DRY_PALE = (0.46, 0.37, 0.25)
+WET = (0.140, 0.090, 0.046)
+WET_PALE = (0.215, 0.145, 0.078)
 CONCRETE = (0.30, 0.29, 0.27)
 BRICK = (0.20, 0.175, 0.16)
 TANK = (0.19, 0.23, 0.235)

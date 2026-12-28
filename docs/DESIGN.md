@@ -138,9 +138,14 @@ and warning amber are used only for alarms and warnings.
 Art is original or CC0, with no real brands. Textures are muted, so that lamps,
 alarms and warnings stand out. Names and sound stay original.
 
-Every room has this look, and the yards and the outside walls follow. It is on
-from the start. Until the yards are done, the hidden test menu still switches
-back to the plain look, and so does `?plain` in the address.
+Every room, both yards, the fence and the outside walls have this look. It is on
+from the start. Until the plain look is removed, the hidden test menu still
+switches back to it, and so does `?plain` in the address.
+
+Out of doors the walls are ribbed sheet on a concrete plinth, the fuel is waste
+wood in a dry pile and a darker, shining wet one, and the fence is one section
+between each two posts, so that one can be knocked down by itself. The only light
+at night is the yard lamps, the fence lights and a faint moon.
 
 A room in this look has up to three real-time lamps with shadows, which move to
 wherever the player is. All other light is worked out once and kept in the
@@ -153,7 +158,8 @@ Every room and character is made ready behind a loading screen, and the night
 waits for it. Doing it when something first comes into view stops the game for a
 moment. A room behind shut doors is not drawn at all, and nor is most of what is
 off the screen. The control room and the turbine hall see each other through the
-windows, but only while a window is in view.
+windows, but only while a window is in view. Of a room seen from outside it, only
+what could show through an open doorway or a window is drawn.
 
 A pipe or duct is painted by what it carries, the same in every room: steam,
 water, cooling water, oil, air, smoke or chemicals. All are muted.

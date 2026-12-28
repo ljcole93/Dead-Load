@@ -74,6 +74,7 @@ const SPOTS: Record<string, string> = {
   'north-strip': '22,-10,0,180',
   'south-strip': '22,40,0,0',
   'gate-out': '47,15,0,-90',
+  'fuel-piles': '-4,24.5,0,90,-10',
 };
 const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
