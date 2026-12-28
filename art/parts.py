@@ -1,0 +1,131 @@
+# What the machine scripts share: the paints, the fittings found on most machines,
+# and the step that turns a room's machines into one glTF file.
+import json
+import math
+import os
+
+import bpy
+
+from shapes import build, contact_shade, export, triangles
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Muted paint, as light in linear terms. No reds or ambers: those are alarms.
+CASING = (0.50, 0.54, 0.50)
+STEEL = (0.17, 0.185, 0.19)
+DARK = (0.055, 0.06, 0.065)
+PIPE = (0.20, 0.235, 0.21)
+LAGGING = (0.40, 0.40, 0.375)
+MOTOR = (0.10, 0.155, 0.165)
+WORN = (0.30, 0.30, 0.29)
+KERB = (0.23, 0.225, 0.21)
+CHIPS = (0.17, 0.115, 0.07)
+SOOT = (0.10, 0.095, 0.09)
+
+EAST, WEST, SOUTH, NORTH, UP = (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)
+
+
+def hatch(m, at, way, wide, tall, tint=WORN, dogs=2):
+    """A bolted access door on a wall, with hinges and clamps."""
+    x, y, z = at
+    facing_x = abs(way[0]) > 0
+    s = way[0] + way[2]
+
+    def slab(a0, a1, b0, b1, c0, c1, paint, bevel=0.0):
+        lo, hi = sorted((s * c0, s * c1))
+        if facing_x:
+            m.box((x + lo, y + b0, z + a0), (x + hi, y + b1, z + a1), paint, bevel=bevel)
+        else:
+            m.box((x + a0, y + b0, z + lo), (x + a1, y + b1, z + hi), paint, bevel=bevel)
+
+    w, h = wide / 2, tall / 2
+    slab(-w - 0.05, w + 0.05, -h - 0.05, h + 0.05, 0, 0.03, STEEL)
+    slab(-w, w, -h, h, 0.03, 0.07, tint)
+    for b in (-h * 0.6, h * 0.6):
+        slab(-w - 0.045, -w + 0.09, b - 0.02, b + 0.02, 0.07, 0.085, DARK)
+    for i in range(dogs):
+        b = -h * 0.6 + i * (h * 1.2 / max(1, dogs - 1))
+        slab(w - 0.05, w + 0.04, b - 0.015, b + 0.015, 0.07, 0.1, DARK)
+    slab(w * 0.35, w * 0.35 + 0.025, -0.07, 0.07, 0.07, 0.11, DARK)
+
+
+def flange(m, at, way, radius, tint=STEEL, bolts=8, thick=0.03, sides=14):
+    m.disc(at, way, radius, thick, tint, sides=sides)
+    if bolts:
+        face = [a + w * thick for a, w in zip(at, way)]
+        m.bolts(face, way, radius * 0.82, bolts, DARK, size=min(0.018, radius * 0.12))
+
+
+def wheel(m, at, way, radius, tint=WORN):
+    """A small handwheel on its spindle."""
+    x, y, z = at
+    ring = []
+    for i in range(11):
+        a = 2 * math.pi * i / 10
+        u, v = math.cos(a) * radius, math.sin(a) * radius
+        ring.append((x, y + u, z + v) if way[0] else ((x + u, y + v, z) if way[2] else (x + u, y, z + v)))
+    m.tube(ring, 0.011, tint, sides=5, caps=False)
+    for i in (0, 5):
+        m.tube([ring[i], ring[i + 2 if i else 3]], 0.007, tint, sides=4, caps=False)
+    m.tube([[p - w * 0.06 for p, w in zip(at, way)], at], 0.014, DARK, sides=6)
+
+
+def dial(m, at, way, radius):
+    """A round gauge face in a dark case, level with its front."""
+    m.tube([[p - w * 0.03 for p, w in zip(at, way)], at], radius * 1.12, DARK, sides=18)
+    # Which way is right for somebody looking at it.
+    right = (way[2], 0, -way[0])
+    points, uvs = [], []
+    for i in range(18):
+        a = 2 * math.pi * i / 18
+        u, v = math.cos(a), math.sin(a)
+        points.append((at[0] + way[0] * 0.002 + right[0] * u * radius, at[1] + v * radius, at[2] + way[2] * 0.002 + right[2] * u * radius))
+        uvs.append((0.5 + u / 2, 0.5 + v / 2))
+    m.face(points, (1, 1, 1), 'dial', uvs=uvs)
+
+
+def make_room(area, makers, out, loose):
+    """
+    Makes every machine that stands in one area of the map, each checked against
+    the box it has there. loose holds what isn't a machine on the map, by name.
+    """
+    with open(os.path.join(ROOT, 'src/data/map.json')) as f:
+        station = json.load(f)
+    room = next(a for a in station['areas'] if a['name'] == area)
+    models = {}
+    for e in station['equipment']:
+        if not (room['x'] <= e['x'] < room['x'] + room['w'] and room['z'] <= e['z'] < room['z'] + room['d']):
+            continue
+        w, h, d = e['w'], round(e['h'] - e['bottom'], 3), e['d']
+        # Machines of one kind and size share a model. The game finds it by this name.
+        kind = e['name'][:-2] if e['name'][-2:] in (' A', ' B') else e['name']
+        name = f'{kind} {w:g}x{h:g}x{d:g}'
+        if name not in models:
+            models[name] = (makers[e['name']](name, w, h, d, e['bottom']), (w, h, d), e['bottom'] % 4 == 0)
+    for name, make in loose.items():
+        models[name] = (make(name), None, False)
+
+    total = 0
+    for name, (m, box, _) in models.items():
+        count = triangles(m)
+        total += count
+        points = [p for f in m.faces for p in f[0]]
+        low = [min(p[i] for p in points) for i in range(3)]
+        high = [max(p[i] for p in points) for i in range(3)]
+        print(f'{name:28} {count:6} triangles')
+        if box:
+            limit = ((-box[0] / 2, box[0] / 2), (0, box[1]), (-box[2] / 2, box[2] / 2))
+            for i, axis in enumerate('xyz'):
+                if low[i] < limit[i][0] - 0.002 or high[i] > limit[i][1] + 0.002:
+                    raise SystemExit(f'{name} sticks out of its box along {axis}: {low[i]:.3f} to {high[i]:.3f}')
+    print(f'{"All models":28} {total:6} triangles')
+
+    path = os.path.join(ROOT, 'src/assets/models', out)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    shades = contact_shade([m for m, _, floor in models.values() if floor])
+    shades.update(contact_shade([m for m, _, floor in models.values() if not floor], floor=False))
+    build([m for m, _, _ in models.values()], shades)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    export(path)
+    print(f'{os.path.getsize(path) / 1e6:.2f} MB written')
+

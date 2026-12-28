@@ -1,6 +1,6 @@
-// The boiler house in the new look. Walls, floors, decks, stairs and rails are
-// built from the layout, and the machines come from art/boiler_house.py. It only
-// dresses the room. What can be walked into is still the map's.
+// One of the station's big rooms in the new look. Walls, floors, decks, stairs
+// and rails are built from the layout, and the machines come from the scripts in
+// art/. It only dresses the room. What can be walked into is still the map's.
 import {
   BoxGeometry,
   BufferGeometry,
@@ -31,19 +31,19 @@ import concreteNormal from '../assets/textures/Concrete049_1K-JPG_NormalGL.jpg';
 import plateColor from '../assets/textures/MetalPlates001_1K-JPG_Color.jpg';
 import plateNormal from '../assets/textures/MetalPlates001_1K-JPG_NormalGL.jpg';
 import plateRough from '../assets/textures/MetalPlates001_1K-JPG_Roughness.jpg';
-import modelFile from '../assets/models/boiler-house.glb?url';
 import light from '../data/light.json' with { type: 'json' };
-import house from '../data/boiler-house.json' with { type: 'json' };
+import finishes from '../data/finish.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import { type Rect, topAt } from './collision.ts';
 import { type Lamps, type Room } from './lamps.ts';
 import { STATION } from './layout.ts';
 import { modelName } from './models.ts';
-import { BOILER_HOUSE, redrawn, redrawnPipe, within } from './rooms.ts';
+import { HALLS, type HallName, doorstep, hallOf, pipeHall, within } from './rooms.ts';
+import { casts } from './shadows.ts';
 import { dials, formwork } from './textures.ts';
 
-const { CELL, DECK_THICKNESS, DECKS, EQUIPMENT, LAMPS, PIPES, SOLIDS, STAIRS, WALL_HEIGHT } = STATION;
+const { CELL, DECK_THICKNESS, DECKS, DOORS, EQUIPMENT, LAMPS, PIPES, ROOFS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
 type Tint = readonly number[];
 type Paint = 'floor' | 'wall' | 'plate' | 'paint' | 'dial' | 'glow';
 
@@ -51,6 +51,8 @@ type Paint = 'floor' | 'wall' | 'plate' | 'paint' | 'dial' | 'glow';
 const FINE = 1;
 // New surfaces stand this far proud of the plain walls they cover.
 const SKIN = 0.006;
+/** Brings a surface a hair nearer the eye, so that what it is laid over never shows through it. */
+const ahead = (by: number) => ({ polygonOffset: true, polygonOffsetFactor: -by, polygonOffsetUnits: -by });
 const STEP_RISE = 0.2;
 
 const cut = (metres: number) => Math.max(1, Math.round(metres / FINE));
@@ -149,27 +151,69 @@ async function texture(file: string, metres: number, color = false): Promise<Tex
   return map;
 }
 
-export interface BoilerHouse {
+/** What every hall is made of, loaded once. */
+export interface Kit {
+  concrete: Texture;
+  concreteBumps: Texture;
+  plate: Texture;
+  plateBumps: Texture;
+  plateRough: Texture;
+  panels: Texture;
+  dial: Texture;
+}
+
+export async function loadKit(): Promise<Kit> {
+  const [concrete, concreteBumps, plate, plateBumps, plateShine] = await Promise.all([
+    texture(concreteColor, finishes.concreteMetres, true),
+    texture(concreteNormal, finishes.concreteMetres),
+    texture(plateColor, finishes.plateMetres, true),
+    texture(plateNormal, finishes.plateMetres),
+    texture(plateRough, finishes.plateMetres),
+  ]);
+  return { concrete, concreteBumps, plate, plateBumps, plateRough: plateShine, panels: formwork(finishes.panelMetres), dial: dials([['%', 0.27]]) };
+}
+
+/** What a hall's own data file says about it. */
+export interface HallPlan {
+  /** The parts of it with lamps lit in real time. Two at most. */
+  zones: { bottom: number; top: number; lamps: { x: number; y: number; z: number; aim: number[] }[] }[];
+  /** Machines that cast the shadow of a plain box, set in by this much. */
+  boxCasters: Record<string, number>;
+  /** What it does differently from src/data/finish.json. */
+  finish?: Partial<typeof finishes>;
+  /** Paint on the lower part of the walls. */
+  band?: { height: number; color: Tint };
+  /** The underside of the roof, on beams. A hall without one is open to the sky. */
+  ceiling?: { color: Tint; beamMetres: number; beamWide: number; beamDeep: number };
+  /** A line painted on the floor round each machine that stands on it. */
+  marking?: { away: number; wide: number; color: Tint };
+  /** Machines slung from the ceiling: how far in the rods are, and how far from the middle as a part of the length. */
+  hangers?: Record<string, { in: number; along: number }>;
+  /** Grated drains in the floor. */
+  drains?: { x: number; z: number; along: string; length: number }[];
+  /** Cable trays along the walls. */
+  trays?: { x: number; z: number; along: string; length: number; height: number }[];
+}
+
+export interface Hall {
   group: Group;
   /** The parts that run on out of the room, which the yards see too. */
   outside: Group;
   room: Room;
+  /** The wheel of the hand valve, if the valve is in here. It turns about its own z. */
+  wheel: Mesh | undefined;
   /** A door leaf in this look, where the leaf stands when shut. */
   door(leaf: Rect & { bottom: number; top: number }): { shape: BufferGeometry; paint: Material };
 }
 
-export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
-  const [model, cColor, cNormal, pColor, pNormal, pRough] = await Promise.all([
-    new GLTFLoader().loadAsync(modelFile),
-    texture(concreteColor, house.concreteMetres, true),
-    texture(concreteNormal, house.concreteMetres),
-    texture(plateColor, house.plateMetres, true),
-    texture(plateNormal, house.plateMetres),
-    texture(plateRough, house.plateMetres),
-  ]);
+export async function buildHall(name: HallName, plan: HallPlan, modelFile: string, kit: Kit, lamps: Lamps): Promise<Hall> {
+  const model = await new GLTFLoader().loadAsync(modelFile);
+  const finish = { ...finishes, ...plan.finish };
+  const area = HALLS[name];
+  const mine = (r: Rect) => hallOf(r) === name;
 
-  const zones = house.zones.map((z) => ({
-    box: { ...BOILER_HOUSE, bottom: z.bottom, top: z.top },
+  const zones = plan.zones.map((z) => ({
+    box: { ...area, bottom: z.bottom, top: z.top },
     lamps: z.lamps.map(({ x, y, z: south, aim }) => ({ x: x * CELL, y, z: south * CELL, aim: { x: aim[0]! * CELL, y: aim[1]!, z: aim[2]! * CELL } })),
   }));
   const real = zones.flatMap((z) => z.lamps);
@@ -181,21 +225,20 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
   const concreteAverage = new Color(0.205, 0.165, 0.13);
   const plateAverage = new Color(0.218, 0.241, 0.264);
   const over = (c: Color) => new Color(1 / c.r, 1 / c.g, 1 / c.b);
-  const cast = formwork(house.panelMetres);
   const paints: Record<Paint, Material> = {
     floor: lamps.paint(
-      new MeshLambertMaterial({ map: cColor, normalMap: cNormal, vertexColors: true }),
+      new MeshLambertMaterial({ map: kit.concrete, normalMap: kit.concreteBumps, vertexColors: true }),
       room,
       { average: new Color(1, 1, 1), keep: 0.62 },
     ),
-    wall: lamps.paint(new MeshLambertMaterial({ map: cast, normalMap: cNormal, normalScale: new Vector2(0.45, 0.45), vertexColors: true }), room),
+    wall: lamps.paint(new MeshLambertMaterial({ map: kit.panels, normalMap: kit.concreteBumps, normalScale: new Vector2(0.45, 0.45), vertexColors: true, ...ahead(1) }), room),
     plate: lamps.paint(
-      new MeshStandardMaterial({ map: pColor, normalMap: pNormal, normalScale: new Vector2(house.plateBumps, house.plateBumps), roughnessMap: pRough, roughness: 1.9, metalness: 0.2, vertexColors: true }),
+      new MeshStandardMaterial({ map: kit.plate, normalMap: kit.plateBumps, normalScale: new Vector2(finish.plateBumps, finish.plateBumps), roughnessMap: kit.plateRough, roughness: 1.9, metalness: 0.2, vertexColors: true }),
       room,
-      { average: new Color(1, 1, 1), keep: house.plateKeep },
+      { average: new Color(1, 1, 1), keep: finish.plateKeep },
     ),
     paint: lamps.paint(new MeshStandardMaterial({ roughness: 0.6, metalness: 0.15, vertexColors: true }), room),
-    dial: lamps.paint(new MeshLambertMaterial({ map: dials([['%', 0.27]]), vertexColors: true }), room),
+    dial: lamps.paint(new MeshLambertMaterial({ map: kit.dial, vertexColors: true }), room),
     glow: lamps.glow(0xfff0d6),
   };
   (paints.floor as MeshLambertMaterial).color = over(concreteAverage);
@@ -208,7 +251,7 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
     if (castsShadow) shadows.push(...more.map((shape) => (shape.userData['caster'] as BufferGeometry | undefined) ?? shape));
   };
   const dark: BufferGeometry[] = [];
-  const { minX, maxX, minZ, maxZ } = BOILER_HOUSE;
+  const { minX, maxX, minZ, maxZ } = area;
 
   // The floor, uneven in tone as poured concrete is.
   let seed = 41;
@@ -225,7 +268,7 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
   };
   const [wide, deep] = [maxX - minX, maxZ - minZ];
   const ground = laid(new PlaneGeometry(wide, deep, Math.round(wide / 0.75), Math.round(deep / 0.75)).rotateX(-Math.PI / 2).translate(minX + wide / 2, 0, minZ + deep / 2));
-  tinted(ground, house.floorColor);
+  tinted(ground, finish.floorColor);
   {
     const at = ground.getAttribute('position');
     const color = ground.getAttribute('color');
@@ -237,10 +280,10 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
   put('floor', false, ground);
   // Joints between the pours.
   const joint = [0.03, 0.03, 0.03];
-  for (let x = minX + house.jointMetres; x < maxX; x += house.jointMetres) {
+  for (let x = minX + finish.jointMetres; x < maxX; x += finish.jointMetres) {
     put('paint', false, tinted(new PlaneGeometry(0.025, deep, 1, cut(deep)).rotateX(-Math.PI / 2).translate(x, 0.004, minZ + deep / 2), joint));
   }
-  for (let z = minZ + house.jointMetres; z < maxZ; z += house.jointMetres) {
+  for (let z = minZ + finish.jointMetres; z < maxZ; z += finish.jointMetres) {
     put('paint', false, tinted(new PlaneGeometry(wide, 0.025, cut(wide), 1).rotateX(-Math.PI / 2).translate(minX + wide / 2, 0.004, z), joint));
   }
 
@@ -252,24 +295,84 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
     const [z0, z1] = [Math.max(minZ - inset, wall.minZ - SKIN), Math.min(maxZ + inset, wall.maxZ + SKIN)];
     if (x1 <= x0 || z1 <= z0) continue;
     const [y0, y1] = [wall.bottom ?? 0, wall.top ?? WALL_HEIGHT];
-    const skin = block(x0, x1, y0, y1, z0, z1, house.wallColor);
-    put('wall', true, trimmed(skin, x0 === minX - inset, x1 === maxX + inset, z0 === minZ - inset, z1 === maxZ + inset));
+    const split = plan.band && y0 < plan.band.height ? Math.min(plan.band.height, y1) : y0;
+    for (const [low, high, tint] of [[y0, split, plan.band?.color ?? finish.wallColor], [split, y1, finish.wallColor]] as const) {
+      if (high <= low) continue;
+      const skin = block(x0, x1, low, high, z0, z1, tint);
+      put('wall', true, trimmed(skin, x0 === minX - inset, x1 === maxX + inset, z0 === minZ - inset, z1 === maxZ + inset));
+    }
     if (y0 > 0) continue;
-    const reach = house.contactMetres;
-    if (x1 < minX + 0.1) dark.push(corner([x1, Math.max(minZ, z0)], [x1, Math.min(maxZ, z1)], [1, 0], reach, house.contactDark));
-    if (x0 > maxX - 0.1) dark.push(corner([x0, Math.min(maxZ, z1)], [x0, Math.max(minZ, z0)], [-1, 0], reach, house.contactDark));
-    if (z1 < minZ + 0.1) dark.push(corner([Math.min(maxX, x1), z1], [Math.max(minX, x0), z1], [0, 1], reach, house.contactDark));
-    if (z0 > maxZ - 0.1) dark.push(corner([Math.max(minX, x0), z0], [Math.min(maxX, x1), z0], [0, -1], reach, house.contactDark));
+    const reach = finish.contactMetres;
+    if (x1 < minX + 0.1) dark.push(corner([x1, Math.max(minZ, z0)], [x1, Math.min(maxZ, z1)], [1, 0], reach, finish.contactDark));
+    if (x0 > maxX - 0.1) dark.push(corner([x0, Math.min(maxZ, z1)], [x0, Math.max(minZ, z0)], [-1, 0], reach, finish.contactDark));
+    if (z1 < minZ + 0.1) dark.push(corner([Math.min(maxX, x1), z1], [Math.max(minX, x0), z1], [0, 1], reach, finish.contactDark));
+    if (z0 > maxZ - 0.1) dark.push(corner([Math.max(minX, x0), z0], [Math.min(maxX, x1), z0], [0, -1], reach, finish.contactDark));
+  }
+
+  // The roof from below, on beams across the shorter way.
+  if (plan.ceiling) {
+    const { color, beamMetres, beamWide, beamDeep } = plan.ceiling;
+    const under = WALL_HEIGHT - 0.04;
+    put('wall', false, block(minX, maxX, under, WALL_HEIGHT - SKIN, minZ, maxZ, color));
+    const across = wide < deep;
+    const [from, to] = across ? [minZ, maxZ] : [minX, maxX];
+    for (let at = from + beamMetres; at < to - 0.5; at += beamMetres) {
+      for (const [half, low, high] of [[beamWide / 2, under - beamDeep, under - beamDeep + 0.03], [0.012, under - beamDeep, under]] as const) {
+        put('paint', false, across ? block(minX, maxX, low, high, at - half, at + half, finish.steelColor) : block(at - half, at + half, low, high, minZ, maxZ, finish.steelColor));
+      }
+    }
+  }
+
+  // A hall open to the sky shows the edge of the roof next door, over the top of the wall.
+  for (const roof of plan.ceiling ? [] : ROOFS) {
+    if (roof.minX < maxX || roof.minX > maxX + CELL) continue;
+    put('paint', false, block(roof.minX - SKIN, roof.minX + 0.1, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS + SKIN, Math.max(roof.minZ, minZ - CELL), Math.min(roof.maxZ, maxZ + CELL), finish.steelColor));
+  }
+
+  // Steel sills in the doorways, over whatever floor is on the other side.
+  for (const door of DOORS) {
+    const step = doorstep(door, area);
+    if (step) put('plate', false, block(step.minX, step.maxX, step.bottom, step.top, step.minZ, step.maxZ, finish.deckColor));
+  }
+
+  // Drains: a dark slot with a grating over it.
+  for (const drain of plan.drains ?? []) {
+    const flat = (a: number, c: number, long: number, wide: number, y: number, tint: Tint) => {
+      const [w, d] = drain.along === 'x' ? [long, wide] : [wide, long];
+      const [x, z] = drain.along === 'x' ? [a, c] : [c, a];
+      put('paint', false, tinted(new PlaneGeometry(w, d, cut(w), cut(d)).rotateX(-Math.PI / 2).translate(drain.x * CELL + x, y, drain.z * CELL + z), tint));
+    };
+    const long = drain.length * CELL;
+    flat(long / 2, 0, long, 0.24, 0.007, [0.008, 0.009, 0.01]);
+    for (const side of [-0.13, 0.13]) flat(long / 2, side, long, 0.03, 0.009, finish.steelColor);
+    for (let a = 0.04; a < long; a += 0.08) flat(a, 0, 0.022, 0.24, 0.009, finish.steelColor);
+  }
+
+  // Cable trays: a shallow trough on brackets, with the cables lying in it.
+  for (const tray of plan.trays ?? []) {
+    const lengthways = tray.along === 'x';
+    const [x, z] = [tray.x * CELL, tray.z * CELL];
+    const long = tray.length * CELL;
+    /** A box from so far along the tray to so far, across it and up. */
+    const piece = (a0: number, a1: number, c0: number, c1: number, y0: number, y1: number, tint: Tint, fine = true) =>
+      lengthways ? block(x + a0, x + a1, tray.height + y0, tray.height + y1, z + c0, z + c1, tint, fine) : block(x + c0, x + c1, tray.height + y0, tray.height + y1, z + a0, z + a1, tint, fine);
+    const steel = finish.railColor.map((c) => c * 0.7);
+    put('paint', false, piece(0, long, -0.13, 0.13, 0, 0.008, steel), piece(0, long, -0.138, -0.13, 0, 0.07, steel), piece(0, long, 0.13, 0.138, 0, 0.07, steel));
+    for (const [c, radius] of [[-0.08, 0.026], [-0.02, 0.02], [0.03, 0.03], [0.09, 0.022]] as const) {
+      const spot = (a: number) => new Vector3(lengthways ? x + a : x + c, tray.height + 0.01 + radius, lengthways ? z + c : z + a);
+      put('paint', false, bar(spot(0.02), spot(long - 0.02), radius, [0.035, 0.037, 0.04]));
+    }
+    for (let a = 0.6; a < long; a += 1.8) put('paint', false, piece(a - 0.02, a + 0.02, -0.18, 0.18, -0.04, 0, finish.steelColor, false));
   }
 
   // Decks: plate on beams, with a deep edge.
-  for (const deck of DECKS.filter((d) => redrawn(d))) {
+  for (const deck of DECKS.filter(mine)) {
     const top = deck.top ?? 0;
     const thin = 0.03;
-    put('plate', true, block(deck.minX, deck.maxX, top - thin, top, deck.minZ, deck.maxZ, house.deckColor));
+    put('plate', true, block(deck.minX, deck.maxX, top - thin, top, deck.minZ, deck.maxZ, finish.deckColor));
     const edge = 0.06;
     const low = top - DECK_THICKNESS;
-    const steel = house.steelColor;
+    const steel = finish.steelColor;
     put(
       'paint',
       true,
@@ -294,7 +397,7 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
   }
 
   // Stairs: closed steel treads between two stringers.
-  for (const stair of STAIRS.filter((s) => redrawn(s))) {
+  for (const stair of STAIRS.filter(mine)) {
     const { along, from, to } = stair.ramp;
     const count = Math.ceil(Math.abs(to - from) / STEP_RISE);
     const [min, max] = along === 'x' ? [stair.minX, stair.maxX] : [stair.minZ, stair.maxZ];
@@ -310,8 +413,8 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
         along === 'x'
           ? block(a - grow, b + grow, lowY, highY, stair.minZ + side, stair.maxZ - side, tint, false)
           : block(stair.minX + side, stair.maxX - side, lowY, highY, a - grow, b + grow, tint, false);
-      put('paint', true, tread(0, bottom, top - 0.035, house.steelColor));
-      put('plate', false, tread(nose, top - 0.035, top, house.stairColor));
+      put('paint', true, tread(0, bottom, top - 0.035, finish.steelColor));
+      put('plate', false, tread(nose, top - 0.035, top, finish.stairColor));
     }
     const rise = to - from;
     const run = max - min;
@@ -321,13 +424,13 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
     for (const at of along === 'x' ? [stair.minZ + side / 2, stair.maxZ - side / 2] : [stair.minX + side / 2, stair.maxX - side / 2]) {
       const board = along === 'x' ? new BoxGeometry(bandLong, 0.34, side, cut(bandLong)).rotateZ(slope) : new BoxGeometry(side, 0.34, bandLong, 1, 1, cut(bandLong)).rotateX(-slope);
       board.translate(along === 'x' ? (min + max) / 2 : at, middle - 0.02, along === 'x' ? at : (min + max) / 2);
-      put('paint', true, tinted(board, house.railColor.map((c) => c * 0.55)));
+      put('paint', true, tinted(board, finish.railColor.map((c) => c * 0.55)));
     }
   }
 
   // Rails: round bar on posts, with a kick plate along a deck.
   const stood = new Set<string>();
-  for (const rail of SOLIDS.filter((s) => s.kind === 'rail' && redrawn(s))) {
+  for (const rail of SOLIDS.filter((s) => s.kind === 'rail' && mine(s))) {
     const along = rail.maxX - rail.minX > rail.maxZ - rail.minZ ? 'x' : 'z';
     const [min, max] = along === 'x' ? [rail.minX, rail.maxX] : [rail.minZ, rail.maxZ];
     const [mx, mz] = [(rail.minX + rail.maxX) / 2, (rail.minZ + rail.maxZ) / 2];
@@ -336,7 +439,7 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
       return new Vector3(x, topAt(rail, x, z) - drop, z);
     };
     const tall = rail.ramp ? Math.min(rail.ramp.from, rail.ramp.to) - (rail.base ?? 0) : (rail.top ?? 0) - (rail.bottom ?? 0);
-    for (const drop of [0.024, tall / 2]) put('paint', drop < 0.1, bar(spot(min, drop), spot(max, drop), 0.024, house.railColor));
+    for (const drop of [0.024, tall / 2]) put('paint', drop < 0.1, bar(spot(min, drop), spot(max, drop), 0.024, finish.railColor));
     const posts = Math.max(1, Math.round((max - min) / (CELL * 1.5)));
     for (let i = 0; i <= posts; i++) {
       const a = min + ((max - min) * i) / posts;
@@ -344,63 +447,72 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
       const key = `${top.x.toFixed(1)},${top.y.toFixed(1)},${top.z.toFixed(1)}`;
       if (stood.has(key)) continue;
       stood.add(key);
-      put('paint', true, bar(spot(a, tall), top, 0.024, house.railColor));
+      put('paint', true, bar(spot(a, tall), top, 0.024, finish.railColor));
     }
     if (rail.ramp) continue;
     const foot = rail.bottom ?? 0;
-    put('paint', false, along === 'x' ? block(min, max, foot, foot + 0.1, mz - 0.006, mz + 0.006, house.steelColor) : block(mx - 0.006, mx + 0.006, foot, foot + 0.1, min, max, house.steelColor));
+    put('paint', false, along === 'x' ? block(min, max, foot, foot + 0.1, mz - 0.006, mz + 0.006, finish.steelColor) : block(mx - 0.006, mx + 0.006, foot, foot + 0.1, min, max, finish.steelColor));
   }
 
   // The steam pipe in its lagging, and the covered belt that brings the wood.
-  for (const pipe of PIPES.filter((p) => redrawnPipe(p))) {
+  for (const pipe of PIPES.filter((p) => pipeHall(p) === name)) {
     const belt = pipe.sides <= 4;
     pipe.points.slice(1).forEach((end, i) => {
       const start = pipe.points[i]!;
       const [a, b] = [new Vector3(start.x, start.y, start.z), new Vector3(end.x, end.y, end.z)];
       const long = a.distanceTo(b);
+      // One that sets off level comes out of the bottom of something, so close the bend.
+      if (i === 0 && !belt && a.y === b.y) put('paint', false, tinted(new SphereGeometry(pipe.radius * 1.02, 12, 8).translate(a.x, a.y, a.z), finish.laggingColor));
       if (belt) {
         const way = b.clone().sub(a).normalize();
         const steep = Math.hypot(way.x, way.z) < 0.5;
         const turned = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), way);
         const size = pipe.radius * 1.35;
         const place = (shape: BufferGeometry, at: Vector3) => shape.applyQuaternion(turned).translate(at.x, at.y, at.z);
-        put('paint', true, tinted(place(laid(new BoxGeometry(size, size, long, 1, 1, cut(long))), a.clone().lerp(b, 0.5)), house.laggingColor.map((c) => c * 0.8)));
+        put('paint', true, tinted(place(laid(new BoxGeometry(size, size, long, 1, 1, cut(long))), a.clone().lerp(b, 0.5)), finish.laggingColor.map((c) => c * 0.8)));
         for (let m = 0.4; m < long && !steep; m += 1.5) {
-          put('paint', false, tinted(place(new BoxGeometry(size + 0.08, size + 0.08, 0.06), a.clone().addScaledVector(way, m)), house.steelColor));
+          put('paint', false, tinted(place(new BoxGeometry(size + 0.08, size + 0.08, 0.06), a.clone().addScaledVector(way, m)), finish.steelColor));
         }
         return;
       }
-      put('paint', true, bar(a, b, pipe.radius, house.laggingColor, 14));
-      put('paint', false, tinted(new SphereGeometry(pipe.radius * 1.02, 12, 8).translate(b.x, b.y, b.z), house.laggingColor));
+      put('paint', true, bar(a, b, pipe.radius, finish.laggingColor, 14));
+      put('paint', false, tinted(new SphereGeometry(pipe.radius * 1.02, 12, 8).translate(b.x, b.y, b.z), finish.laggingColor));
       const way = b.clone().sub(a).normalize();
       for (let m = 0.5; m < long; m += 1.2) {
         const at = a.clone().addScaledVector(way, m);
-        put('paint', false, bar(at, at.clone().addScaledVector(way, 0.05), pipe.radius + 0.012, house.steelColor, 14));
+        put('paint', false, bar(at, at.clone().addScaledVector(way, 0.05), pipe.radius + 0.012, finish.steelColor, 14));
       }
     });
   }
 
   // The machines, each standing in the box the map gives it.
-  const boxCasters: Record<string, number> = house.boxCasters;
-  function stand(name: string, x: number, y: number, z: number, turn = 0): void {
+  const { boxCasters } = plan;
+  /** The pieces of a model, one for each thing it is painted with. */
+  function pieces(name: string): { kind: string; shape: BufferGeometry }[] {
     const found = model.scene.getObjectByName(modelName.inScene(name));
     if (!found) throw new Error(`No model called ${name}`);
     found.updateMatrixWorld(true);
+    const list: { kind: string; shape: BufferGeometry }[] = [];
     found.traverse((part) => {
       if (!(part instanceof Mesh)) return;
-      const shape = (part.geometry as BufferGeometry).clone().applyMatrix4(part.matrixWorld).rotateY(turn).translate(x, y, z);
-      const kind = (part.material as Material).name;
+      const shape = (part.geometry as BufferGeometry).clone().applyMatrix4(part.matrixWorld);
       const color = shape.getAttribute('color');
       const plain = new Float32Array(color.count * 4);
       for (let i = 0; i < color.count; i++) plain.set([color.getX(i), color.getY(i), color.getZ(i), color.getW(i)], i * 4);
-      shape.setAttribute('color', new Float32BufferAttribute(plain, 4));
-      // Small fittings are left out of the shadows, where they'd never be missed.
-      const boxed = boxCasters[name.split(' ')[0]!] !== undefined && kind === 'plate';
-      put(kind === 'trim' ? 'paint' : (kind as Paint), !boxed && (kind === 'paint' || kind === 'plate'), shape);
+      list.push({ kind: (part.material as Material).name, shape: shape.setAttribute('color', new Float32BufferAttribute(plain, 4)) });
     });
+    return list;
+  }
+  function stand(name: string, x: number, y: number, z: number, turn = 0, shades = true): void {
+    // Small fittings are left out of the shadows, where they'd never be missed.
+    const boxed = boxCasters[name.split(' ')[0]!] !== undefined;
+    for (const { kind, shape } of pieces(name)) {
+      shape.rotateY(turn).translate(x, y, z);
+      put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape);
+    }
   }
   const floors = new Set([0, ...DECKS.map((d) => d.top ?? 0)]);
-  for (const e of EQUIPMENT.filter((m) => redrawn(m))) {
+  for (const e of EQUIPMENT.filter(mine)) {
     stand(modelName.of(e), (e.minX + e.maxX) / 2, e.bottom, (e.minZ + e.maxZ) / 2);
     const inset = boxCasters[e.name];
     if (inset !== undefined) {
@@ -409,12 +521,51 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
       const deep = e.bottom > 0 ? d : d - 2 * inset;
       shadows.push(new BoxGeometry(w, h, deep).translate((e.minX + e.maxX) / 2, e.top - h / 2, (e.minZ + e.maxZ) / 2));
     }
-    if (floors.has(e.bottom)) dark.push(skirt(e, e.bottom + 0.008, Math.min(house.contactMetres, 0.25 + (e.top - e.bottom) * 0.3), house.contactDark));
+    const sling = plan.hangers?.[e.name];
+    if (sling) {
+      const mid = [(e.minX + e.maxX) / 2, (e.minZ + e.maxZ) / 2] as const;
+      for (const s of [-1, 1]) {
+        for (const x of [e.minX + sling.in, e.maxX - sling.in]) {
+          const z = mid[1] + s * sling.along * (e.maxZ - e.minZ);
+          put('paint', true, bar(new Vector3(x, e.bottom - 0.03, z), new Vector3(x, WALL_HEIGHT, z), 0.022, finish.railColor));
+          put('paint', false, block(x - 0.05, x + 0.05, e.bottom - 0.02, e.bottom, z - 0.05, z + 0.05, finish.railColor, false));
+        }
+      }
+    }
+    if (plan.marking && e.bottom === 0) {
+      const { away, wide: line, color } = plan.marking;
+      const [x0, x1, z0, z1] = [e.minX - away, e.maxX + away, e.minZ - away, e.maxZ + away];
+      for (const [ax, bx, az, bz] of [[x0, x1, z0, z0 + line], [x0, x1, z1 - line, z1], [x0, x0 + line, z0 + line, z1 - line], [x1 - line, x1, z0 + line, z1 - line]] as const) {
+        put('paint', false, tinted(new PlaneGeometry(bx - ax, bz - az, cut(bx - ax), cut(bz - az)).rotateX(-Math.PI / 2).translate((ax + bx) / 2, 0.005, (az + bz) / 2), color));
+      }
+    }
+    if (floors.has(e.bottom)) dark.push(skirt(e, e.bottom + 0.008, Math.min(finish.contactMetres, 0.25 + (e.top - e.bottom) * 0.3), finish.contactDark));
   }
-  // Lamps hang on whichever long wall is nearer.
-  for (const lamp of LAMPS.filter((l) => within(BOILER_HOUSE, l.x, l.y, l.z))) {
+  // Lamps by a wall are fixed to it. The rest hang on a rod from whatever is above.
+  for (const lamp of LAMPS.filter((l) => within(area, l.x, l.y, l.z))) {
     const west = lamp.x - minX < maxX - lamp.x;
-    stand('Lamp', west ? minX + 0.1 : maxX - 0.1, lamp.y, lamp.z, west ? 0 : Math.PI);
+    if (Math.min(lamp.x - minX, maxX - lamp.x) < 0.5) {
+      stand('Lamp', west ? minX + 0.1 : maxX - 0.1, lamp.y, lamp.z, west ? 0 : Math.PI);
+      continue;
+    }
+    // It gives the light, so it casts no shadow.
+    stand('Hanging lamp', lamp.x, lamp.y, lamp.z, 0, false);
+    const above = DECKS.filter((d) => lamp.x > d.minX && lamp.x < d.maxX && lamp.z > d.minZ && lamp.z < d.maxZ).map((d) => (d.top ?? 0) - DECK_THICKNESS);
+    const top = Math.min(...above.filter((y) => y > lamp.y), WALL_HEIGHT);
+    put('paint', false, bar(new Vector3(lamp.x, lamp.y + 0.45, lamp.z), new Vector3(lamp.x, top, lamp.z), 0.012, finish.steelColor));
+  }
+
+  // The hand valve, on a pipe up the wall.
+  const facing = Math.atan2(VALVE.out.x, VALVE.out.z);
+  const valveHere = within(area, VALVE.at.x, VALVE.height, VALVE.at.z);
+  if (valveHere) {
+    const { pipe, height } = VALVE;
+    // It is made facing east.
+    stand('Valve', pipe.x, height, pipe.z, facing - Math.PI / 2);
+    for (const [low, high] of [[0, height - 0.2], [height + 0.2, WALL_HEIGHT]] as const) {
+      put('paint', true, bar(new Vector3(pipe.x, low, pipe.z), new Vector3(pipe.x, high, pipe.z), 0.066, finish.laggingColor, 14));
+    }
+    for (let y = 0.5; y < WALL_HEIGHT; y += 1.7) put('paint', false, bar(new Vector3(pipe.x, y, pipe.z), new Vector3(pipe.x, y + 0.04, pipe.z), 0.078, finish.steelColor, 14));
   }
 
   const group = new Group();
@@ -438,24 +589,39 @@ export async function buildBoilerHouse(lamps: Lamps): Promise<BoilerHouse> {
       (where === 'beyond' ? outside : group).add(mesh);
     }
   }
-  group.add(lamps.cast(shadows));
-  const soot = new Mesh(mergeGeometries(dark), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
+  group.add(lamps.cast(shadows, room));
+  const soot = new Mesh(mergeGeometries(dark), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, ...ahead(2) }));
   soot.renderOrder = 1;
   group.add(soot);
+
+  let wheel: Mesh | undefined;
+  if (valveHere) {
+    const { hub, height } = VALVE;
+    // Lit where it will stand, then brought back to its axle to spin.
+    const shape = room.store(mergeGeometries(pieces('Valve wheel').map((p) => plain(p.shape))).rotateY(facing).translate(hub.x, height, hub.z));
+    shape.translate(-hub.x, -height, -hub.z).rotateY(-facing);
+    wheel = new Mesh(shape, paints.paint);
+    casts(wheel);
+    wheel.position.set(hub.x, height, hub.z);
+    wheel.rotation.order = 'YXZ';
+    wheel.rotation.y = facing;
+    group.add(wheel);
+  }
 
   return {
     group,
     outside,
     room,
+    wheel,
     door(leaf) {
       const thick = leaf.maxX - leaf.minX < leaf.maxZ - leaf.minZ ? 'x' : 'z';
-      const parts = [block(leaf.minX, leaf.maxX, leaf.bottom, leaf.top, leaf.minZ, leaf.maxZ, house.doorColor)];
+      const parts = [block(leaf.minX, leaf.maxX, leaf.bottom, leaf.top, leaf.minZ, leaf.maxZ, finish.doorColor)];
       const proud = 0.012;
       const band = (low: number, high: number, tint: Tint) =>
         thick === 'x'
           ? block(leaf.minX - proud, leaf.maxX + proud, low, high, leaf.minZ + 0.06, leaf.maxZ - 0.06, tint, false)
           : block(leaf.minX + 0.06, leaf.maxX - 0.06, low, high, leaf.minZ - proud, leaf.maxZ + proud, tint, false);
-      parts.push(band(leaf.bottom + 0.04, leaf.bottom + 0.34, house.steelColor), band(leaf.bottom + 1.02, leaf.bottom + 1.1, house.railColor), band(leaf.top - 0.16, leaf.top - 0.08, house.steelColor));
+      parts.push(band(leaf.bottom + 0.04, leaf.bottom + 0.34, finish.steelColor), band(leaf.bottom + 1.02, leaf.bottom + 1.1, finish.railColor), band(leaf.top - 0.16, leaf.top - 0.08, finish.steelColor));
       return { shape: room.store(mergeGeometries(parts.map(plain))), paint: paints.paint };
     },
   };

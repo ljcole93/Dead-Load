@@ -1,0 +1,37 @@
+{
+  "about": "The pump room and its walkway in the new look. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points.",
+  "area": "Pump room",
+  "zones": [
+    {
+      "name": "ground",
+      "bottom": 0,
+      "top": 3.4,
+      "lamps": [
+        { "x": 24.5, "y": 6, "z": 6, "aim": [24.3, 0.4, 7.4] },
+        { "x": 25, "y": 6, "z": 12, "aim": [25.2, 0.4, 10.6] },
+        { "x": 19, "y": 3.6, "z": 10.5, "aim": [17.4, 0.8, 10.4] }
+      ]
+    },
+    {
+      "name": "walkway",
+      "bottom": 3.4,
+      "top": 11,
+      "lamps": [
+        { "x": 19, "y": 6.8, "z": 8, "aim": [19.2, 4, 7.2] },
+        { "x": 18, "y": 7.2, "z": 10.5, "aim": [20.4, 4, 11.2] },
+        { "x": 24.5, "y": 6, "z": 6, "aim": [22.6, 3.6, 8.6] }
+      ]
+    }
+  ],
+  "boxCasters": {},
+  "finish": { "wallColor": [0.33, 0.335, 0.32], "floorColor": [0.185, 0.19, 0.187], "laggingColor": [0.36, 0.37, 0.345], "deckColor": [0.125, 0.135, 0.135] },
+  "band": { "height": 1.5, "color": [0.165, 0.205, 0.2] },
+  "ceiling": { "color": [0.2, 0.205, 0.2], "beamMetres": 3.5, "beamWide": 0.2, "beamDeep": 0.42 },
+  "marking": { "away": 0.35, "wide": 0.07, "color": [0.4, 0.41, 0.38] },
+  "hangers": { "Deaerator": { "in": 0.2, "along": 0.29 } },
+  "drains": [{ "x": 17, "z": 10.2, "along": "x", "length": 10 }],
+  "trays": [
+    { "x": 27.8, "z": 0.4, "along": "z", "length": 13.2, "height": 3.45 },
+    { "x": 16.6, "z": 0.2, "along": "x", "length": 11, "height": 3.45 }
+  ]
+}

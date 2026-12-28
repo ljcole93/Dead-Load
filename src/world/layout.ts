@@ -117,6 +117,7 @@ export function buildLayout(map: MapData) {
     const middle = { x: (x + 0.5) * CELL, z: (z + 0.5) * CELL };
     const at = { x: middle.x - (out.x * (CELL - VALVE_DEPTH)) / 2, z: middle.z - (out.z * (CELL - VALVE_DEPTH)) / 2 };
     const half = { x: (out.x ? VALVE_DEPTH : VALVE_WIDTH) / 2, z: (out.z ? VALVE_DEPTH : VALVE_WIDTH) / 2 };
+    const behind = VALVE_DEPTH / 2 - 0.1;
     return {
       minX: at.x - half.x,
       maxX: at.x + half.x,
@@ -126,6 +127,9 @@ export function buildLayout(map: MapData) {
       height,
       out,
       at,
+      /** The middle of the pipe behind the valve, and of the wheel in front. */
+      pipe: { x: at.x - out.x * behind, z: at.z - out.z * behind },
+      hub: { x: at.x + out.x * (behind + 0.05), z: at.z + out.z * (behind + 0.05) },
     };
   })();
 

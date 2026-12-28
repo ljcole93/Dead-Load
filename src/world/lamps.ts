@@ -51,8 +51,10 @@ export interface Lamps {
   paint<T extends MeshStandardMaterial | MeshLambertMaterial>(material: T, room: Room, mute?: { average: Color; keep: number }): T;
   /** Something lit up in itself, which goes out with the lamps. */
   glow(color: number): MeshBasicMaterial;
-  /** Stand-ins that cast the shadows of these shapes, without their smallest parts. */
-  cast(shapes: BufferGeometry[]): Group;
+  /** Stand-ins that cast the shadows of these shapes in a room, without their smallest parts. */
+  cast(shapes: BufferGeometry[], room: Room): Group;
+  /** True while the real-time lamps are in a room. Nothing outside it needs to cast a shadow. */
+  serving(room: Room): boolean;
   /** Moves the lamps to the player's zone. Call once a frame. */
   follow(at: Point, seconds: number, moving: readonly Point[], stirred: boolean): void;
   /** How brightly every lamp burns: 1 as normal, 0 for a blackout. */
@@ -77,6 +79,7 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
   const power = { value: 1 };
   const lampColor = { value: new Color(...(light.lamp.color as [number, number, number])) };
   const rooms: Room[] = [];
+  const casters: { group: Group; room: Room }[] = [];
   const glows: { material: MeshBasicMaterial; color: Color }[] = [];
 
   const group = new Group();
@@ -210,7 +213,9 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
       return material;
     },
 
-    cast(shapes) {
+    serving: (room) => now?.room === room,
+
+    cast(shapes, room) {
       // In blocks, so that each lamp draws only those it can reach.
       const blocks = new Map<string, number[]>();
       const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
@@ -244,6 +249,7 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
         mesh.layers.set(SHADOWS);
         group.add(mesh);
       }
+      casters.push({ group, room });
       return group;
     },
 
@@ -268,6 +274,7 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
         });
       }
       for (const room of rooms) room.live.forEach((live, i) => (live.value = now?.room === room && now.index === i ? level : 0));
+      for (const caster of casters) caster.group.visible = now?.room === caster.room;
       for (const lamp of pool) lamp.intensity = look.lampIntensity * power.value;
       for (const { material, color } of glows) material.color.copy(color).multiplyScalar(Math.max(0.02, power.value));
       if (stirred) for (const lamp of pool) owed.add(lamp);

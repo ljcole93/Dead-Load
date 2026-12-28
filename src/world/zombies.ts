@@ -8,7 +8,7 @@ import basic from '../assets/models/zombie-basic.glb?url';
 import chubby from '../assets/models/zombie-chubby.glb?url';
 import ribcage from '../assets/models/zombie-ribcage.glb?url';
 import house from '../data/boiler-house.json' with { type: 'json' };
-import { blob } from './boiler-house.ts';
+import { blob } from './hall.ts';
 import type { Lamps, Room } from './lamps.ts';
 import type { Point } from './light.ts';
 import { STATION } from './layout.ts';
@@ -21,6 +21,8 @@ export interface Zombies {
   /** Where they stand, for the lamps whose shadows they fall in. */
   spots: Point[];
   move(seconds: number): void;
+  /** Whether they cast shadows. */
+  shade(on: boolean): void;
 }
 
 export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
@@ -28,6 +30,7 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
   const loader = new GLTFLoader();
   const group = new Group();
   const mixers: AnimationMixer[] = [];
+  const bodies: SkinnedMesh[] = [];
   const spots: Point[] = [];
   const models = await Promise.all(house.zombies.map((z) => loader.loadAsync(FILES[z.model]!)));
   const under = models.map((model, i) => {
@@ -58,6 +61,7 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
       part.computeBoundingSphere();
       part.boundingSphere!.radius *= 1.4;
       casts(part);
+      bodies.push(part);
     });
     const clip = model.animations.find((a) => a.name === moves);
     if (!clip) throw new Error(`The ${house.zombies[i]!.model} zombie has no ${moves}`);
@@ -79,6 +83,9 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
     spots,
     move(seconds) {
       for (const mixer of mixers) mixer.update(seconds);
+    },
+    shade(on) {
+      for (const body of bodies) body.castShadow = on;
     },
   };
 }
