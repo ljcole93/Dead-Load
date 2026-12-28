@@ -24,6 +24,11 @@
     }
   ],
   "boxCasters": { "Boiler": 0.15 },
+  "drains": [
+    { "x": 8.7, "z": 2.8, "along": "x", "length": 1 },
+    { "x": 8.66, "z": 9.95, "along": "z", "length": 0.8 },
+    { "x": 1.84, "z": 20.2, "along": "z", "length": 0.8 }
+  ],
   "zombieTint": 1.7,
   "zombies": [
     { "model": "basic", "x": 10.6, "z": 11, "height": 0, "facingDegrees": 200, "tall": 1.72, "moves": "Idle" },

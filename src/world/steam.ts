@@ -1,6 +1,6 @@
 // Steam from the safety valves, so that high pressure can be seen from across
 // the boiler house. It shows what the plant says, and the plant never hears back.
-import { Group, MeshBasicMaterial, Quaternion, type ShaderMaterial, UniformsLib, UniformsUtils, Vector3 as Direction } from 'three';
+import { Group, MeshBasicMaterial, type ShaderMaterial, UniformsLib, UniformsUtils, Vector3 as Direction } from 'three';
 import {
   ApplyForce,
   BatchedRenderer,
@@ -24,15 +24,21 @@ import {
 import data from '../data/steam.json' with { type: 'json' };
 import type { Lamps } from './lamps.ts';
 import { STATION } from './layout.ts';
-import type { Point } from './light.ts';
 import { hallAt } from './rooms.ts';
 import type { Place } from './sight.ts';
 import { puffs } from './textures.ts';
 
-/** Where the steam comes out, at every safety valve on the map. */
-export const OUTLETS: readonly Point[] = STATION.EQUIPMENT.filter((e) => e.name === data.machine).map((e) => {
-  const [east, up, south] = data.from as [number, number, number];
-  return { x: (e.minX + e.maxX) / 2 + east, y: e.bottom + up, z: (e.minZ + e.maxZ) / 2 + south };
+/** Where the steam comes out and which way: the open end of the pipe from every safety valve on the map. */
+export const OUTLETS = STATION.EQUIPMENT.filter((e) => e.name === data.machine).map((e) => {
+  const pipe = STATION.PIPES.find(({ points: [p] }) => p && p.x >= e.minX && p.x <= e.maxX && p.y >= e.bottom && p.y <= e.top && p.z >= e.minZ && p.z <= e.maxZ);
+  const [before, end] = pipe?.points.slice(-2) ?? [];
+  if (!pipe || !before || !end) throw new Error(`No pipe leads the steam away from the ${data.machine} at ${e.minX}, ${e.minZ}`);
+  return {
+    at: end,
+    aim: new Direction(end.x - before.x, end.y - before.y, end.z - before.z).normalize(),
+    radius: pipe.radius,
+    room: hallAt((e.minX + e.maxX) / 2, e.bottom, (e.minZ + e.maxZ) / 2),
+  };
 });
 
 /**
@@ -115,15 +121,14 @@ export function createSteam(lamps: Lamps): Steam {
   group.add(renderer);
   const cloud = new MeshBasicMaterial({ map: puffs(), transparent: true, depthWrite: false });
   const flow = new ConstantValue(0);
-  const up = new Quaternion().setFromUnitVectors(new Direction(0, 0, 1), new Direction(...data.aim).normalize());
-  const plumes = OUTLETS.map((at) => {
+  const plumes = OUTLETS.map(({ at, aim, radius }) => {
     const system = new ParticleSystem({
       worldSpace: true,
       material: cloud,
       uTileCount: 2,
       vTileCount: 2,
       startTileIndex: new AnyOf(4),
-      shape: new ConeEmitter({ radius: 0.05, angle: radians(data.spreadDegrees) }),
+      shape: new ConeEmitter({ radius: radius / 2, angle: radians(data.spreadDegrees) }),
       emissionOverTime: flow,
       startLife: between(data.life),
       startSpeed: between(data.speed),
@@ -142,13 +147,12 @@ export function createSteam(lamps: Lamps): Steam {
       ],
     });
     system.emitter.position.set(at.x, at.y, at.z);
-    system.emitter.quaternion.copy(up);
+    system.emitter.quaternion.setFromUnitVectors(new Direction(0, 0, 1), aim);
     group.add(system.emitter);
     renderer.addSystem(system);
     return system;
   });
   for (const batch of renderer.batches) finish(batch.material as ShaderMaterial, lamps.power);
-  const place = OUTLETS[0] && hallAt(OUTLETS[0].x, OUTLETS[0].y, OUTLETS[0].z);
   const count = () => plumes.reduce((sum, plume) => sum + plume.particleNum, 0);
   return {
     group,
@@ -159,7 +163,7 @@ export function createSteam(lamps: Lamps): Steam {
       // It goes on rising while out of sight, so that it is there when a door opens.
       renderer.update(seconds);
       // The boiler house has no roof, so its steam shows from the yard as well.
-      renderer.visible = count() > 0 && (seen.has('open') || (place !== undefined && seen.has(place)));
+      renderer.visible = count() > 0 && (seen.has('open') || OUTLETS.some(({ room }) => room !== undefined && seen.has(room)));
     },
     count,
   };

@@ -2,7 +2,7 @@
 
 Sixteen tasks, one session and one pull request each. Tasks 1 to 7 build the
 plant with no 3D work. Tasks 8 and 9 build the board. Tasks 10 to 16 put the
-work in the player's hands. Pipes and valves is an extra one, before task 10.
+work in the player's hands. The three about pipes and valves are extra.
 
 Each task says how it is checked:
 - **Tests alone:** nothing changes in the game, so there is nothing to play.
@@ -33,7 +33,7 @@ Each task says how it is checked:
 - **Power sent to the town** is counted and shown. Milestone 5 turns it into
   resources and upgrades.
 - **New equipment:** a matching dial beside the generator breaker, and what the
-  pipes and valves task lists. The owner has approved both. Ask before adding
+  three pipes and valves tasks list. The owner has approved them all. Ask before adding
   anything else.
 - **Sound:** a few simple sounds made in code, with no sound files. Milestone 8
   replaces them.
@@ -167,6 +167,41 @@ Starting numbers, to be tuned:
   blocks a way through or a machine the player has to reach.
 - **Done when:** you can follow the water by eye from the feed pumps to the
   boiler, and it still runs at 30 frames a second or better.
+
+### Missing pipes, boiler side (done)
+- Check: phone.
+- The owner approved 25 missing pipe runs and seven machines, found by comparing
+  the plant with public manuals (docs/REFERENCES.md). This task is the first 11.
+  Everything is for show. The working valves stay the feedwater valve and the
+  ones in tasks 12 and 13.
+- Steam: drum, superheater, its safety valve, then the boiler stop valve. Nothing
+  can shut a safety valve off, and each blows out over the roof.
+- Drum: shutoffs on the gauge pipes, a drain on the sight glass, a steady
+  blowdown set by hand, a cooler for taking samples, and water treatment.
+- Boiler drains: a second one, both with two valves in a row, into a tank that
+  vents to the sky.
+- Air and smoke: ducts from the air fan to the boiler, and from the boiler by way
+  of a dust collector and the exhaust fan to the stack.
+- Tank above the pump room: automatic valves on the feed pumps' return pipes,
+  heating steam, a vent, a relief valve and an overflow.
+- New machines: dust collector, blowdown tank, sample cooler, and chemical tank
+  and pump. New valves: 22, counting two duct dampers.
+- **Done when:** you can follow steam, water, air and smoke by eye on the boiler
+  side, and it still runs at 30 frames a second or better.
+
+### Missing pipes, turbine side
+- Check: phone.
+- The other 14, before the turbine hall gets the new look. Also for show.
+- Steam: a bleed from the turbine to the tank above the pump room, a main steam
+  drain, a small warm-up pipe around the steam isolation valve, a trip valve and a
+  speed valve at the turbine, and sealing steam to its ends.
+- Condenser: a relief valve, a second pump back to the tank, a return pipe,
+  make-up water with its own tank and pump, and an outlet for the air pump.
+- Cooling water: one-way valves on the pumps, warm water let out well away from
+  where it is taken in, and a branch to the oil cooler and the generator.
+- Oil: one-way valves on the pumps, a cooler, and pipes to every bearing and back.
+- **Done when:** every pipe on the turbine side starts and ends somewhere that
+  makes sense, and it still runs at 30 frames a second or better.
 
 ### 10. Pump room
 - Check: phone.

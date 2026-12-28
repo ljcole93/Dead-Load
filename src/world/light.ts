@@ -36,10 +36,11 @@ function blocks(box: Rect, a: Point, b: Point): boolean {
 
 /**
  * The boxes a machine casts its shadow with. A round one gets the box that fits
- * inside it, or it would stand in its own light, and a heap casts none.
+ * inside it, or it would stand in its own light, and a heap casts none. Light
+ * gets in between the legs of one that has them.
  */
-export function shadowBox<T extends Rect & { shape: string; bottom: number; top: number }>(machine: T): Rect | undefined {
-  if (machine.shape === 'box') return machine;
+export function shadowBox<T extends Rect & { shape: string; bottom: number; top: number; legs?: number }>(machine: T): Rect | undefined {
+  if (machine.shape === 'box') return machine.legs ? { ...machine, bottom: machine.bottom + machine.legs } : machine;
   if (machine.shape === 'heap') return undefined;
   // The part of a circle's width that a square inside it takes up, a touch under.
   const inside = 0.69;

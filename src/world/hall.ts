@@ -36,18 +36,19 @@ import fittingModels from '../assets/models/fittings.glb?url';
 import light from '../data/light.json' with { type: 'json' };
 import finishes from '../data/finish.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
+import pipeData from '../data/pipes.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import { type Rect, topAt } from './collision.ts';
 import { type Lamps, type Room } from './lamps.ts';
 import { STATION } from './layout.ts';
 import { modelName } from './models.ts';
-import { fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
+import { ductLengths, ductRibs, fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { HALLS, type HallName, doorstep, hallOf, pipeHall, within } from './rooms.ts';
 import { casts } from './shadows.ts';
 import { SKIN, ahead, skinOver } from './skin.ts';
 import { dials, formwork } from './textures.ts';
 
-const { CELL, DECK_THICKNESS, DECKS, DOORS, EQUIPMENT, LAMPS, PIPES, ROOFS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
+const { CELL, DECK_THICKNESS, DECKS, DOORS, DUCTS, EQUIPMENT, LAMPS, PIPES, ROOFS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
 type Tint = readonly number[];
 type Paint = 'floor' | 'wall' | 'plate' | 'paint' | 'dial' | 'glow';
 
@@ -510,6 +511,15 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     });
   }
 
+  // The ducts for air and smoke, ribbed so that they don't drum.
+  const ducts = DUCTS.filter((d) => pipeHall(d) === name);
+  for (const duct of ducts) {
+    const color = pipeColor(duct.carries).toArray();
+    put('paint', false, ...ductLengths(duct, 1.2).map((shape) => tinted(shape, color)));
+    put('paint', false, ...ductRibs(duct, 1.1, 0.035, 0.05).map((shape) => tinted(shape, color.map((c) => c * 0.6))));
+    shadows.push(...ductLengths(duct, Infinity));
+  }
+
   // The machines, each standing in the box the map gives it.
   const { boxCasters } = plan;
   /** The pieces of a model, one for each thing it is painted with. */
@@ -582,7 +592,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   }
 
   // The valves that are only for show, and then the one to turn. All are made on an upright pipe, facing east.
-  for (const v of pipes.flatMap((pipe) => pipe.valves)) place(v.check ? 'Check valve' : 'Gate valve', fitted(v, v.along!, v.faces, v.size), false, kit.fittings);
+  for (const v of [...pipes, ...ducts].flatMap((pipe) => pipe.valves)) place(pipeData.fittings.kinds[v.kind].model, fitted(v, v.along!, v.faces, v.size), false, kit.fittings);
   const facing = Math.atan2(VALVE.out.x, VALVE.out.z);
   const valveHere = within(area, VALVE.at.x, VALVE.height, VALVE.at.z);
   if (valveHere) {
@@ -603,7 +613,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       const { min, max } = shape.boundingBox!;
       const half = min.z + max.z < minZ + maxZ ? 'north' : 'south';
       const side = max.x - min.x > (maxX - minX) / 2 ? 'across' : min.x + max.x < minX + maxX ? 'west' : 'east';
-      const where = min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      const over = !plan.ceiling && max.y > WALL_HEIGHT + 0.5;
+      const where = over || min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
       parts.set(where, [...(parts.get(where) ?? []), plain(shape)]);
     }
     for (const [where, some] of parts) {

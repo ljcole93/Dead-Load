@@ -154,29 +154,37 @@ test('only rooms past an open door can be seen', () => {
   expect(seen(middle('boiler'), () => false)).toEqual(['boiler']);
   // Just inside the pump room, on its walkway to the control room.
   const upstairs = STATION.DOORS.findIndex((d) => doorRoom(d) === 'control' && d.minZ < 15 * STATION.CELL);
-  expect(seen(middle('pump'), (i) => i === upstairs)).toEqual(['control', 'open', 'pump']);
+  expect(seen(middle('pump'), (i) => i === upstairs)).toEqual(['Turbine hall', 'control', 'pump']);
   // The windows of the control room are always there.
   const { START } = STATION;
-  expect(seen(START, () => false)).toEqual(['control', 'open']);
+  expect(seen(START, () => false)).toEqual(['Turbine hall', 'control']);
   // The doors between the boiler house and the pump room show neither to somebody shut out of both.
   const shared = STATION.DOORS.map((d) => doorRoom(d) === 'boiler' && Math.abs(d.minX - HALLS.pump.minX) < STATION.CELL);
   expect(shared.filter(Boolean).length).toBe(2);
-  expect(seen(START, (i) => shared[i]!)).toEqual(['control', 'open']);
+  expect(seen(START, (i) => shared[i]!)).toEqual(['Turbine hall', 'control']);
   expect(seen(middle('pump'), (i) => shared[i]!)).toEqual(['boiler', 'pump']);
-  expect(seen(middle('pump'), () => true)).toEqual(expect.arrayContaining(['boiler', 'control', 'open', 'pump']));
+  expect(seen(middle('pump'), () => true)).toEqual(expect.arrayContaining(['Turbine hall', 'boiler', 'control', 'open', 'pump']));
 });
 
 test('shut in the pump room, nothing of the plain look is drawn but its signs', () => {
-  const box = (x: number) => ({ min: { x, z: 5 }, max: { x: x + 1, z: 6 } });
-  const [inside, away, yard] = [box(20), box(40), box(-8)];
+  const box = (x: number, top = 3) => ({ min: { x, y: 0, z: 5 }, max: { x: x + 1, y: top, z: 6 } });
+  const [inside, away, yard, stack] = [box(20), box(40), box(-8), box(-8, STATION.WALL_HEIGHT + 5)];
   const pumpOnly = new Set(['pump']);
   expect(couldShow(pumpOnly, inside, false)).toBe(false);
   expect(couldShow(pumpOnly, inside, true)).toBe(true);
   expect(couldShow(pumpOnly, away, true)).toBe(false);
-  // The boiler house has no roof to hide the yard, and a room not yet dressed needs it all.
-  expect(couldShow(new Set(['boiler']), yard, false)).toBe(true);
+  // Over the walls of the boiler house, which has no roof, show only the tallest things in the yard.
+  expect(couldShow(new Set(['boiler']), stack, false)).toBe(true);
+  expect(couldShow(new Set(['boiler']), yard, false)).toBe(false);
+  // From the yards show the yards and the outsides of the walls, but nothing indoors.
+  const wall = { min: { x: 28, y: 0, z: -1 }, max: { x: 46, y: STATION.WALL_HEIGHT, z: 6 } };
+  expect(couldShow(new Set(['open']), yard, false)).toBe(true);
+  expect(couldShow(new Set(['open']), wall, false)).toBe(true);
+  expect(couldShow(new Set(['open']), away, false)).toBe(false);
+  // A room not yet dressed needs all that is in it, and its walls.
+  expect(couldShow(new Set(['pump', 'Turbine hall']), away, false)).toBe(true);
+  expect(couldShow(new Set(['pump', 'Turbine hall']), wall, false)).toBe(true);
   expect(couldShow(new Set(['boiler']), away, false)).toBe(false);
-  expect(couldShow(new Set(['pump', 'open']), away, false)).toBe(true);
 });
 
 test('lamps are skipped where they can’t reach, whatever version of Three.js is in use', () => {

@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from parts import CASING, CHIPS, DARK, EAST, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, flange, hatch, make_room, wheel
+from parts import CASING, CHIPS, DARK, EAST, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, dial, flange, hatch, make_room, wheel
 from shapes import Model
 
 
@@ -105,9 +105,10 @@ def drum(name, w, h, d, bottom=0):
         m.tube(dome, sizes, LAGGING, sides=22, caps=True)
         flange(m, (0, cy, s * (body + 0.31)), way, 0.23, STEEL, bolts=10, thick=0.05, sides=16)
         m.tube([(0, cy + 0.13, s * (body + 0.38)), (0, cy + 0.03, s * (body + 0.41)), (0, cy - 0.07, s * (body + 0.38))], 0.012, DARK, sides=5)
-    for i in range(10):
-        dz = -body + 0.02 + i * (2 * body - 0.09) / 9
-        m.tube([(0, cy, dz), (0, cy, dz + 0.05)], r + 0.012, WORN, sides=22, caps=False)
+    # Bands between the points where its shading is kept, or they would black those out.
+    for i in range(9):
+        dz = -body + (i + 0.5) * (2 * body) / 9
+        m.tube([(0, cy, dz - 0.025), (0, cy, dz + 0.025)], r + 0.012, WORN, sides=22, caps=False)
     for dz in (-3.7, 0.15, 3.7):
         m.box((-0.62, 0, dz - 0.16), (0.62, 0.07, dz + 0.16), STEEL, bevel=0.015)
         m.box((-0.52, 0.07, dz - 0.12), (0.52, 0.3, dz + 0.12), STEEL)
@@ -355,6 +356,145 @@ def ash_hopper(name, w, h, d, bottom=0):
     return m
 
 
+def dust_collector(name, w, h, d, bottom=0):
+    """Spins the smoke so that its dust flies out and drops down a hopper into a bin. Smoke comes in from the south and leaves to the west."""
+    m = Model(name)
+    x, z = w / 2 - 0.12, d / 2 - 0.12
+    low, high = 3.0, h - 0.04
+    m.box((-x, low, -z), (x, high, z), CASING, 'plate', step=0.9, skip='bottom')
+    # The hopper, down to a turning lock that lets out dust and no air.
+    top = [(-x, low, z), (x, low, z), (x, low, -z), (-x, low, -z)]
+    neck = 0.17
+    foot = [(-neck, 1.5, neck), (neck, 1.5, neck), (neck, 1.5, -neck), (-neck, 1.5, -neck)]
+    for i in range(4):
+        m.face([foot[i], foot[(i + 1) % 4], top[(i + 1) % 4], top[i]], CASING, 'plate')
+        a, b = [(foot[i][k] + foot[(i + 1) % 4][k]) / 2 for k in range(3)], [(top[i][k] + top[(i + 1) % 4][k]) / 2 for k in range(3)]
+        out = (0, -0.4, 1) if i == 0 else (1, -0.4, 0) if i == 1 else (0, -0.4, -1) if i == 2 else (-1, -0.4, 0)
+        m.beam(a, b, out, 0.08, 0.05, STEEL)
+    m.box((-0.24, 1.44, -0.24), (0.24, 1.5, 0.24), STEEL)
+    m.tube([(-0.22, 1.27, 0), (0.22, 1.27, 0)], 0.17, PIPE, sides=12)
+    m.tube([(0.22, 1.27, 0), (0.5, 1.27, 0)], 0.1, MOTOR, sides=10)
+    m.box((-0.24, 1.04, -0.24), (0.24, 1.1, 0.24), STEEL)
+    # A canvas sleeve, and the bin that takes the dust away.
+    m.tube([(0, 1.04, 0), (0, 0.86, 0)], 0.15, SOOT, sides=10, caps=False)
+    m.tube([(0, 0.06, 0), (0, 0.8, 0)], 0.36, MOTOR, sides=14, caps=False)
+    m.tube([(0, 0.8, 0), (0, 0.86, 0)], [0.38, 0.3], WORN, sides=14)
+    for y in (0.3, 0.56):
+        m.tube([(0, y, 0), (0, y + 0.03, 0)], 0.372, STEEL, sides=14, caps=False)
+    # Legs, braced on the sides that nobody walks up to.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            lo, hi = sorted((sx * (x + 0.02), sx * (x - 0.12))), sorted((sz * (z + 0.02), sz * (z - 0.12)))
+            m.box((lo[0], 0, hi[0]), (lo[1], low, hi[1]), STEEL, step=1.5, skip='top bottom')
+            m.box((sx * (x - 0.05) - 0.13, 0, sz * (z - 0.05) - 0.13), (sx * (x - 0.05) + 0.13, 0.03, sz * (z - 0.05) + 0.13), STEEL)
+        for sz in (-1, 1):
+            # In lengths, as an end inside a leg is black and would darken all of it.
+            m.tube([(sx * (x - 0.05), 0.2 + t * (low - 0.4), sz * (z - 0.05) * (2 * t - 1)) for t in (0, 0.1, 0.5, 0.9, 1)], 0.022, STEEL, sides=4, caps=False)
+    # Belts round the box, a door to clean it by, and a collar for each duct.
+    for y in (low, 4.1, 5.1, high - 0.12):
+        for s, way in ((1, EAST), (-1, WEST)):
+            m.beam((s * x, y, -z), (s * x, y, z), way, 0.1, 0.08, STEEL)
+        for s, way in ((1, SOUTH), (-1, NORTH)):
+            m.beam((-x, y, s * z), (x, y, s * z), way, 0.1, 0.08, STEEL)
+    hatch(m, (x, 3.55, -0.1), EAST, 0.6, 0.6)
+    hatch(m, (-0.35, 3.55, z), SOUTH, 0.6, 0.6)
+    m.box((-0.28, 5.27, z), (0.88, 6.23, z + 0.04), STEEL, skip='north')
+    m.box((-x - 0.04, 4.17, -0.23), (-x, 5.03, 0.63), STEEL, skip='east')
+    return m
+
+
+def blowdown_tank(name, w, h, d, bottom=0):
+    """Hot water let out of the boiler boils off in here. The steam goes up the vent, and what is left cools before it drains."""
+    m = Model(name)
+    r = 0.5
+    m.tube([(0, y, 0) for y in (0.36, 0.42, 0.6, 1.0, 1.72, 2.2, 2.36, 2.42)], [0.2, 0.36, r, r, r, r, 0.36, 0.2], LAGGING, sides=20)
+    for y in (0.72, 2.0):
+        m.tube([(0, y, 0), (0, y + 0.05, 0)], r + 0.012, WORN, sides=20, caps=False)
+    for i in range(3):
+        a = 2 * math.pi * (i + 0.25) / 3
+        c, s = math.cos(a) * 0.44, math.sin(a) * 0.44
+        m.box((c - 0.045, 0, s - 0.045), (c + 0.045, 0.72, s + 0.045), STEEL, skip='top bottom')
+        m.box((c - 0.1, 0, s - 0.1), (c + 0.1, 0.025, s + 0.1), STEEL, skip='bottom')
+    # Where the vent and the pipes go in.
+    m.tube([(0, 2.38, 0), (0, 2.52, 0)], 0.16, PIPE, sides=12, caps=False)
+    flange(m, (0, 2.5, 0), UP, 0.24, STEEL, bolts=8, thick=0.04, sides=16)
+    flange(m, (0, 1.75, 0.49), SOUTH, 0.14, STEEL, bolts=6, thick=0.05, sides=12)
+    flange(m, (-0.49, 2.0, 0), WEST, 0.1, STEEL, bolts=0, thick=0.05, sides=10)
+    flange(m, (0, 0.75, -0.49), NORTH, 0.17, STEEL, bolts=6, thick=0.05, sides=12)
+    # A manhole, a glass for the level and a thermometer, for whoever comes past.
+    a = math.radians(48)
+    way = (math.cos(a), 0, math.sin(a))
+    at = lambda out, y: (way[0] * out, y, way[2] * out)
+    m.tube([at(0.44, 1.35), at(0.55, 1.35)], 0.2, PIPE, sides=14, caps=False)
+    m.disc(at(0.53, 1.35), way, 0.23, 0.035, STEEL, sides=14)
+    m.tube([at(0.565, 1.35), at(0.575, 1.35)], 0.17, WORN, sides=14)
+    m.tube([(0.48, 0.85, -0.12), (0.55, 0.85, -0.12), (0.55, 1.75, -0.12), (0.48, 1.75, -0.12)], 0.016, STEEL, sides=6, caps=False)
+    m.box((0.53, 0.98, -0.14), (0.57, 1.62, -0.1), (0.42, 0.55, 0.56))
+    m.tube([(0.46, 1.95, 0.05), (0.545, 1.95, 0.05)], 0.02, STEEL, sides=6)
+    dial(m, (0.575, 1.95, 0.05), EAST, 0.08)
+    return m
+
+
+def sample_cooler(name, w, h, d, bottom=0):
+    """Cools a trickle of boiler water so that it can be caught in a bottle and tested."""
+    m = Model(name)
+    back = -w / 2 + 0.015
+    for dz in (-0.24, 0.24):
+        m.box((back, 0, dz - 0.02), (back + 0.04, h - 0.02, dz + 0.02), STEEL, skip='bottom')
+    m.box((back + 0.04, 0.72, -0.26), (back + 0.055, h - 0.06, 0.26), MOTOR)
+    # The coil is in this shell, with cold water round it.
+    cx = -0.05
+    m.tube([(cx, 0.92, -0.05), (cx, 0.96, -0.05), (cx, 1.3, -0.05), (cx, 1.34, -0.05)], [0.05, 0.085, 0.085, 0.05], PIPE, sides=12)
+    for y in (0.99, 1.25):
+        m.tube([(cx, y, -0.05), (cx, y + 0.025, -0.05)], 0.095, STEEL, sides=12, caps=False)
+    m.tube([(0, 1.46, -0.05), (0, 1.4, -0.05), (cx, 1.36, -0.05), (cx, 1.3, -0.05)], 0.024, PIPE, sides=6, caps=False)
+    m.tube([(cx, 0.94, -0.05), (cx, 0.86, -0.05), (0.05, 0.84, -0.1), (0.05, 0.79, -0.12)], 0.02, PIPE, sides=6, caps=False)
+    dial(m, (cx + 0.06, 1.18, 0.15), EAST, 0.065)
+    m.tube([(cx - 0.1, 1.18, 0.15), (cx + 0.04, 1.18, 0.15)], 0.014, STEEL, sides=5, caps=False)
+    # The sink it runs into, with two sample bottles on its edge.
+    m.box((back + 0.02, 0.66, -0.27), (0.23, 0.7, 0.27), WORN)
+    for lo, hi in (((back + 0.02, -0.27), (0.23, -0.25)), ((back + 0.02, 0.25), (0.23, 0.27)), ((0.21, -0.25), (0.23, 0.25))):
+        m.box((lo[0], 0.7, lo[1]), (hi[0], 0.8, hi[1]), WORN, skip='bottom')
+    for dx, dz in ((-0.06, 0.12), (0.03, 0.17)):
+        m.tube([(dx, 0.7, dz), (dx, 0.8, dz), (dx, 0.83, dz), (dx, 0.87, dz)], [0.03, 0.03, 0.013, 0.013], (0.42, 0.55, 0.56), sides=8)
+    m.tube([(0, 0.66, 0.05), (0, 0.4, 0.05), (back + 0.03, 0.3, 0.05)], 0.02, PIPE, sides=6, caps=False)
+    return m
+
+
+def chemical_feed(name, w, h, d, bottom=0):
+    """A tank of water treatment, stirred from the top, and the little pump that pushes it into the drum."""
+    m = Model(name)
+    x, z = w / 2, d / 2
+    # A tray to catch drips.
+    m.box((-x + 0.01, 0, -z + 0.01), (x - 0.01, 0.06, z - 0.01), KERB, skip='bottom')
+    for lo, hi in (((-x + 0.01, -z + 0.01), (-x + 0.05, z - 0.01)), ((x - 0.05, -z + 0.01), (x - 0.01, z - 0.01)), ((-x + 0.05, -z + 0.01), (x - 0.05, -z + 0.05)), ((-x + 0.05, z - 0.05), (x - 0.05, z - 0.01))):
+        m.box((lo[0], 0.06, lo[1]), (hi[0], 0.15, hi[1]), KERB, skip='bottom')
+    tz, r = 0.31, 0.4
+    for dx, dz in ((-0.24, 0.07), (0.24, 0.07), (-0.24, 0.55), (0.24, 0.55)):
+        m.box((dx - 0.03, 0.06, dz - 0.03), (dx + 0.03, 0.32, dz + 0.03), STEEL, skip='top bottom')
+    m.tube([(0, 0.28, tz), (0, 0.34, tz), (0, 0.75, tz), (0, 1.16, tz)], [0.26, r, r, r], (0.36, 0.38, 0.40), sides=20)
+    for y in (0.36, 1.1):
+        m.tube([(0, y, tz), (0, y + 0.04, tz)], r + 0.012, STEEL, sides=20, caps=False)
+    m.box((-0.2, 1.16, tz + 0.05), (0.12, 1.185, tz + 0.3), WORN)
+    m.tube([(0.05, 1.16, tz - 0.12), (0.05, 1.24, tz - 0.12)], 0.05, STEEL, sides=8)
+    m.tube([(0.05, 1.24, tz - 0.12), (0.05, 1.46, tz - 0.12)], 0.075, MOTOR, sides=12)
+    # How much is left in it.
+    m.box((-r - 0.025, 0.42, tz - 0.02), (-r - 0.005, 1.04, tz + 0.02), (0.42, 0.55, 0.56))
+    # The pump: a motor on its side, a gearbox and the plunger's head, from which the pipe goes up.
+    m.box((-0.26, 0.06, -0.68), (0.36, 0.3, -0.34), STEEL, skip='bottom')
+    m.tube([(0.02, 0.44, -0.5), (0.32, 0.44, -0.5)], 0.11, MOTOR, sides=14)
+    m.tube([(0.32, 0.44, -0.5), (0.36, 0.44, -0.5)], 0.095, STEEL, sides=14)
+    m.box((-0.2, 0.3, -0.62), (0.02, 0.56, -0.38), WORN, bevel=0.02)
+    m.box((-0.17, 0.3, -0.68), (-0.03, 0.62, -0.62), STEEL)
+    m.tube([(-0.1, 0.56, -0.5), (-0.1, 0.7, -0.5)], 0.045, PIPE, sides=8)
+    m.tube([(-0.1, 0.7, -0.5), (-0.1, 1.0, -0.5)], 0.025, PIPE, sides=8, caps=False)
+    m.disc((-0.1, 0.74, -0.5), UP, 0.055, 0.03, STEEL, sides=8)
+    m.tube([(-0.1, 0.84, -0.5), (-0.22, 0.84, -0.5)], 0.012, STEEL, sides=5)
+    dial(m, (-0.25, 0.84, -0.5), WEST, 0.065)
+    m.tube([(-0.12, 0.33, tz - 0.32), (-0.12, 0.24, tz - 0.38), (-0.12, 0.24, -0.3), (-0.12, 0.34, -0.36)], 0.022, PIPE, sides=6, caps=False)
+    return m
+
+
 def lamp(name):
     """A caged bulkhead lamp. It hangs on a wall behind it, to the west."""
     m = Model(name)
@@ -382,6 +522,10 @@ MAKERS = {
     'Exhaust fan': fan,
     'Air fan': fan,
     'Ash hopper': ash_hopper,
+    'Dust collector': dust_collector,
+    'Blowdown tank': blowdown_tank,
+    'Sample cooler': sample_cooler,
+    'Chemical tank and pump': chemical_feed,
 }
 
 
