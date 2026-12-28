@@ -14,6 +14,7 @@ const SPOTS: Record<string, string> = {
   'drum-platform': '6.9,23.6,8,14,-6',
   'drum-valves': '6.9,14.2,8,12,4',
   'boiler-zombies': '11.6,17.2,0,152,2',
+  'zombie-near': '9.95,9.2,0,-160,-12',
   'control-room': '24.5,23.5,4,-90,-6',
   'safe-room': '20,29,4,30,10',
   'pump-room': '17.2,2.6,0,-125,6',

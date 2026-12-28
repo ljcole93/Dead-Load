@@ -15,9 +15,10 @@ import { skinOver } from '../../src/world/skin.ts';
 
 interface Gltf {
   nodes: { name: string; mesh: number; children?: number[] }[];
-  meshes: { primitives: { attributes: { POSITION: number } }[] }[];
+  meshes: { primitives: { attributes: { POSITION: number }; indices: number }[] }[];
   accessors: { min: number[]; max: number[]; count: number }[];
   animations?: { name: string }[];
+  skins?: { joints: number[] }[];
 }
 
 /** The description at the front of a GLB file. */
@@ -94,6 +95,18 @@ test('the zombies stand clear of everything and have the animation they play', (
     const file = read(`zombie-${z.model}.glb`);
     expect(file.animations?.map((a) => a.name)).toContain(z.moves);
   }
+});
+
+test('the stoker is no heavier than the zombie he took the place of, and can stand and walk', () => {
+  const file = 'zombie-stoker.glb';
+  const { meshes, accessors, animations, skins } = read(file);
+  const [body, ...rest] = meshes.flatMap((m) => m.primitives);
+  expect(rest.length).toBe(0);
+  expect(accessors[body!.indices]!.count / 3).toBeLessThanOrEqual(2999);
+  expect(accessors[body!.attributes.POSITION]!.count).toBeLessThanOrEqual(1735);
+  expect(skins![0]!.joints.length).toBeLessThanOrEqual(50);
+  expect(readFileSync(new URL(`../../src/assets/models/${file}`, import.meta.url)).length).toBeLessThanOrEqual(209668);
+  expect(animations?.map((a) => a.name)).toEqual(['Idle', 'Walk']);
 });
 
 test('the drains in the pump room floor keep clear of the borders painted round its machines', () => {
