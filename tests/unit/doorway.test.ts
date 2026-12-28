@@ -79,7 +79,8 @@ test('nothing in a room that can be seen from outside it is left out', () => {
     }
   }
   expect(checked).toBeGreaterThan(5000);
-});
+  // Thousands of rays: a few seconds, and longer beside the other tests.
+}, 30_000);
 
 test('far to the side of a doorway is left out, and so is all of a room behind shut doors', () => {
   const open = DOORS.map(() => ({ open: true, amount: 1 }));
@@ -95,8 +96,34 @@ test('far to the side of a doorway is left out, and so is all of a room behind s
   expect(openings('turbine', shut).length).toBeGreaterThan(0);
 });
 
+test('walking on sends only what comes into view, and drawing what has left it is bounded', () => {
+  const floor = new PlaneGeometry(16, 30, 64, 120).rotateX(-Math.PI / 2).translate(37, 0, 15);
+  const cells = cellsOf(new Mesh(floor, new MeshBasicMaterial()), 'turbine');
+  const index = floor.index!;
+  cells.show((box) => box.minX < 33);
+  const first = floor.drawRange.count;
+  index.clearUpdateRanges();
+  cells.show((box) => box.minX < 36);
+  expect(index.updateRanges).toEqual([{ start: first, count: floor.drawRange.count - first }]);
+  // Everything a test asks for is drawn, with no more than the allowance over.
+  for (const edge of [44, 41, 38, 35, 32]) {
+    const seen = (box: { minX: number }) => box.minX < edge;
+    cells.show(seen);
+    const at = floor.getAttribute('position');
+    const drawn = new Set<string>();
+    let over = 0;
+    for (let i = 0; i < floor.drawRange.count; i += 3) {
+      const three = [0, 1, 2].map((k) => index.getX(i + k));
+      drawn.add(three.join());
+      if (Math.min(...three.map((c) => at.getX(c))) >= edge + 2.5) over++;
+    }
+    expect(drawn.size).toBe(floor.drawRange.count / 3);
+    expect(over).toBeLessThanOrEqual(500);
+  }
+});
+
 test('a room’s mesh keeps every triangle, and draws fewer when some can’t be seen', () => {
-  const floor = new PlaneGeometry(16, 30, 16, 30).rotateX(-Math.PI / 2).translate(37, 0, 15);
+  const floor = new PlaneGeometry(16, 30, 64, 120).rotateX(-Math.PI / 2).translate(37, 0, 15);
   const mesh = new Mesh(floor, new MeshBasicMaterial());
   const all = floor.index!.count;
   const cells = cellsOf(mesh, 'turbine');

@@ -154,6 +154,9 @@ export function screened(eye: Spot): 'west' | 'east' | undefined {
   return undefined;
 }
 
+// How many triangles out of view a mesh may go on drawing.
+const STALE = 500;
+
 // Metres across and up.
 const WIDE = 2.5;
 const TALL = 2.5;
@@ -200,20 +203,43 @@ export function cellsOf(mesh: Mesh<BufferGeometry>, room: Place): Cells {
   const list = [...cells.values()];
   const index = new BufferAttribute(new Uint32Array(count), 1).setUsage(DynamicDrawUsage);
   shape.setIndex(index);
-  let drawn = '';
-  function show(seen: ((box: Box) => boolean) | undefined): void {
-    const which = list.map((cell) => !seen || seen(cell.box));
-    const wanted = which.map(Number).join('');
-    if (wanted === drawn) return;
-    drawn = wanted;
-    let end = 0;
-    const take = (some: readonly number[]) => {
-      (index.array as Uint32Array).set(some, end);
-      end += some.length;
-    };
-    take(always);
-    list.forEach((cell, i) => which[i] && take(cell.index));
+  const array = index.array as Uint32Array;
+  array.set(always);
+  /** The cells in the index, in the order they lie in it. */
+  let order: number[] = [];
+  const held = list.map(() => false);
+  let end = always.length;
+  // Only what is written is sent to the graphics chip.
+  const sent = (from: number) => {
+    if (end === from) return;
+    index.addUpdateRange(from, end - from);
     index.needsUpdate = true;
+  };
+  const put = (which: number) => {
+    array.set(list[which]!.index, end);
+    end += list[which]!.index.length;
+  };
+  function show(seen: ((box: Box) => boolean) | undefined): void {
+    const wanted = list.map((cell) => !seen || seen(cell.box));
+    // A cell that has gone out of view is drawn on until there are enough of
+    // them to be worth closing up: moving the rest along means sending it again.
+    const stale = order.reduce((sum, i) => sum + (wanted[i] ? 0 : list[i]!.index.length), 0);
+    let from = end;
+    if (stale > STALE * 3) {
+      const gone = order.findIndex((i) => !wanted[i]);
+      from = order.slice(0, gone).reduce((sum, i) => sum + list[i]!.index.length, always.length);
+      const after = order.slice(gone).filter((i) => (held[i] = wanted[i]!));
+      order = [...order.slice(0, gone), ...after];
+      end = from;
+      after.forEach(put);
+    }
+    wanted.forEach((want, i) => {
+      if (!want || held[i]) return;
+      held[i] = true;
+      order.push(i);
+      put(i);
+    });
+    sent(from);
     shape.setDrawRange(0, end);
   }
   show(undefined);

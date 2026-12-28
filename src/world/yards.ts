@@ -201,8 +201,12 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
   ] as const;
   const rows = [0, walls.plinth, 2.3, 3.4, 4.6, 6, 8, WALL_HEIGHT, b.top];
   for (const face of faces) {
+    // What stands proud of a face runs on past its corners as far as it stands
+    // out, to meet what stands proud of the face round the corner.
+    const over = (a0: number, a1: number, proud: number): [number, number] => [a0 - (a0 < face.from + 0.001 ? proud : 0), a1 + (a1 > face.to - 0.001 ? proud : 0)];
     /** An upright rectangle of this face, so far along it and up, standing so far out. */
     const sheet = (a0: number, a1: number, y0: number, y1: number, proud: number, tint: Tint) => {
+      [a0, a1] = over(a0, a1, proud);
       const shape = new PlaneGeometry(a1 - a0, y1 - y0);
       shape.rotateY(face.along === 'z' ? (face.out * Math.PI) / 2 : face.out > 0 ? 0 : Math.PI);
       const [mid, depth] = [(a0 + a1) / 2, face.at + face.out * proud];
@@ -228,10 +232,11 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
       }
     }
     /** A strip standing out from this face. */
-    const strip = (a0: number, a1: number, y0: number, y1: number, proud: number, tint: Tint) =>
-      face.along === 'z'
-        ? block(Math.min(face.at, face.at + face.out * proud), Math.max(face.at, face.at + face.out * proud), y0, y1, a0, a1, tint, false)
-        : block(a0, a1, y0, y1, Math.min(face.at, face.at + face.out * proud), Math.max(face.at, face.at + face.out * proud), tint, false);
+    const strip = (a0: number, a1: number, y0: number, y1: number, proud: number, tint: Tint) => {
+      [a0, a1] = over(a0, a1, proud);
+      const [near, far] = [Math.min(face.at, face.at + face.out * proud), Math.max(face.at, face.at + face.out * proud)];
+      return face.along === 'z' ? block(near, far, y0, y1, a0, a1, tint, false) : block(a0, a1, y0, y1, near, far, tint, false);
+    };
     // Columns, standing clear of the doors, the windows and the pipes down the wall.
     const taken = [
       ...holes.map((d) => [d.minZ - 0.5, d.maxZ + 0.5] as const),
@@ -254,7 +259,7 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
       if (!holes.some((d) => a0 >= d.minZ - 0.01 && a1 <= d.maxZ + 0.01)) put('paint', false, strip(a0, a1, walls.plinth, walls.plinth + 0.07, 0.045, finish.steelColor));
     }
     put('paint', false, strip(face.from, face.to, walls.bandHeight, walls.bandHeight + 0.09, 0.03, finish.steelColor));
-    put('paint', false, strip(face.from - 0.1, face.to + 0.1, b.top, b.top + 0.14, 0.16, finish.concreteColor));
+    put('paint', false, strip(face.from, face.to, b.top, b.top + 0.14, 0.16, finish.concreteColor));
     // The dark that gathers at the foot of a wall.
     const reach = finishes.contactMetres;
     dark.push(
