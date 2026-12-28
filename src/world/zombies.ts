@@ -1,20 +1,21 @@
 // A few of the dead, standing about to show how they look. They only play an
 // animation where they stand: they don't see, walk, bump into anything or fight.
-import { AnimationMixer, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SkinnedMesh } from 'three';
+import { AnimationMixer, Color, Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, SkinnedMesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import arm from '../assets/models/zombie-arm.glb?url';
-import basic from '../assets/models/zombie-basic.glb?url';
 import chubby from '../assets/models/zombie-chubby.glb?url';
 import ribcage from '../assets/models/zombie-ribcage.glb?url';
+import stoker from '../assets/models/zombie-stoker.glb?url';
 import house from '../data/boiler-house.json' with { type: 'json' };
+import look from '../data/look.json' with { type: 'json' };
 import { blob } from './hall.ts';
 import type { Lamps, Room } from './lamps.ts';
 import type { Point } from './light.ts';
 import { STATION } from './layout.ts';
 import { casts } from './shadows.ts';
 
-const FILES: Record<string, string> = { basic, arm, chubby, ribcage };
+const FILES: Record<string, string> = { arm, chubby, ribcage, stoker };
 
 export interface Zombies {
   group: Group;
@@ -26,7 +27,17 @@ export interface Zombies {
 }
 
 export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
-  const skin = lamps.paint(new MeshStandardMaterial({ roughness: 0.82, vertexColors: true, color: new Color().setScalar(house.zombieTint) }), room);
+  const painted = lamps.paint(new MeshStandardMaterial({ roughness: 0.82, vertexColors: true, color: new Color().setScalar(house.zombieTint) }), room);
+  // Most are painted corner by corner and share that. One with pictures of its own needs its own.
+  const skinFor = (own: Material | Material[]): Material => {
+    if (!(own instanceof MeshStandardMaterial) || !own.map) return painted;
+    const { map, normalMap, normalScale, roughness } = own;
+    map.anisotropy = look.anisotropy;
+    return lamps.paint(
+      new MeshStandardMaterial({ map, normalMap, normalScale, roughness, vertexColors: true, color: new Color().setScalar(house.zombiePictureTint) }),
+      room,
+    );
+  };
   const loader = new GLTFLoader();
   const group = new Group();
   const mixers: AnimationMixer[] = [];
@@ -55,7 +66,7 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
       const stood = part.geometry.clone().applyMatrix4(part.matrixWorld);
       room.store(stood);
       part.geometry.setAttribute('stored', stood.getAttribute('stored')).setAttribute('toward', stood.getAttribute('toward'));
-      part.material = skin;
+      part.material = skinFor(part.material);
       part.renderOrder = -1;
       // An arm can swing outside the space the model was measured in.
       part.computeBoundingSphere();

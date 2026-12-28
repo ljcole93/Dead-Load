@@ -142,7 +142,7 @@ def prepare(source, name):
 
 def main():
     folder = sys.argv[1]
-    for file, name in (('Zombie_Basic', 'zombie-basic'), ('Zombie_Arm', 'zombie-arm'), ('Zombie_Chubby', 'zombie-chubby'), ('Zombie_Ribcage', 'zombie-ribcage')):
+    for file, name in (('Zombie_Arm', 'zombie-arm'), ('Zombie_Chubby', 'zombie-chubby'), ('Zombie_Ribcage', 'zombie-ribcage')):
         prepare(os.path.join(folder, f'{file}.gltf'), name)
 
 
