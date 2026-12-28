@@ -141,7 +141,8 @@ test('a room’s mesh keeps every triangle, and draws fewer when some can’t be
 });
 
 test('what turns is always drawn, as it leaves the box it stood in', () => {
-  const floor = new PlaneGeometry(4, 4, 4, 4).rotateX(-Math.PI / 2).translate(38, 0, 15);
+  // Big enough that what can't be seen is left out at once.
+  const floor = new PlaneGeometry(16, 30, 64, 120).rotateX(-Math.PI / 2).translate(37, 0, 15);
   // The first corner's triangle turns, and the rest only shake.
   const slots = new Float32Array(floor.getAttribute('position').count).fill(1);
   slots[0] = TURNING_FROM;
