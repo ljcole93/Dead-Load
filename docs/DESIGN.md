@@ -18,7 +18,8 @@ The central tradeoffs:
 - You can't watch the board, fix equipment and hold a door at the same time.
 
 Platform:
-- Android app on Google Play, playtested as a web page first.
+- Android app on Google Play, playtested as a web page first. A PC version for
+  Steam follows once that is released (milestone 10).
 - Landscape, touch only: left thumb moves, right thumb looks, buttons to use
   and attack. Playable offline.
 - Nights last 5 to 8 minutes, with pause.

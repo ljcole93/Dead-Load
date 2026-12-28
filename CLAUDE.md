@@ -30,5 +30,7 @@ Android; the web build is for playtests.
   screenshots, plus an overhead view when the layout changes.
 - Work on a branch and open a pull request. Never push to main, never force
   push, and never merge. I merge every pull request.
+- Android comes first. The PC version is milestone 10: until milestone 9 is done,
+  build nothing for PC and leave the `steam` branch alone.
 - Ask before adding a dependency or changing the design.
 - Use no subagents except the reviewer.
