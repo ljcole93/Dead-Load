@@ -48,12 +48,14 @@ const sharp = query.has('sharp');
 let drawn = FULL_RESOLUTION;
 
 let walker: Walker = { ...START, pitch: 0 };
-// Add ?at=x,z,height,turn,tilt to stand somewhere else, for taking pictures.
-// The turn and tilt are in degrees.
-const [atX, atZ, atHeight, atTurn, atTilt] = (query.get('at') ?? '').split(',').map(Number);
-if (atX !== undefined && atZ !== undefined) {
-  walker = { x: atX, z: atZ, y: atHeight ?? 0, yaw: ((atTurn ?? 0) * Math.PI) / 180, pitch: ((atTilt ?? 0) * Math.PI) / 180 };
+/** Stands the player at x,z,height,turn,tilt. The turn and tilt are in degrees. */
+function standAt(place: string): void {
+  const [x, z, height = 0, turn = 0, tilt = 0] = place.split(',').map(Number);
+  if (x === undefined || z === undefined) return;
+  walker = { x, z, y: height, yaw: (turn * Math.PI) / 180, pitch: (tilt * Math.PI) / 180 };
 }
+// Add ?at= to the address to start somewhere else, for taking pictures.
+standAt(query.get('at') ?? '');
 // The new look is on unless the test menu or ?plain turns it off. Its zombies are off until the menu or ?zombies puts them there.
 const looks = createLookSwitches(!query.has('plain'), query.has('zombies'), query.has('crowd'));
 // The picture stays covered until the station is ready, and the night waits for it.
@@ -262,5 +264,5 @@ function frame(now: number): void {
 }
 requestAnimationFrame(frame);
 
-// Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });
+// Used by the scripts that check the controls, count the drawing work and take pictures.
+Object.assign(window, { standAt, stir: view.stir, deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });
