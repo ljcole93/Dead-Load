@@ -48,7 +48,7 @@ import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { lighting, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
 import { ductLengths, fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
-import { HALLS, doorRoom, hallAt, pipeHall, redrawn, roomLamp } from './rooms.ts';
+import { HALLS, deckHall, doorRoom, hallAt, pipeHall, redrawn, roomLamp } from './rooms.ts';
 import { shutIn } from './sight.ts';
 import { casts } from './shadows.ts';
 import type { Walker } from './walker.ts';
@@ -494,7 +494,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   }
   for (const deck of DECKS) {
     const top = deck.top ?? 0;
-    if (top < cut) keep('deck', true, redrawn(deck), slab(deck, top - DECK_THICKNESS, top));
+    if (top < cut) keep('deck', true, deckHall(deck) !== undefined, slab(deck, top - DECK_THICKNESS, top));
   }
   for (const roof of ROOFS) if (WALL_HEIGHT < cut) keep('roof', true, false, slab(roof, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS));
   for (const stair of STAIRS) if ((stair.base ?? 0) < cut - 1) keep('stair', true, redrawn(stair), ...steps(stair));

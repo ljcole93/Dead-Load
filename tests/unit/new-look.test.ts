@@ -2,14 +2,15 @@ import { readFileSync } from 'node:fs';
 import { Color, ShaderChunk, SpotLight } from 'three';
 import { expect, test } from 'vitest';
 import house from '../../src/data/boiler-house.json' with { type: 'json' };
+import electrical from '../../src/data/electrical-room.json' with { type: 'json' };
 import look from '../../src/data/look.json' with { type: 'json' };
 import pump from '../../src/data/pump-room.json' with { type: 'json' };
 import { inTheWay } from '../../src/world/collision.ts';
 import { createLamps, skipUnlit } from '../../src/world/lamps.ts';
 import { STATION, VALVE_WIDTH } from '../../src/world/layout.ts';
 import { lightParts } from '../../src/world/light.ts';
-import { modelName } from '../../src/world/models.ts';
-import { CONTROL_ROOM, HALLS, doorRoom, doorstep, hallOf, within } from '../../src/world/rooms.ts';
+import { TURN, modelName } from '../../src/world/models.ts';
+import { CONTROL_ROOM, HALLS, deckHall, doorRoom, doorstep, hallOf, within } from '../../src/world/rooms.ts';
 import { couldShow, inSight } from '../../src/world/sight.ts';
 import { skinOver } from '../../src/world/skin.ts';
 
@@ -30,6 +31,7 @@ function read(file: string): Gltf {
 const halls = [
   { name: 'boiler', plan: house, models: read('boiler-house.glb'), machines: 14 },
   { name: 'pump', plan: pump, models: read('pump-room.glb'), machines: 3 },
+  { name: 'electrical', plan: electrical, models: read('electrical-room.glb'), machines: 3 },
 ] as const;
 
 /** The space a model takes up, from its middle. */
@@ -49,6 +51,35 @@ test.each(halls)('every machine in the $name hall has a model that fits the box 
     for (const axis of [0, 1, 2]) {
       expect(max[axis]!, e.name).toBeLessThan(size[axis]! + 0.003);
       expect(min[axis]!, e.name).toBeGreaterThan((axis === 1 ? 0 : -size[axis]!) - 0.003);
+    }
+  }
+});
+
+test('the electrical room claims nothing from the control room above it', () => {
+  for (const e of STATION.EQUIPMENT.filter((m) => m.bottom >= HALLS.electrical.top)) expect(hallOf(e), e.name).not.toBe('electrical');
+  const over = STATION.DECKS.filter((d) => d.top === CONTROL_ROOM.bottom);
+  expect(over.map(deckHall).filter((hall) => hall === 'pump').length).toBeGreaterThan(0);
+  expect(over.map(deckHall)).not.toContain('electrical');
+});
+
+test('what hangs on the electrical room’s walls has its back to one, clear of the doors and too shallow to walk into', () => {
+  const { CELL, DOORS, SOLIDS } = STATION;
+  for (const f of electrical.fixtures) {
+    const { min, max } = extent(halls[2].models, f.model);
+    if (f.height + min[1]! > 2) continue;
+    const turn = TURN[f.faces]!;
+    const [x, z] = [f.x * CELL, f.z * CELL];
+    /** A point so far along the wall and out from it. */
+    const at = (along: number, out: number) => ({ x: x + Math.cos(turn) * along + Math.sin(turn) * out, z: z - Math.sin(turn) * along + Math.cos(turn) * out });
+    expect(max[2]!, f.model).toBeLessThan(0.27);
+    expect(min[2]!, f.model).toBeGreaterThan(-0.003);
+    for (const along of [min[0]!, max[0]!]) {
+      const [behind, front] = [at(along, -0.05), at(along, max[2]!)];
+      const wall = SOLIDS.some((s) => s.kind === 'wall' && (s.bottom ?? 0) <= f.height && behind.x > s.minX && behind.x < s.maxX && behind.z > s.minZ && behind.z < s.maxZ);
+      expect(wall, `${f.model} at ${f.x}, ${f.z}`).toBe(true);
+      expect(within(HALLS.electrical, front.x, f.height, front.z), f.model).toBe(true);
+      const door = DOORS.find((d) => d.bottom < f.height + 2 && Math.hypot(Math.max(0, d.minX - front.x, front.x - d.maxX), Math.max(0, d.minZ - front.z, front.z - d.maxZ)) < 0.6);
+      expect(door, f.model).toBeUndefined();
     }
   }
 });
@@ -125,11 +156,12 @@ test('every dressed room has doors, and each belongs to one of them', () => {
   const rooms = STATION.DOORS.map(doorRoom);
   expect(rooms.filter((r) => r === 'boiler').length).toBe(3);
   expect(rooms.filter((r) => r === 'pump').length).toBe(2);
+  expect(rooms.filter((r) => r === 'electrical').length).toBe(1);
   expect(rooms.filter((r) => r === 'control').length).toBeGreaterThan(0);
 });
 
 test('every doorway of a dressed room has a sill that reaches from the room to the leaf', () => {
-  for (const [room, count] of [[HALLS.boiler, 3], [HALLS.pump, 5], [CONTROL_ROOM, 2]] as const) {
+  for (const [room, count] of [[HALLS.boiler, 3], [HALLS.pump, 5], [HALLS.electrical, 2], [CONTROL_ROOM, 2]] as const) {
     const sills = STATION.DOORS.flatMap((d) => {
       const sill = doorstep(d, room);
       return sill ? [{ sill, d }] : [];
@@ -144,7 +176,7 @@ test('every doorway of a dressed room has a sill that reaches from the room to t
 });
 
 test('no new surface in a dressed room is level with the plain one under it, which would flicker', () => {
-  for (const room of [CONTROL_ROOM, HALLS.boiler, HALLS.pump]) {
+  for (const room of [CONTROL_ROOM, ...Object.values(HALLS)]) {
     let covered = 0;
     for (const solid of STATION.SOLIDS.filter((s) => s.kind === 'wall' || s.kind === 'box')) {
       const old = { ...solid, bottom: solid.bottom ?? 0, top: solid.top ?? STATION.WALL_HEIGHT };
@@ -165,6 +197,11 @@ test('only rooms past an open door can be seen', () => {
     [...inSight(at, STATION.DOORS.map((_, i) => ({ open: open(i), amount: open(i) ? 0.1 : 0 })))].sort();
   expect(seen(middle('pump'), () => false)).toEqual(['pump']);
   expect(seen(middle('boiler'), () => false)).toEqual(['boiler']);
+  // The electrical room is shut in under the control room, and its two doors lead to other rooms.
+  const { minX, maxX, minZ, maxZ } = HALLS.electrical;
+  const below = { x: (minX + maxX) / 2, y: 0, z: (minZ + maxZ) / 2 };
+  expect(seen(below, () => false)).toEqual(['electrical']);
+  expect(seen(below, (i) => STATION.DOORS[i]!.minZ > 24 * STATION.CELL)).toEqual(['Turbine hall', 'control', 'electrical']);
   // Just inside the pump room, on its walkway to the control room.
   const upstairs = STATION.DOORS.findIndex((d) => doorRoom(d) === 'control' && d.minZ < 15 * STATION.CELL);
   expect(seen(middle('pump'), (i) => i === upstairs)).toEqual(['Turbine hall', 'control', 'pump']);

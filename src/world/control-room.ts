@@ -20,6 +20,7 @@ import room from '../data/control-room.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import type { Lamps, Room } from './lamps.ts';
 import { STATION } from './layout.ts';
+import { TURN } from './models.ts';
 import { CONTROL_ROOM, doorstep } from './rooms.ts';
 import { SKIN, ahead, skinOver } from './skin.ts';
 import { annunciator, ceilingTiles, chart, clockFace, dials, floorTiles, paintedSteel, wallPaint } from './textures.ts';
@@ -28,8 +29,6 @@ const { CELL, DECKS, DECK_THICKNESS, DOORS, EQUIPMENT, SOLIDS } = STATION;
 const floor = room.floor;
 const ceiling = floor + room.ceiling;
 const area = CONTROL_ROOM;
-// The yaw that turns something facing south to face each way.
-const TURN: Record<string, number> = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 };
 
 /** A box by its corners, or nothing if it has no size. */
 function box(minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number): BoxGeometry | undefined {

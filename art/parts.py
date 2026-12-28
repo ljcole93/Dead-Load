@@ -84,17 +84,18 @@ def dial(m, at, way, radius):
     m.face(points, (1, 1, 1), 'dial', uvs=uvs)
 
 
-def make_room(area, makers, out, loose):
+def make_room(area, makers, out, loose, top=math.inf):
     """
     Makes every machine that stands in one area of the map, each checked against
     the box it has there. loose holds what isn't a machine on the map, by name.
+    top is where the room ends, if another is above it.
     """
     with open(os.path.join(ROOT, 'src/data/map.json')) as f:
         station = json.load(f)
     room = next(a for a in station['areas'] if a['name'] == area)
     models = {}
     for e in station['equipment']:
-        if not (room['x'] <= e['x'] < room['x'] + room['w'] and room['z'] <= e['z'] < room['z'] + room['d']):
+        if e['bottom'] >= top or not (room['x'] <= e['x'] < room['x'] + room['w'] and room['z'] <= e['z'] < room['z'] + room['d']):
             continue
         w, h, d = e['w'], round(e['h'] - e['bottom'], 3), e['d']
         # Machines of one kind and size share a model. The game finds it by this name.

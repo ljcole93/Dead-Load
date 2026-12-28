@@ -18,5 +18,5 @@
   "casterBlock": { "long": 6, "tall": 4 },
   "anisotropy": 2,
   "sillMetres": 0.012,
-  "enclosed": [{ "area": "Electrical room", "top": 3.8 }, { "area": "Turbine hall", "top": 11 }]
+  "enclosed": [{ "area": "Turbine hall", "top": 11 }]
 }

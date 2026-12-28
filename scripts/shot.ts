@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { type Page, chromium } from 'playwright-core';
 import { preview } from 'vite';
 import player from '../src/data/player.json' with { type: 'json' };
+import { ALARM_TEXT } from '../src/ui/alarmText.ts';
 import { STATION } from '../src/world/layout.ts';
 
 mkdirSync('shots', { recursive: true });
@@ -56,6 +57,29 @@ async function toggleTestMenu(page: Page): Promise<void> {
   if (!box) throw new Error('The frame counter is not on screen');
   for (let i = 0; i < 3; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
+
+/** The alarms whose words don't fit in their windows, on the handheld and on the board. */
+const cutOff = (page: Page): Promise<string[]> =>
+  page.evaluate((texts: string[]) => {
+    const spills = (box: Element, words: Node): boolean => {
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      const [text, room] = [range.getBoundingClientRect(), box.getBoundingClientRect()];
+      return text.top < room.top + 2 || text.bottom > room.bottom - 2 || text.left < room.left + 2 || text.right > room.right - 2;
+    };
+    // The game puts these back as they were in its next frame.
+    const newest = document.querySelector('#handheld .alarm')!;
+    newest.classList.add('lit');
+    const onHandheld = texts.filter((text) => {
+      newest.textContent = text;
+      return spills(newest, newest);
+    });
+    const onBoard = [...document.querySelectorAll('#board .alarm')].filter((tile) => {
+      tile.classList.add('lit', 'isFirst');
+      return spills(tile, tile.querySelector('span')!);
+    });
+    return [...onHandheld, ...onBoard.map((tile) => tile.querySelector('span')!.textContent!)];
+  }, Object.values(ALARM_TEXT));
 
 const state = (page: Page): Promise<State> =>
   page.evaluate(() => (window as unknown as { deadLoad: () => State }).deadLoad());
@@ -115,6 +139,10 @@ try {
   if (await reader.locator('#handheld').isVisible()) errors.push('The handheld covers the board');
   await waitForGauge('Drum level', (level) => level === 50, 'The board did not read the plant');
   await boardShot('');
+  for (const [width, height] of [[640, 360], [844, 390]] as const) {
+    await reader.setViewportSize({ width, height });
+    for (const text of await cutOff(reader)) errors.push(`The alarm "${text}" is cut off on a screen ${width} wide`);
+  }
   // The test menu opens over the alarms and leaves the trends in view.
   await toggleTestMenu(reader);
   await press('Raise load');
