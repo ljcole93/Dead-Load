@@ -56,6 +56,8 @@ function standAt(place: string): void {
 }
 // Add ?at= to the address to start somewhere else, for taking pictures.
 standAt(query.get('at') ?? '');
+// Used by scripts/look.ts to go from view to view.
+Object.assign(window, { standAt, stir: view.stir });
 // The new look is on unless the test menu or ?plain turns it off. Its zombies are off until the menu or ?zombies puts them there.
 const looks = createLookSwitches(!query.has('plain'), query.has('zombies'), query.has('crowd'));
 // The picture stays covered until the station is ready, and the night waits for it.
@@ -264,5 +266,5 @@ function frame(now: number): void {
 }
 requestAnimationFrame(frame);
 
-// Used by the scripts that check the controls, count the drawing work and take pictures.
-Object.assign(window, { standAt, stir: view.stir, deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });
+// Read by scripts/shot.ts to check the controls and count the drawing work.
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });
