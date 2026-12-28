@@ -469,6 +469,40 @@ async function jobs(say: Say): Promise<void> {
   await stage.close();
 }
 
+/**
+ * One breakdown nobody asked for, from its sign on the handheld to its fix by
+ * thumb. With this seed the first to go is the chute above feeder A.
+ */
+async function casualty(say: Say): Promise<void> {
+  const stage = await open(`${PLAIN}&seed=48&at=14,17,4,0,0`, { breakdowns: true, step: 0.1 });
+  const { page } = stage;
+  const { goTo, face } = walkerOn(stage, say);
+  const panel = page.locator('#job .words');
+  const sign = page.locator('#handheld').getByText(ALARM_TEXT.fuelNotReachingFurnace);
+  const says = async (words: string): Promise<void> => {
+    if (!(await stage.until(async () => (await panel.isVisible()) && (await panel.textContent()) === words, 30)))
+      throw new Error(`The job panel never said "${words}": ${await panel.textContent()}`);
+  };
+  let waited = 0;
+  for (; !(await sign.isVisible()); waited += 5) {
+    if (waited > 140) throw new Error('Nothing broke down');
+    await stage.play(5);
+  }
+  await goTo(13.8, 12);
+  await goTo(10.6, 12);
+  await face(9, 12);
+  await says('Turning, but no fuel is coming down');
+  await stage.picture('casualty-sign');
+  await tap(stage, 'Stop feeder A');
+  await says('Stopped. Its chute is plugged');
+  await tap(stage, 'Clear chute A');
+  await tap(stage, 'Start feeder A', 30);
+  await says('Running');
+  await stage.picture('casualty-fixed');
+  say(`A chute plugged by itself after about ${waited} s, and was cleared by thumb.`);
+  await stage.close();
+}
+
 /** The floor plans, and the notice on a phone held upright. */
 async function plans(): Promise<void> {
   for (const [name, level] of [['ground', 0], ['upper', 4], ['drum', 8]] as const) {
@@ -488,6 +522,12 @@ async function menu(say: Say): Promise<void> {
   if (await page.locator('#sliders').isVisible()) errors.push('The test menu was open at the start');
   await toggleTestMenu(stage);
   if (!(await page.locator('#sliders').isVisible())) errors.push('Three taps did not open the test menu');
+  const breakdowns = page.getByRole('checkbox', { name: 'Random breakdowns' });
+  if (await breakdowns.isChecked()) errors.push('?calm did not start with random breakdowns off');
+  const row = await page.locator('#testPlant .breakdowns').boundingBox();
+  if (!row || row.height < 44 || row.y + row.height > FULL.height) errors.push(`The breakdowns switch does not fit: ${JSON.stringify(row)}`);
+  await breakdowns.check();
+  await breakdowns.uncheck();
   // The buttons under the menu still have to work, so step up to the board and back.
   await tap(stage, 'Use board');
   if (!(await page.locator('#board').isVisible())) errors.push('The test menu covers the Use button');
@@ -600,10 +640,10 @@ async function cold(say: Say): Promise<void> {
 }
 
 // The longest first, so that none is left running alone at the end.
-const PARTS = { doors, indoors, jobs, menu, outdoors, start, operate, board, sprint, cold, thumbs, plans };
+const PARTS = { doors, indoors, jobs, menu, outdoors, start, operate, board, sprint, casualty, cold, thumbs, plans };
 type Part = keyof typeof PARTS;
 /** The order to report them in. */
-const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'outdoors', 'plans', 'menu', 'start', 'doors', 'cold'];
+const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'casualty', 'outdoors', 'plans', 'menu', 'start', 'doors', 'cold'];
 const TOGETHER = 4;
 
 const asked = process.argv.slice(2);

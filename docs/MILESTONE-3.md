@@ -296,8 +296,16 @@ Starting numbers, to be tuned:
   below that.
 - Sound starts on the first touch. The test menu has its volume.
 
-### 16. The whole shift
+### 16. The whole shift (done)
 - Check: phone.
 - Random casualties, tuned numbers and the reviewer's check.
 - **Done when:** you can bring the plant up from cold, run it, trip it, and fix
   all four casualties by hand.
+- Random breakdowns are on from the start. The test menu has a switch for them,
+  and so does `?calm` in the address, which starts with them off. `?seed=7` gives
+  the same ones every time. The screenshot commands start with them off.
+- The wait between casualties is now 75 to 135 seconds. A fresh plant gets the
+  longer end of it, about 105 to 135. The scripted operator meets 3 or 4 in its
+  first 10 minutes from cold, and fewer the longer a cold start takes.
+- tests/unit/shift.test.ts plays a whole shift with the board's buttons and the
+  jobs by hand.

@@ -5,6 +5,7 @@ import resolution from './data/resolution.json' with { type: 'json' };
 import player from './data/player.json' with { type: 'json' };
 import turbineHall from './data/turbine-hall.json' with { type: 'json' };
 import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
+import { createSchedule, stepCasualties } from './sim/casualties.ts';
 import { IDLE, type Job, WORKPLACES, dialNeedle, jobNow, jobsAt, letGo, startJob, stepJobs, wheelTurn } from './sim/jobs.ts';
 import { readPlant, stepPlant } from './sim/plant.ts';
 import { createBoard } from './ui/board.ts';
@@ -95,6 +96,9 @@ let plant =
       ? startingPlant()
       : sessionPlant();
 let lamps = lampsFor(readPlant(plant));
+// The seed for what breaks down is chosen here, once. Add ?seed=7 to the address
+// to have the same ones every time, or ?calm to start with random breakdowns off.
+let schedule = createSchedule(Number(query.get('seed') ?? Date.now()), plant);
 /** What is seen to move, as the plant has it now. */
 const moving = (): Moving => ({
   feedwaterValve: wheelTurn('feedwaterValve', plant),
@@ -122,7 +126,7 @@ const board = createBoard(find('board'), find('fps'), {
   },
   leave: leaveBoard,
 });
-createTestPlant(find('testPlant'), (action) => (plant = action(plant)));
+const breakdownsOn = createTestPlant(find('testPlant'), (action) => (plant = action(plant)), !query.has('calm'));
 
 function openBoard(): void {
   atBoard = true;
@@ -224,7 +228,10 @@ function frame(now: number): void {
     const worked = stepJobs(hands, plant);
     hands = worked.hands;
     if (job && worked.reason) refuse(job.at, worked.reason);
-    plant = stepPlant(worked.plant);
+    plant = worked.plant;
+    // In the same order as scripts/operator.ts, so that both play by the same rules.
+    if (breakdownsOn()) ({ schedule, plant } = stepCasualties(schedule, plant));
+    plant = stepPlant(plant);
     alarms = stepAlarms(alarms, readPlant(plant));
     if (untilSample-- > 0) continue;
     untilSample = night.ticksPerSecond / boardData.samplesPerSecond - 1;

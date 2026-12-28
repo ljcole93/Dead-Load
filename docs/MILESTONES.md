@@ -11,7 +11,7 @@ the next starts.
    controls here, before anything is built on top. Done.
 3. Plant: boiler, drum level, turbine, trips, the board, the handheld and the
    first four casualties. Done when you can bring it up from cold, run it, trip
-   it, and fix it by hand out in the plant.
+   it, and fix it by hand out in the plant. Done.
 4. Siege: one enemy type, fence, doors, one weapon. Done when one night can be
    won or lost, and you want to replay it. If it isn't fun, fix that before
    adding anything. Planned in docs/MILESTONE-4.md.
