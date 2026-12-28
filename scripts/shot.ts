@@ -29,6 +29,7 @@ interface State {
   valve: number;
   look: string;
   prepared: number;
+  puffs: number;
 }
 
 // Pictures are taken at full resolution, however slow this screen is.
@@ -359,6 +360,25 @@ try {
     console.log(`Opened the ${door} door in the new look, with ${late} things left to get ready.`);
     await opener.close();
   }
+
+  // Steam starts and stops with the safety valves, and is made ready beforehand too.
+  const steamer = await open(844, 390, '?new&at=6.9,8.2,8,138,14');
+  const steaming = (some: boolean) =>
+    steamer.waitForFunction((want) => (window as unknown as { deadLoad: () => State }).deadLoad().puffs > 0 === want, some, { timeout: 60000, polling: 'raf' });
+  await steamer.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
+  await steamer.waitForTimeout(1000);
+  const calm = await state(steamer);
+  if (calm.puffs > 0) errors.push('There was steam with the safety valves shut');
+  await toggleTestMenu(steamer);
+  await steamer.getByRole('button', { name: 'Trip turbine', exact: true }).tap();
+  await steaming(true);
+  await steamer.waitForTimeout(1000);
+  const extra = (await state(steamer)).prepared - calm.prepared;
+  if (extra !== 0) errors.push(`Starting the steam had to get ${extra} more things ready`);
+  await steamer.getByRole('button', { name: 'Running plant', exact: true }).tap();
+  await steaming(false);
+  console.log(`Tripping the turbine lifted the safety valves, with ${extra} things left to get ready for the steam. It stopped once they shut.`);
+  await steamer.close();
 
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });

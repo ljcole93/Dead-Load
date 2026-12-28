@@ -176,6 +176,7 @@ function frame(now: number): void {
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);
   view.show(looks.newLook, looks.zombies);
+  view.lift(readPlant(plant).safetyValves);
   view.draw(walker, settings.fieldOfView, doors, open, seconds);
   if (!menu.hidden) {
     const { calls, triangles } = view.counts();
