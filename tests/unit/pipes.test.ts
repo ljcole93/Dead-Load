@@ -80,6 +80,12 @@ const between = (a: string, b: string) =>
     const has = (list: string[], name: string) => list.some((n) => n.includes(name));
     return (has(from, a) && has(to, b)) || (has(from, b) && has(to, a));
   });
+/** The main steam pipe from the boiler to the turbine, joined up where it is cut at the turbine hall's wall. */
+const mainSteam = (() => {
+  const second = runs.find((p) => joins(p, p.points.at(-1)!).includes('Turbine') && p.valves.length > 1)!;
+  const first = runs.find((p) => p !== second && JSON.stringify(p.points.at(-1)) === JSON.stringify(second.points[0]))!;
+  return { ...second, points: [...first.points, ...second.points.slice(1)], valves: [...first.valves, ...second.valves] };
+})();
 const kindsOn = (list: typeof runs) => list.flatMap((p) => p.valves.map((v) => v.kind));
 
 test('nothing can shut a safety valve off, or trap steam in the superheater', () => {
@@ -93,7 +99,8 @@ test('nothing can shut a safety valve off, or trap steam in the superheater', ()
   }
   // Every safety valve stands straight on what it guards.
   expect(between('Steam drum', 'Boiler').flatMap((p) => p.valves)).toEqual([]);
-  const main = runs.find((p) => joins(p, p.points[0]!).includes('Boiler') && joins(p, p.points.at(-1)!).includes('Turbine'))!;
+  const main = mainSteam;
+  expect(joins(main, main.points[0]!)).toContain('Boiler');
   const guard = runs.find((p) => wayAt(main.points, p.points[0]!) && joins(p, p.points.at(-1)!).includes('Safety valves'))!;
   expect(guard.valves).toEqual([]);
   // It joins the main pipe before the stop valve.
@@ -138,7 +145,7 @@ const fittingsFrom = (name: string, carries: string) => {
 };
 
 test('steam enters the turbine through a trip valve and a speed valve, and drains and seals what it should', () => {
-  const main = runs.find((p) => joins(p, p.points.at(-1)!).includes('Turbine') && p.valves.length === 3)!;
+  const main = mainSteam;
   expect(main.valves.map((v) => v.kind)).toEqual(['gate', 'automatic', 'automatic']);
   // The isolation valve stands before both, and a small pipe goes round it for warming up.
   const isolation = EQUIPMENT.find((e) => e.name === 'Steam isolation valve')!;
@@ -147,10 +154,12 @@ test('steam enters the turbine through a trip valve and a speed valve, and drain
     const from = main.points[leg - 1]!;
     return leg * 100 + Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z);
   };
-  const branches = runs.filter((p) => p !== main && p.radius < main.radius && wayAt(main.points, p.points[0]!) && !EQUIPMENT.some((e) => e.name === 'Safety valves' && nearTo(e, p.points.at(-1)!, 0.2)));
+  const branches = runs.filter((p) => p.radius < main.radius && wayAt(main.points, p.points[0]!) && !EQUIPMENT.some((e) => e.name === 'Safety valves' && nearTo(e, p.points.at(-1)!, 0.2)));
   const round = branches.find((p) => wayAt(main.points, p.points.at(-1)!))!;
   expect(round.valves).toHaveLength(1);
-  const valve = along({ x: (isolation.minX + isolation.maxX) / 2, y: 5, z: (isolation.minZ + isolation.maxZ) / 2 });
+  // Its body is round the part of the pipe that comes down to it.
+  const down = main.points.find((p) => p.x > isolation.minX && p.x < isolation.maxX && p.z > isolation.minZ && p.z < isolation.maxZ)!;
+  const valve = along({ ...down, y: isolation.top - 0.4 });
   expect(along(round.points[0]!)).toBeLessThan(valve);
   expect(along(round.points.at(-1)!)).toBeGreaterThan(valve);
   expect(along(round.points.at(-1)!)).toBeLessThan(along(main.valves[1]!));

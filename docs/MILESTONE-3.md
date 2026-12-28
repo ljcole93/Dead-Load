@@ -224,7 +224,7 @@ Starting numbers, to be tuned:
 - Starting the backup generator. Station lamps go dark without power, and a few
   emergency lamps run on the batteries.
 - The owner has chosen the new look, which already keeps lamp light apart, so one
-  number dims every lamp (`power` in `src/world/new-look.ts`; add `?new&dark` to
+  number dims every lamp (`power` in `src/world/new-look.ts`; add `?dark` to
   the address to see it).
 - Emergency lamps: reuse the three real-time lamps, or work them out once as a
   third part of the stored light. Don't add more real-time lamps.

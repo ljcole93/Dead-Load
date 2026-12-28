@@ -1,5 +1,5 @@
 {
-  "about": "The new look, which the test menu switches on. Three real-time lamps follow the player from zone to zone.",
+  "about": "The new look, which the test menu can switch off. Three real-time lamps follow the player from zone to zone.",
   "lamps": 3,
   "shadowPixels": 1024,
   "lampIntensity": 26,
@@ -17,6 +17,5 @@
   "leastCaster": 0.012,
   "casterBlock": { "long": 6, "tall": 4 },
   "anisotropy": 2,
-  "sillMetres": 0.012,
-  "enclosed": [{ "area": "Turbine hall", "top": 11 }]
+  "sillMetres": 0.012
 }

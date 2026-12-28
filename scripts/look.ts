@@ -44,8 +44,17 @@ const SPOTS: Record<string, string> = {
   'electrical-spare': '25.7,17.3,0,-40,-14',
   'electrical-batteries': '23.2,26.8,0,165,-4',
   'electrical-fuel': '26.4,27.2,0,190,-10',
-  'turbine-inlet': '39.4,6.6,4,117,2',
+  'turbine-hall': '43.8,28.5,0,40,6',
+  'turbine-north': '43.5,4.6,0,145,2',
   'turbine-under': '32.6,5.6,0,-125,4',
+  'turbine-condenser': '33,14.6,0,-55,2',
+  'turbine-oil': '39.6,21.4,0,60,-6',
+  'turbine-gallery': '31.8,18.7,4,-58,-6',
+  'turbine-floor': '34.6,19.4,4,-24,-4',
+  'turbine-inlet': '34.7,8.6,4,-128,-6',
+  'turbine-valve': '34.9,9.6,4,-8,2',
+  'turbine-breaker': '36,21.3,4,-18,-10',
+  'turbine-window': '27.2,25,4,-70,-10',
   'steam-platform': '6.9,8.2,8,138,14',
   'steam-stair': '14,4,4,125,26',
   'steam-yard': '-15,2,0,-114,26',
@@ -53,7 +62,7 @@ const SPOTS: Record<string, string> = {
 const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
 const EMPTY = /^(control|safe|pump|electrical|turbine|steam)-/;
-const LOOKS: Record<string, string> = { old: '', new: '&new', zombies: '&new&zombies' };
+const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies' };
 
 // Counting needs no detail, so it is done small and only the picture is full size.
 const FULL = { width: 844, height: 390 };
