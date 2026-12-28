@@ -127,7 +127,9 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
     caster.bind(seen.skeleton, seen.bindMatrix);
     caster.boundingSphere = seen.boundingSphere!.clone();
     caster.layers.set(SHADOWS);
-    caster.castShadow = false;
+    // Until they first move, so that the rehearsal while loading draws the light
+    // body and it is on the graphics chip before anyone looks.
+    caster.castShadow = true;
     seen.parent!.add(caster);
     const mixer = new AnimationMixer(body);
     const turns = habits.map(({ moves, times }) => {
