@@ -1,6 +1,7 @@
 // Everything the new look adds to the plain station. It is only loaded when the
 // test menu asks for it, so the plain look costs nothing extra.
-import type { Box3, BufferGeometry, Material, Object3D, Scene } from 'three';
+import { type Box3, type BufferGeometry, type Material, type Object3D, PMREMGenerator, type Scene, type WebGLRenderer } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import boilerModels from '../assets/models/boiler-house.glb?url';
 import pumpModels from '../assets/models/pump-room.glb?url';
 import boilerHouse from '../data/boiler-house.json' with { type: 'json' };
@@ -32,12 +33,22 @@ export interface NewLook {
   power(level: number): void;
 }
 
-export async function createNewLook(scene: Scene, occluders: readonly Rect[]): Promise<NewLook> {
+/** A plain lit room, blurred, for shiny surfaces to reflect. Made once, on the phone. */
+function surroundings(renderer: WebGLRenderer) {
+  const maker = new PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const { texture } = maker.fromScene(room, 0.04);
+  room.dispose();
+  maker.dispose();
+  return texture;
+}
+
+export async function createNewLook(scene: Scene, occluders: readonly Rect[], renderer: WebGLRenderer): Promise<NewLook> {
   // A round tank slung up among the lamps would only black out its own underside,
   // as the stored light takes it for a box. The real-time lamps still shade it.
   const slung = STATION.EQUIPMENT.filter((e) => e.name in pumpRoom.hangers);
   const holds = (e: (typeof slung)[number], r: Rect) => r.minX >= e.minX && r.maxX <= e.maxX && r.minZ >= e.minZ && r.maxZ <= e.maxZ && (r.bottom ?? 0) >= e.bottom;
-  const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))));
+  const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))), surroundings(renderer));
   const control = buildControlRoom(lamps);
   const kit = await loadKit();
   const [boiler, pump] = await Promise.all([

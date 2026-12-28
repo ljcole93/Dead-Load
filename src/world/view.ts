@@ -613,7 +613,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     try {
       const { createNewLook } = await import('./new-look.ts');
       const old = scene.children.filter((thing) => thing instanceof Mesh || thing instanceof LineSegments);
-      const made = await createNewLook(scene, occluders);
+      const made = await createNewLook(scene, occluders, renderer);
       made.power(power);
       DOORS.forEach((door, i) => {
         const leaf = leaves[i];
