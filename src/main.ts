@@ -2,8 +2,9 @@ import './ui/style.css';
 import boardData from './data/board.json' with { type: 'json' };
 import night from './data/night.json' with { type: 'json' };
 import resolution from './data/resolution.json' with { type: 'json' };
+import turbineHall from './data/turbine-hall.json' with { type: 'json' };
 import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
-import { IDLE, type Job, WORKPLACES, jobNow, jobsAt, letGo, startJob, stepJobs, wheelTurn } from './sim/jobs.ts';
+import { IDLE, type Job, WORKPLACES, dialNeedle, jobNow, jobsAt, letGo, startJob, stepJobs, wheelTurn } from './sim/jobs.ts';
 import { readPlant, stepPlant } from './sim/plant.ts';
 import { createBoard } from './ui/board.ts';
 import { press } from './ui/boardActions.ts';
@@ -11,7 +12,7 @@ import { createFrameCounter, createJobPanel, createLookSwitches, createSliders, 
 import { find } from './ui/find.ts';
 import { createHandheld } from './ui/handheld.ts';
 import { jobLabel, jobText } from './ui/jobText.ts';
-import { blackOut, createTestPlant, startingPlant } from './ui/testPlant.ts';
+import { blackOut, createTestPlant, sessionPlant, startingPlant } from './ui/testPlant.ts';
 import { createTouch } from './ui/touch.ts';
 import { SHUT, type Door, doorInReach, doorSolids, stepDoor } from './world/doors.ts';
 import { STATION } from './world/layout.ts';
@@ -19,9 +20,9 @@ import { fadeLamps, lampsFor } from './world/light.ts';
 import { reachTo } from './world/reach.ts';
 import { FULL_RESOLUTION, stepResolution } from './world/resolution.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
-import { createView } from './world/view.ts';
+import { type Moving, createView } from './world/view.ts';
 import { type Walker, look, move } from './world/walker.ts';
-import { type Work, keepWorking, startWork, workplace } from './world/work.ts';
+import { type Work, keepWorking, startWork, workplace, workplaces } from './world/work.ts';
 
 const canvas = find<HTMLCanvasElement>('view');
 // Add ?overhead to the address to see the station from above, and &level=4
@@ -31,7 +32,7 @@ const overhead = query.has('overhead') ? Number(query.get('level') ?? 0) : undef
 document.body.classList.toggle('overhead', overhead !== undefined);
 const { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START } = STATION;
 const BOARD = workplace('Board');
-const PLACES = WORKPLACES.map((name) => ({ name, at: workplace(name) }));
+const PLACES = WORKPLACES.flatMap((name) => workplaces(name).map((at) => ({ name, at })));
 
 const view = createView(canvas, overhead);
 const touch = createTouch(canvas, find('stick'), find('knob'));
@@ -54,7 +55,7 @@ if (atX !== undefined && atZ !== undefined) {
   walker = { x: atX, z: atZ, y: atHeight ?? 0, yaw: ((atTurn ?? 0) * Math.PI) / 180, pitch: ((atTilt ?? 0) * Math.PI) / 180 };
 }
 // The new look is on unless the test menu or ?plain turns it off. Its zombies are off until the menu or ?zombies puts them there.
-const looks = createLookSwitches(!query.has('plain'), query.has('zombies'));
+const looks = createLookSwitches(!query.has('plain'), query.has('zombies'), query.has('crowd'));
 // The picture stays covered until the station is ready, and the night waits for it.
 const cover = find('loading');
 let ready = overhead !== undefined || !looks.newLook;
@@ -77,11 +78,25 @@ let refusal: { place: string; reason: string; until: number } | undefined;
 // The simulation moves in fixed ticks. This is time not yet given to it.
 const TICK = 1 / night.ticksPerSecond;
 let owed = 0;
-// Add ?dark to start in a blackout, or &dark=0 for one with the batteries flat too.
+// A session starts cold and dark. Add ?running to start with the plant lit and
+// running instead, ?dark for a blackout, or &dark=0 for one with the batteries flat too.
 const dark = query.get('dark');
-let plant = dark === null ? startingPlant() : { ...blackOut(startingPlant()), battery: dark === '' ? 1 : Number(dark) };
+let plant =
+  dark !== null
+    ? { ...blackOut(startingPlant()), battery: dark === '' ? 1 : Number(dark) }
+    : query.has('running')
+      ? startingPlant()
+      : sessionPlant();
 let lamps = lampsFor(readPlant(plant));
-let wheelBefore = wheelTurn('feedwaterValve', plant);
+/** What is seen to move, as the plant has it now. */
+const moving = (): Moving => ({
+  feedwaterValve: wheelTurn('feedwaterValve', plant),
+  isolationValve: wheelTurn('isolationValve', plant),
+  outOfStep: dialNeedle(plant, turbineHall.matchDial.fromSpeed),
+  boilerDrain: wheelTurn('boilerDrain', plant),
+  drumLevel: readPlant(plant).drumLevel,
+});
+let movingBefore = moving();
 let alarms = NO_ALARMS;
 let atBoard = false;
 /** Ticks until the gauges are read again. */
@@ -123,7 +138,7 @@ function refuse(place: string, reason: string | undefined): void {
 
 function begin(job: Job): void {
   const started = startJob(hands, plant, job);
-  hands = started.hands;
+  ({ hands, plant } = started);
   if (hands.busy) work = startWork(walker, workplace(job.at));
   refuse(job.at, started.reason);
 }
@@ -171,8 +186,8 @@ window.addEventListener('blur', () => touch.release());
 
 function frame(now: number): void {
   if (!ready) {
-    view.show(looks.newLook, looks.zombies);
-    view.draw(walker, settings.fieldOfView, doors, 0, 0);
+    view.show(looks.newLook, looks.zombies, looks.crowd);
+    view.draw(walker, settings.fieldOfView, doors, moving(), 0);
     // If it can't be loaded, the game goes on in the plain look.
     ready = view.look() === 'new' || view.look() === 'failed';
     cover.hidden = ready;
@@ -197,7 +212,7 @@ function frame(now: number): void {
   work = work && job && keepWorking(work, walker, workplace(job.at));
   if (!work) hands = letGo(hands);
   for (owed += seconds; owed >= TICK; owed -= TICK) {
-    wheelBefore = wheelTurn('feedwaterValve', plant);
+    movingBefore = moving();
     const worked = stepJobs(hands, plant);
     hands = worked.hands;
     if (job && worked.reason) refuse(job.at, worked.reason);
@@ -210,8 +225,18 @@ function frame(now: number): void {
     board.show(now, alarms);
     showHandheld(now, alarms);
   }
-  // Drawn between the last two ticks, so the wheel turns smoothly.
-  const open = wheelBefore + (wheelTurn('feedwaterValve', plant) - wheelBefore) * (owed / TICK);
+  // Drawn between the last two ticks, so the wheels and the needle turn smoothly.
+  const newest = moving();
+  const between = (from: number, step: number) => from + step * (owed / TICK);
+  // The needle goes on round past the bottom rather than jumping back.
+  const turned = newest.outOfStep - movingBefore.outOfStep;
+  const shown: Moving = {
+    feedwaterValve: between(movingBefore.feedwaterValve, newest.feedwaterValve - movingBefore.feedwaterValve),
+    isolationValve: between(movingBefore.isolationValve, newest.isolationValve - movingBefore.isolationValve),
+    outOfStep: between(movingBefore.outOfStep, turned - Math.round(turned)),
+    boilerDrain: between(movingBefore.boilerDrain, newest.boilerDrain - movingBefore.boilerDrain),
+    drumLevel: between(movingBefore.drumLevel, newest.drumLevel - movingBefore.drumLevel),
+  };
 
   reached = inReach();
   showUse(reached.choices.map((choice) => choice.label));
@@ -220,12 +245,12 @@ function frame(now: number): void {
   showJob(place === undefined ? undefined : jobText(place, hands, plant, refused));
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);
-  view.show(looks.newLook, looks.zombies);
+  view.show(looks.newLook, looks.zombies, looks.crowd);
   const reading = readPlant(plant);
   lamps = fadeLamps(lamps, lampsFor(reading), seconds);
   view.burn(lamps);
   view.lift(reading.safetyValves);
-  view.draw(walker, settings.fieldOfView, doors, open, seconds);
+  view.draw(walker, settings.fieldOfView, doors, shown, seconds);
   if (!menu.hidden) {
     const { calls, triangles } = view.counts();
     const text = `Resolution ${Math.round(drawn.scale * 100)}% · ${calls} draw calls · ${triangles} triangles`;
@@ -238,4 +263,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });

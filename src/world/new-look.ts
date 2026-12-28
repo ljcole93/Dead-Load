@@ -28,11 +28,14 @@ import { buildZombies } from './zombies.ts';
 export interface NewLook {
   /** Everything it draws, apart from the doors. */
   parts: Object3D[];
-  show(on: boolean, zombies: boolean): void;
+  /** crowd is true to bring twenty of the dead instead of a few. */
+  show(on: boolean, zombies: boolean, crowd: boolean): void;
   /** stirred is true while something that casts a shadow, such as a door, is moving. */
   update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
-  /** Turns the hand valve's wheel to an angle. */
-  turnWheel(angle: number): void;
+  /** Turns the wheels of the hand valve and the steam isolation valve to these angles. */
+  turnWheels(feedwater: number, isolation: number): void;
+  /** Turns the boiler drain's wheel to this angle. */
+  turnDrain(angle: number): void;
   /** The leaf of a door in one of its rooms, where it stands when shut. */
   door(door: Doorway): { shape: BufferGeometry; paint: Material } | undefined;
   /** True if something left from the plain look could be in view from where the player stands. */
@@ -79,6 +82,8 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const steam = createSteam(lamps);
   scene.add(steam.group);
   const wheel = Object.values(halls).find((hall) => hall.wheel)?.wheel;
+  const handwheel = Object.values(halls).find((hall) => hall.handwheel)?.handwheel;
+  const drainWheels = Object.values(halls).flatMap((hall) => hall.drainWheels);
   // Three.js does this by the ball round each part, which for ones this long is nearly always in view.
   const still = Object.values(halls).flatMap((hall) => hall.still.map((part) => ({ part, box: new Box3().setFromObject(part) })));
   let walking = false;
@@ -89,7 +94,8 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const eye = { x: 0, y: 0, z: 0 };
   return {
     parts: [...parts, dead.group, steam.group],
-    show(on, zombies) {
+    show(on, zombies, crowd) {
+      dead.crowd(crowd);
       for (const group of [lamps.group, ...parts, steam.group]) group.visible = on;
       walking = on && zombies;
       dead.group.visible = walking;
@@ -98,14 +104,18 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       seen = inSight(walker, doors);
       near = inSight(walker, doors, false);
       Object.assign(eye, { x: walker.x, y: walker.y + player.eyeHeight, z: walker.z });
-      if (walking) dead.move(seconds);
+      const recast = walking && dead.move(seconds, walker);
       steam.update(seconds, seen);
       const among = lamps.serving(boiler.room);
       dead.shade(among);
-      lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred);
+      lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred || recast);
     },
-    turnWheel(angle) {
-      if (wheel) wheel.rotation.z = angle;
+    turnWheels(feedwater, isolation) {
+      if (wheel) wheel.rotation.z = feedwater;
+      if (handwheel) handwheel.rotation.z = isolation;
+    },
+    turnDrain(angle) {
+      for (const each of drainWheels) each.rotation.z = angle;
     },
     door(door) {
       const room = doorRoom(door);

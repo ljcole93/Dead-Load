@@ -19,6 +19,7 @@ const SPOTS: Record<string, string> = {
   'drum-gauges': '6.3,15.2,8,55,-14',
   'drum-steam': '7.3,4.8,8,118,-4',
   'boiler-zombies': '11.6,17.2,0,152,2',
+  'zombie-crowd': '10.4,30,0,4,-8',
   'zombie-stoker': '9.95,9.2,0,-160,-12',
   'zombie-fitter': '11.1,19.4,0,157,-10',
   'zombie-ashman': '7,11.3,0,-150,-12',
@@ -30,6 +31,10 @@ const SPOTS: Record<string, string> = {
   'pump-station': '21.5,8.6,0,115,2',
   'boiler-feed': '12.6,14.6,4,48,14',
   'boiler-drain': '11.8,5.8,0,68,2',
+  'boiler-drain-wheel': '10,7.9,0,82,-18',
+  'drum-sight': '4.6,21.3,8,20,-32',
+  'drum-gauge': '6.4,14.3,8,90,-22',
+  'boiler-feeder': '11.2,12,4,90,-14',
   'pump-machines': '24.2,10.6,0,-38,-16',
   'pump-standby': '24.2,10.2,0,-139,-10',
   'pump-wheel': '17.9,11.4,0,90,-12',
@@ -55,6 +60,8 @@ const SPOTS: Record<string, string> = {
   'turbine-inlet': '34.7,8.6,4,-128,-6',
   'turbine-valve': '34.9,9.6,4,-8,2',
   'turbine-breaker': '36,21.3,4,-18,-10',
+  'turbine-dial': '37.5,19.8,4,-90,-6',
+  'turbine-stop': '35,10,4,0,-10',
   'turbine-window': '27.2,25,4,-70,-10',
   'steam-platform': '6.9,8.2,8,138,14',
   'steam-stair': '14,4,4,125,26',
@@ -64,7 +71,7 @@ const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
 const EMPTY = /^(control|safe|pump|electrical|turbine|steam)-/;
 // In the last two the station has no power, and in the very last its batteries are flat too.
-const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies', dark: '&dark', flat: '&dark=0' };
+const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies', crowd: '&crowd', dark: '&dark', flat: '&dark=0' };
 
 // Counting needs no detail, so it is done small and only the picture is full size.
 const FULL = { width: 844, height: 390 };
@@ -73,7 +80,7 @@ const SMALL = { width: FULL.width / 4, height: Math.round(FULL.height / 4) };
 const asked = process.argv.slice(2);
 const chosen = (all: string[]) => (all.some((a) => asked.includes(a)) ? all.filter((a) => asked.includes(a)) : all);
 const spots = chosen(Object.keys(SPOTS));
-const shots = spots.flatMap((spot) => chosen(Object.keys(LOOKS)).filter((l) => (l !== 'zombies' || !EMPTY.test(spot)) && (l !== 'old' || !steamy(spot))).map((look) => ({ spot, look })));
+const shots = spots.flatMap((spot) => chosen(Object.keys(LOOKS)).filter((l) => (!['zombies', 'crowd'].includes(l) || !EMPTY.test(spot)) && (l !== 'old' || !steamy(spot))).map((look) => ({ spot, look })));
 
 mkdirSync('shots', { recursive: true });
 const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
@@ -113,7 +120,8 @@ async function photograph({ spot, look }: (typeof shots)[number]): Promise<void>
       performance.now = () => (frames * 1000) / 30;
     });
   }
-  await page.goto(`${url}?sharp&at=${SPOTS[spot]}${LOOKS[look]}`);
+  // A lit, running plant, as a session starts cold and dark.
+  await page.goto(`${url}?sharp&running&at=${SPOTS[spot]}${LOOKS[look]}`);
   await page.waitForFunction((want) => (window as unknown as { deadLoad?: () => State }).deadLoad?.().look === want, look === 'old' ? 'plain' : 'new', { timeout: 60000 });
   if (steamy(spot)) {
     await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#testPlant button')].find((b) => b.textContent === 'Trip turbine')!.click());

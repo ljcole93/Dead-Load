@@ -21,6 +21,8 @@ WORN = (0.30, 0.30, 0.29)
 KERB = (0.23, 0.225, 0.21)
 CHIPS = (0.17, 0.115, 0.07)
 SOOT = (0.10, 0.095, 0.09)
+# A little brighter than the machines, so that a wheel to turn is easy to find.
+GRIP = (0.50, 0.50, 0.46)
 
 EAST, WEST, SOUTH, NORTH, UP = (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)
 

@@ -41,11 +41,13 @@ import jobs from '../data/jobs.json' with { type: 'json' };
 import light from '../data/light.json' with { type: 'json' };
 import pipeData from '../data/pipes.json' with { type: 'json' };
 import sky from '../data/sky.json' with { type: 'json' };
+import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
 import { emergencyLamp, lightFrom } from './emergency.ts';
+import { createDrumGauges } from './gauges.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { type Burning, type Point, lightParts, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
@@ -77,6 +79,9 @@ const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, DUCTS, EMERGENCY_L
 const SIGN = { board: '#22282c', exit: '#1d6b3a', words: '#eef2f4', height: 0.45, pixels: 96 };
 // The lamp itself glows. It is warm white, as amber and red are for alarms.
 const BULB = 0xfff3dc;
+// The matching dial's face and needle.
+const DIAL_FACE = 0x9d9b90;
+const NEEDLE = 0x151513;
 // A lamp that is out is nearly black, and the glass of an emergency lamp dull gray.
 const BULB_OUT = 0.02;
 const GLASS = 0xf2f8ff;
@@ -88,14 +93,26 @@ const SHADOW_METRES = 1.5;
 const WIDTH = BOUNDS.maxX - BOUNDS.minX;
 const DEPTH = BOUNDS.maxZ - BOUNDS.minZ;
 
+/** The things worked by hand that are seen to move. */
+export interface Moving {
+  /** How far open each valve's wheel is, from 0, shut, to 1. */
+  feedwaterValve: number;
+  isolationValve: number;
+  /** Where the needle of the matching dial stands, in turns from the top. */
+  outOfStep: number;
+  /** The boiler drain's wheel, from 0, shut, to 1. */
+  boilerDrain: number;
+  /** As the sight glass and the drum gauges show it, from 0, empty, to 1. */
+  drumLevel: number;
+}
+
 export interface View {
-  /** valveOpen runs from 0, shut, to 1, open. */
-  draw(walker: Walker, fieldOfView: number, doors: readonly Door[], valveOpen: number, seconds: number): void;
+  draw(walker: Walker, fieldOfView: number, doors: readonly Door[], moving: Moving, seconds: number): void;
   /**
    * Switches the new look and its zombies on or off. The new look loads the first
    * time it is asked for, and the plain one stays until it is ready.
    */
-  show(newLook: boolean, zombies: boolean): void;
+  show(newLook: boolean, zombies: boolean, crowd: boolean): void;
   /** What the new look is up to. */
   look(): 'plain' | 'loading' | 'new' | 'failed';
   /** Sets how brightly the lamps burn. */
@@ -552,10 +569,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     const hides = pipeHall(pipe) !== undefined;
     const color = pipeColor(pipe.carries);
     keep(belt ? 'steel' : color, 'rings' in pipe, hides, ...('rings' in pipe ? ductLengths(pipe, light.surfaceMetres) : pipework(pipe)).filter(onPlan));
-    for (const { body, wheel } of pipe.valves.map(showValve)) {
+    for (const v of pipe.valves) {
+      const { body, wheel } = showValve(v);
       if (!onPlan(body)) continue;
       keep(color, false, hides, body);
-      if (wheel) keep('chained', false, hides, wheel);
+      // One that turns by hand has a wheel of its own, further down.
+      if (wheel && v.name === undefined) keep('chained', false, hides, wheel);
     }
   }
   if (!overhead) {
@@ -679,11 +698,11 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   async function prepare(made: NewLook): Promise<void> {
     const parts = [...made.parts, ...freshLeaves.filter(Boolean)];
     // The lamps must be on for this, as they decide how everything is lit.
-    made.show(true, true);
+    made.show(true, true, true);
     // Where the browser can, this happens alongside the game instead of stopping it.
     const alongside = renderer.extensions.has('KHR_parallel_shader_compile');
     const ready = parts.map((part) => (alongside ? renderer.compileAsync(part, eye, scene) : renderer.compile(part, eye, scene)));
-    made.show(false, false);
+    made.show(false, false, false);
     await Promise.all(ready);
     const textures = new Set<Texture>();
     for (const part of parts) {
@@ -759,6 +778,60 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   wheel.rotation.y = facing;
   plain.push(add(body, COLORS['steel']!), add(stem, COLORS['steel']!), wheel);
 
+  /** The machine a fitting is on. */
+  const named = (name: string) => EQUIPMENT.find((e) => e.name === name)!;
+  // The steam isolation valve's wheel, on the south face of its machine. The new look has its own.
+  const valveWheel = turbineHall.handwheel;
+  const stop = named(valveWheel.of);
+  const stopAt = new Vector3((stop.minX + stop.maxX) / 2, stop.bottom + valveWheel.height, stop.maxZ + 0.04);
+  const stopRim = handwheel().translate(stopAt.x, stopAt.y, stopAt.z);
+  const stopWheel = add(stopRim, COLORS['wheel']!);
+  stopRim.translate(-stopAt.x, -stopAt.y, -stopAt.z);
+  stopWheel.position.copy(stopAt);
+  plain.push(stopWheel);
+
+  // The matching dial on the west face of the breaker. The new look draws its
+  // face, so the plain one needs its own. Both share the needle.
+  const { of: dialOn, height: dialUp, radius: dialRadius } = turbineHall.matchDial;
+  const cabinet = named(dialOn);
+  const dialAt = new Vector3(cabinet.minX - 0.005, cabinet.bottom + dialUp, (cabinet.minZ + cabinet.maxZ) / 2);
+  const facePaint = new MeshBasicMaterial({ color: DIAL_FACE, toneMapped: false });
+  const dialFace = new Mesh(new CircleGeometry(dialRadius, 18).rotateY(-Math.PI / 2), facePaint);
+  dialFace.position.copy(dialAt).x += 0.002;
+  scene.add(dialFace);
+  plain.push(dialFace);
+  // One triangle, as the turbine hall has few to spare. It points up, and turns about the dial's middle.
+  const [wide, tail, tip] = [dialRadius * 0.09, dialRadius * 0.2, dialRadius * 0.82];
+  const needle = new Mesh(
+    new BufferGeometry().setAttribute('position', new Float32BufferAttribute([0, -tail, -wide, 0, -tail, wide, 0, tip, 0], 3)),
+    new MeshBasicMaterial({ color: NEEDLE, toneMapped: false }),
+  );
+  needle.position.copy(dialAt);
+  scene.add(needle);
+  // In sight whenever its room is, as the signs are.
+  posted.push(needle);
+
+  // The wheels of the hand valves on pipes. The new look has its own.
+  const handValves = PIPES.flatMap((pipe) => pipe.valves).filter((v) => v.name !== undefined);
+  const handWheels = handValves.map((v) => {
+    const facing = Math.atan2(v.faces.x, v.faces.z);
+    const hub = new Vector3(v.x + v.faces.x * 0.28, v.y, v.z + v.faces.z * 0.28);
+    const rim = handwheel().scale(0.75, 0.75, 0.75).rotateY(facing).translate(hub.x, hub.y, hub.z);
+    const mesh = add(rim, COLORS['wheel']!);
+    rim.translate(-hub.x, -hub.y, -hub.z).rotateY(-facing);
+    mesh.position.copy(hub);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = facing;
+    plain.push(mesh);
+    return mesh;
+  });
+
+  const gauges = createDrumGauges();
+  if (!overhead) {
+    scene.add(gauges.mesh);
+    posted.push(gauges.mesh);
+  }
+
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);
   eye.rotation.order = 'YXZ';
   const inView = new Frustum();
@@ -783,7 +856,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       renderer.toneMappingExposure = brightness;
       fog.far = fogFar;
     },
-    show(newLook, zombies) {
+    show(newLook, zombies, crowd) {
       if (overhead) return;
       if (newLook && !fresh) {
         if (state === 'plain') void load();
@@ -791,12 +864,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       }
       // Turned off after failing to load, so that turning it on tries again.
       if (state === 'failed') state = 'plain';
-      const wanted = `${newLook} ${zombies}`;
+      const wanted = `${newLook} ${zombies} ${crowd}`;
       if (!fresh || wanted === shown) return;
       shown = wanted;
       stirred = true;
       state = newLook ? 'new' : 'plain';
-      fresh.show(newLook, zombies);
+      fresh.show(newLook, zombies, crowd);
       for (const thing of plain) thing.visible = !newLook;
       // The new look brings its walls a hair nearer the eye, so its signs come nearer still.
       for (const paint of lettering) paint.polygonOffset = newLook;
@@ -813,21 +886,30 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       bulb.color.set(BULB).multiplyScalar(Math.max(BULB_OUT, burning.station));
       glass.color.set(GLASS).multiplyScalar(Math.max(GLASS_OUT, burning.emergency));
       edge.color.set(LINES).multiplyScalar(LINES_OUT + (1 - LINES_OUT) * burning.station);
+      gauges.burn(burning.station);
       fresh?.burn(burning);
     },
     lift(lifted) {
       fresh?.lift(lifted);
     },
-    draw(walker, fieldOfView, doors, valveOpen, seconds) {
+    draw(walker, fieldOfView, doors, moving, seconds) {
       if (arrived) {
         rehearse();
         [fresh, arrived] = [arrived, undefined];
       }
       // Anticlockwise to open, as seen from in front.
-      const angle = valveOpen * jobs.wheelTurns * Math.PI * 2;
+      const turn = (open: number) => open * jobs.wheelTurns * Math.PI * 2;
+      const angle = turn(moving.feedwaterValve);
       // The plant keeps nudging it, and working out shadows again for that would never stop.
       if (Math.abs(angle - shadowed) > WHEEL_SHADOW) [shadowed, stirred] = [angle, true];
       wheel.rotation.z = angle;
+      const stopAngle = turn(moving.isolationValve);
+      stopWheel.rotation.z = stopAngle;
+      const drainAngle = turn(moving.boilerDrain);
+      for (const mesh of handWheels) mesh.rotation.z = drainAngle;
+      gauges.set(moving.drumLevel, state === 'new');
+      // Clockwise as the generator runs ahead, as seen from in front.
+      needle.rotation.x = moving.outOfStep * Math.PI * 2;
       DOORS.forEach((doorway, i) => {
         const amount = doors[i]?.amount ?? 0;
         leaves[i]?.position.set(doorway.slide.x * amount, 0, doorway.slide.z * amount);
@@ -835,7 +917,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       });
       if (state === 'new') {
         const doorsNow = doors.map((d) => d.amount).join();
-        fresh!.turnWheel(angle);
+        fresh!.turnWheels(angle, stopAngle);
+        fresh!.turnDrain(drainAngle);
         fresh!.update(walker, seconds, doors, stirred || doorsNow !== doorsBefore);
         doorsBefore = doorsNow;
         stirred = false;

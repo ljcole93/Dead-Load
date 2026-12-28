@@ -3,10 +3,10 @@ import data from '../../src/data/jobs.json' with { type: 'json' };
 import player from '../../src/data/player.json' with { type: 'json' };
 import { breakDown, fix } from '../../src/sim/casualties.ts';
 import { type Hands, IDLE, type Job, JOBS, jobsAt, letGo, lookAt, startJob, stepJobs, wheelTurn, WORKPLACES, workDone } from '../../src/sim/jobs.ts';
-import { coldPlant, type Plant, readPlant, runningPlant, setFeedwater, setLevelControl, startMachine, stepPlant, stopMachine } from '../../src/sim/plant.ts';
+import { coldPlant, openBreaker, type Plant, readPlant, runningPlant, setFeedwater, setLevelControl, setLoad, startMachine, stepPlant, stopMachine } from '../../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../../src/sim/world.ts';
 import { jobLabel, jobText } from '../../src/ui/jobText.ts';
-import { blackOut } from '../../src/ui/testPlant.ts';
+import { blackOut, sessionPlant } from '../../src/ui/testPlant.ts';
 import { buildLayout } from '../../src/world/layout.ts';
 import { gapTo, reachTo } from '../../src/world/reach.ts';
 import { type Walker, walk } from '../../src/world/walker.ts';
@@ -17,6 +17,9 @@ const PUMP_A = 'Feed pump A';
 const PUMP_B = 'Feed pump B';
 const VALVE = 'Feedwater valve';
 const GENERATOR = 'Backup generator';
+const ISOLATION = 'Steam isolation valve';
+const BREAKER = 'Generator breaker';
+const BOILER_HOUSE = ['Fuel feeder A', 'Fuel feeder B', 'Exhaust fan', 'Air fan', 'Boiler drain', 'Sight glass', 'Level gauge'];
 
 const job = (id: string): Job => JOBS.find((j) => j.id === id)!;
 const labels = (place: string, p: Plant): string[] => jobsAt(place, p).map((j) => j.label);
@@ -52,18 +55,21 @@ test('every job is at a place on the map and is for something in the plant', () 
   const { running, broken } = coldPlant();
   for (const { at, does, what, seconds } of data.jobs) {
     expect(workplace(at), at).toBeDefined();
-    expect(Object.keys(does === 'start' ? running : broken), `${does} ${what}`).toContain(what);
-    expect(seconds).toBeGreaterThan(1);
+    const things = does === 'start' || does === 'stop' ? running : does === 'fix' ? broken : { feedwaterValve: 0, isolationValve: 0, boilerDrain: 0, breaker: 0 };
+    expect(Object.keys(things), `${does} ${what}`).toContain(what);
+    // Closing the breaker is all in the timing, so it is the one job done at a touch.
+    if (does === 'connect') expect(seconds).toBe(0);
+    else expect(seconds).toBeGreaterThan(1);
     expect(seconds).toBeLessThan(15);
   }
   expect(new Set(JOBS.map((j) => j.id)).size).toBe(JOBS.length);
-  expect(WORKPLACES).toEqual([PUMP_A, PUMP_B, VALVE, GENERATOR]);
+  expect(WORKPLACES).toEqual([PUMP_A, PUMP_B, VALVE, GENERATOR, ISOLATION, BREAKER, ...BOILER_HOUSE]);
 });
 
-test('with nothing wrong, the only job is to start the standby pump', () => {
+test('with nothing wrong, the jobs are to start the standby pump, shut the steam off, stop a feeder or open the drain', () => {
   const steady = runningPlant(0.6);
-  expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Start pump B']);
-  expect(WORKPLACES.map((place) => lookAt(place, steady))).toEqual(['Running', 'Stopped', '60%, set from the board', 'Running']);
+  expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Start pump B', 'Close valve', 'Stop feeder A', 'Stop feeder B', 'Open drain']);
+  expect(WORKPLACES.map((place) => lookAt(place, steady))).toEqual(['Running', 'Stopped', '60%, set from the board', 'Running', 'Open', 'Closed', 'Running', 'Running', 'Running', 'Running', 'Shut', 'Drum level 50%', 'Drum level 50%']);
 });
 
 test('a tripped pump: start the standby by hand, then reset the first one to be the next standby', () => {
@@ -205,6 +211,46 @@ test('hands on the job half a minute after it strikes still save the plant at ev
       expect(readPlant(plant).drumLevel).toBeCloseTo(0.5, 1);
     }
   }
+});
+
+test('a session starts cold and dark, with the steam isolation valve shut', () => {
+  const start = sessionPlant();
+  expect(readPlant(start)).toMatchObject({ stationPowered: false, fireLit: false, breakerClosed: false, isolationValve: 0, batteryCharge: 1 });
+  expect(lookAt(ISOLATION, start)).toBe('Shut');
+  expect(labels(ISOLATION, start)).toEqual(['Open valve']);
+  expect(jobText(ISOLATION, IDLE, start)).toEqual({ title: ISOLATION, words: 'Shut', bar: 0, full: undefined });
+  const opened = pass(begin(start, 'open isolationValve'), job('open isolationValve').ticks + 2);
+  expect(opened.hands).toEqual(IDLE);
+  const open = opened.plant;
+  expect(readPlant(open).isolationValve).toBe(1);
+  expect(labels(ISOLATION, open)).toEqual(['Close valve']);
+});
+
+test('the breaker is closed at a touch, in step or not', () => {
+  const close = job('connect breaker');
+  // No supply to match: refused, and nothing changes.
+  const refused = startJob(IDLE, sessionPlant(), close);
+  expect(refused.reason).toMatch(/backup generator/);
+  expect(refused.plant.turbineTripped).toBe(false);
+  // Spinning beside the backup generator's supply.
+  let p = setLoad(startMachine(openBreaker(runningPlant(0.1)), 'backupGenerator'), 0.2);
+  p = pass({ hands: IDLE, plant: p }, 20 * TICKS_PER_SECOND).plant;
+  expect(lookAt(BREAKER, p)).toMatch(/^Open\. Turbine at 10\d% speed$/);
+  expect(labels(BREAKER, p)).toEqual(['Close breaker']);
+  const at = (turn: number): Plant => {
+    let now = p;
+    for (let i = 0; i < 600 && Math.abs(Math.abs(now.outOfStep) - turn) > 0.02; i++) now = stepPlant(now);
+    return now;
+  };
+  const good = startJob(IDLE, at(0), close);
+  expect(good.hands).toEqual(IDLE);
+  expect(good.plant).toMatchObject({ breakerClosed: true, turbineTripped: false });
+  expect(lookAt(BREAKER, good.plant)).toBe('Closed');
+  expect(labels(BREAKER, good.plant)).toEqual([]);
+  const bad = startJob(IDLE, at(0.5), close);
+  expect(bad.plant).toMatchObject({ breakerClosed: false, turbineTripped: true });
+  expect(lookAt(BREAKER, bad.plant)).toBe('Open. The turbine has tripped');
+  expect(startJob(IDLE, bad.plant, close).reason).toMatch(/Reset it first/);
 });
 
 // The rest is about standing at the job. It uses the two small test rooms, so it

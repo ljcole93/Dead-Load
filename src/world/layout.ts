@@ -25,6 +25,8 @@ interface ValveData {
   at: number[];
   faces: string;
   kind?: string;
+  /** Given to one that does something, so that a job can be done at it. It turns by hand. */
+  name?: string;
 }
 
 /** What a map file holds. Lengths are in cells and heights in metres. */
@@ -191,7 +193,7 @@ export function buildLayout(map: MapData) {
   function fitting(v: ValveData, points: readonly Spot[], usual: FittingKind) {
     const at = { x: v.at[0]! * CELL, y: v.at[1]!, z: v.at[2]! * CELL };
     const faces = v.faces === 'up' ? { x: 0, y: 1, z: 0 } : { ...FACES[v.faces as keyof typeof FACES], y: 0 };
-    return { ...at, along: wayAt(points, at), faces, kind: (v.kind ?? usual) as FittingKind };
+    return { ...at, name: v.name, along: wayAt(points, at), faces, kind: (v.kind ?? usual) as FittingKind };
   }
 
   const PIPES = (map.pipes ?? []).map((p) => {
@@ -281,6 +283,11 @@ export function buildLayout(map: MapData) {
       hub: { x: at.x + out.x * (behind + 0.05), z: at.z + out.z * (behind + 0.05) },
     };
   })();
+
+  /** The valves on pipes that do something. Each can be put a hand to from the floor. */
+  const HAND_VALVES = PIPES.flatMap((p) => p.valves).flatMap((v) =>
+    v.name === undefined ? [] : [{ name: v.name, minX: v.x - 0.2, maxX: v.x + 0.35, minZ: v.z - 0.25, maxZ: v.z + 0.25, bottom: 0, top: v.y + 0.3 }],
+  );
 
   /** The edges of the ground. */
   const BOUNDS: Rect = rect({ x: west, z: north, w: map.width, d: map.depth });
@@ -410,6 +417,7 @@ export function buildLayout(map: MapData) {
     LAMPS,
     EMERGENCY_LAMPS,
     VALVE,
+    HAND_VALVES,
     FLOORS,
     SOLIDS,
     START,
