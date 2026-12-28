@@ -2,6 +2,7 @@ import './ui/style.css';
 import boardData from './data/board.json' with { type: 'json' };
 import night from './data/night.json' with { type: 'json' };
 import resolution from './data/resolution.json' with { type: 'json' };
+import player from './data/player.json' with { type: 'json' };
 import turbineHall from './data/turbine-hall.json' with { type: 'json' };
 import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
 import { IDLE, type Job, WORKPLACES, dialNeedle, jobNow, jobsAt, letGo, startJob, stepJobs, wheelTurn } from './sim/jobs.ts';
@@ -19,6 +20,7 @@ import { STATION } from './world/layout.ts';
 import { fadeLamps, lampsFor } from './world/light.ts';
 import { reachTo } from './world/reach.ts';
 import { FULL_RESOLUTION, stepResolution } from './world/resolution.ts';
+import { createSound } from './world/sound.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
 import { type Moving, createView } from './world/view.ts';
 import { type Walker, look, move } from './world/walker.ts';
@@ -37,6 +39,7 @@ const PLACES = WORKPLACES.flatMap((name) => workplaces(name).map((at) => ({ name
 const view = createView(canvas, overhead);
 const touch = createTouch(canvas, find('stick'), find('knob'));
 const settings = createSliders();
+const sound = createSound();
 const countFrame = createFrameCounter(find('fps'));
 const showStamina = createStaminaBar(find('stamina'), find('staminaFill'));
 setUpFullScreen(find<HTMLButtonElement>('fullscreen'));
@@ -48,12 +51,16 @@ const sharp = query.has('sharp');
 let drawn = FULL_RESOLUTION;
 
 let walker: Walker = { ...START, pitch: 0 };
-// Add ?at=x,z,height,turn,tilt to stand somewhere else, for taking pictures.
-// The turn and tilt are in degrees.
-const [atX, atZ, atHeight, atTurn, atTilt] = (query.get('at') ?? '').split(',').map(Number);
-if (atX !== undefined && atZ !== undefined) {
-  walker = { x: atX, z: atZ, y: atHeight ?? 0, yaw: ((atTurn ?? 0) * Math.PI) / 180, pitch: ((atTilt ?? 0) * Math.PI) / 180 };
+/** Stands the player at x,z,height,turn,tilt. The turn and tilt are in degrees. */
+function standAt(place: string): void {
+  const [x, z, height = 0, turn = 0, tilt = 0] = place.split(',').map(Number);
+  if (x === undefined || z === undefined) return;
+  walker = { x, z, y: height, yaw: (turn * Math.PI) / 180, pitch: (tilt * Math.PI) / 180 };
 }
+// Add ?at= to the address to start somewhere else, for taking pictures.
+standAt(query.get('at') ?? '');
+// Used by scripts/look.ts to go from view to view.
+Object.assign(window, { standAt, stir: view.stir });
 // The new look is on unless the test menu or ?plain turns it off. Its zombies are off until the menu or ?zombies puts them there.
 const looks = createLookSwitches(!query.has('plain'), query.has('zombies'), query.has('crowd'));
 // The picture stays covered until the station is ready, and the night waits for it.
@@ -188,8 +195,9 @@ function frame(now: number): void {
   if (!ready) {
     view.show(looks.newLook, looks.zombies, looks.crowd);
     view.draw(walker, settings.fieldOfView, doors, moving(), 0);
+    const built = sound.prepare();
     // If it can't be loaded, the game goes on in the plain look.
-    ready = view.look() === 'new' || view.look() === 'failed';
+    ready = built && (view.look() === 'new' || view.look() === 'failed');
     cover.hidden = ready;
     last = now;
     requestAnimationFrame(frame);
@@ -250,6 +258,7 @@ function frame(now: number): void {
   lamps = fadeLamps(lamps, lampsFor(reading), seconds);
   view.burn(lamps);
   view.lift(reading.safetyValves);
+  sound.update(reading, alarms, { ...walker, y: walker.y + player.eyeHeight }, settings.sound, seconds);
   view.draw(walker, settings.fieldOfView, doors, shown, seconds);
   if (!menu.hidden) {
     const { calls, triangles } = view.counts();
@@ -263,4 +272,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), sound: sound.state(), ...view.counts() }) });

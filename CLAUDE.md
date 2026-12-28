@@ -8,7 +8,7 @@ Android; the web build is for playtests.
 - npm test (prints failures only)
 - npm run balance (scripted nights, short summary)
 - npm run shot (phone-size screenshot, saved to shots/)
-- npm run look (old and new look side by side, with draw calls and triangles)
+- npm run look -- <spots> (draw calls and triangles; add `pictures` to save them)
 
 ## Rules
 - Read only the section of docs/DESIGN.md your task needs.

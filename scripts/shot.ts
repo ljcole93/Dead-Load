@@ -60,9 +60,11 @@ async function open(width: number, height: number, query = '?plain&sharp&running
 
 /** Three quick taps on the frame counter, sent straight in, so a slow screen can't space them out. */
 async function toggleTestMenu(page: Page): Promise<void> {
-  const box = await page.locator('#fps').boundingBox();
-  if (!box) throw new Error('The frame counter is not on screen');
-  for (let i = 0; i < 3; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await page.locator('#fps').evaluate((counter) => {
+    const { left, top, width, height } = counter.getBoundingClientRect();
+    if (document.elementFromPoint(left + width / 2, top + height / 2) !== counter) throw new Error('A tap would miss the frame counter');
+    for (let i = 0; i < 3; i++) counter.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+  });
 }
 
 /** The alarms whose words don't fit in their windows, on the handheld and on the board. */

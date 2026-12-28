@@ -3,6 +3,7 @@
 import board from '../data/board.json' with { type: 'json' };
 import light from '../data/light.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
+import sounds from '../data/sounds.json' with { type: 'json' };
 import type { Stamina } from '../world/stamina.ts';
 import { find, make, write } from './find.ts';
 import type { JobText } from './jobText.ts';
@@ -22,6 +23,7 @@ export interface Settings {
   fieldOfView: number;
   brightness: number;
   fogFar: number;
+  sound: number;
 }
 
 const UNITS: Record<keyof Settings, (value: number) => string> = {
@@ -32,13 +34,14 @@ const UNITS: Record<keyof Settings, (value: number) => string> = {
   fieldOfView: (v) => `${v}°`,
   brightness: (v) => `${v.toFixed(1)}×`,
   fogFar: (v) => `${v} m`,
+  sound: (v) => `${Math.round(v * 100)}%`,
 };
 
-const RANGES: Record<keyof Settings, Range> = { ...player, brightness: light.brightness, fogFar: light.fogFar };
+const RANGES: Record<keyof Settings, Range> = { ...player, brightness: light.brightness, fogFar: light.fogFar, sound: sounds.slider };
 
 /** Returns a live object that the sliders keep up to date. */
 export function createSliders(): Settings {
-  const settings: Settings = { walkSpeed: 0, sprintSpeed: 0, staminaSeconds: 0, lookSpeed: 0, fieldOfView: 0, brightness: 0, fogFar: 0 };
+  const settings: Settings = { walkSpeed: 0, sprintSpeed: 0, staminaSeconds: 0, lookSpeed: 0, fieldOfView: 0, brightness: 0, fogFar: 0, sound: 0 };
   for (const name of Object.keys(UNITS) as (keyof Settings)[]) {
     const range = RANGES[name];
     const input = find<HTMLInputElement>(name);

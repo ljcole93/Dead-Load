@@ -122,6 +122,8 @@ export interface View {
   /** How bright everything lit is, 1 being as made, and how far off the dark closes in. */
   tune(brightness: number, fogFar: number): void;
   resize(width: number, height: number, pixelRatio: number): void;
+  /** Works out every shadow again, one lamp to a picture, as when a door moves. Pictures cost the most then. */
+  stir(): void;
   /** The last picture's work, how many things the graphics chip has been given so far, and the puffs of steam in the air. */
   counts(): { calls: number; triangles: number; prepared: number; puffs: number };
 }
@@ -960,6 +962,9 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       top.right = half * (width / height);
       top.left = -top.right;
       top.updateProjectionMatrix();
+    },
+    stir() {
+      stirred = true;
     },
     counts: () => ({
       calls: renderer.info.render.calls,
