@@ -47,8 +47,9 @@ import type { Door } from './doors.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { lighting, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
-import { fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
+import { ductLengths, fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { HALLS, doorRoom, hallAt, pipeHall, redrawn, roomLamp } from './rooms.ts';
+import { shutIn } from './sight.ts';
 import { casts } from './shadows.ts';
 import type { Walker } from './walker.ts';
 
@@ -66,7 +67,7 @@ const BEYOND = 40;
 const LINES = 0x2b2f33;
 // Seen from above, each level is cut this far over its floor.
 const CUT = 2.6;
-const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, EQUIPMENT, FENCE, LAMPS, PIPES, RAIL_THICKNESS, ROOFS, SIGNS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
+const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, DUCTS, EQUIPMENT, FENCE, LAMPS, PIPES, RAIL_THICKNESS, ROOFS, SIGNS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
   STATION;
 // Signs are dark boards with pale words. Only exit signs are green.
 const SIGN = { board: '#22282c', exit: '#1d6b3a', words: '#eef2f4', height: 0.45, pixels: 96 };
@@ -275,13 +276,20 @@ function pipework(pipe: (typeof PIPES)[number]): BufferGeometry[] {
   });
 }
 
-/** A valve that is only for show: a body on its pipe, and a wheel in front unless it is a check valve. */
+/** A valve that is only for show: a body on its pipe, and what works it in front. */
 function showValve(v: (typeof PIPES)[number]['valves'][number]): { body: BufferGeometry; wheel: BufferGeometry | undefined } {
-  const { half, wide, out, cover, rim } = pipeData.valve;
+  const { half, wide, out, rim } = pipeData.fittings.kinds[v.kind];
   const where = fitted(v, v.along!, v.faces, v.size);
   const neck = (radius: number, long: number) => new CylinderGeometry(radius, radius, long, 8).rotateZ(Math.PI / 2).translate(long / 2, 0, 0);
-  const body = mergeGeometries([new CylinderGeometry(wide, wide, half * 2, 8), v.check ? neck(0.09, cover) : neck(0.05, 0.2)]).applyMatrix4(where);
-  if (v.check) return { body, wheel: undefined };
+  if (v.kind === 'damper') {
+    const plate = new BoxGeometry(0.03, half * 2, wide * 2).translate(0.015, 0, 0);
+    return { body: plate.applyMatrix4(where), wheel: mergeGeometries([neck(0.02, out), new BoxGeometry(0.02, rim, 0.04).translate(out - 0.01, rim / 2, 0)]).applyMatrix4(where) };
+  }
+  const covered = v.kind === 'check' || v.kind === 'limiter';
+  const body = mergeGeometries([new CylinderGeometry(wide, wide, half * 2, 8), covered ? neck(rim * 0.9, out) : neck(0.05, out * 0.66)]).applyMatrix4(where);
+  if (covered) return { body, wheel: undefined };
+  if (v.kind === 'automatic') return { body, wheel: neck(rim, 0.09).translate(out - 0.09, 0, 0).applyMatrix4(where) };
+  if (v.kind === 'cock') return { body, wheel: new BoxGeometry(0.02, rim, 0.03).translate(out - 0.02, rim / 2, 0).applyMatrix4(where) };
   const thick = 0.02;
   const wheel = mergeGeometries([
     new TorusGeometry(rim - thick, thick, 4, 12).rotateY(Math.PI / 2).translate(out - 0.04, 0, 0),
@@ -406,7 +414,10 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   function patch(shape: BufferGeometry): string {
     shape.computeBoundingBox();
     const { min, max } = shape.boundingBox!;
-    return `${Math.floor((min.x + max.x) / 2 / light.chunkMetres)},${Math.floor((min.z + max.z) / 2 / light.chunkMetres)}`;
+    // What stands over the walls is kept apart, as it can be seen from more places, and so is
+    // what is shut in by them, as it can be seen from fewer.
+    const kept = max.y > WALL_HEIGHT ? 'tall ' : `${shutIn({ min, max }) ?? ''} `;
+    return `${kept}${Math.floor((min.x + max.x) / 2 / light.chunkMetres)},${Math.floor((min.z + max.z) / 2 / light.chunkMetres)}`;
   }
   const into = (patches: Map<string, BufferGeometry[]>, at: string, shape: BufferGeometry) => {
     const list = patches.get(at);
@@ -489,19 +500,20 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     if (overhead && (e.bottom >= cut || (e.high && e.bottom >= level + 2))) continue;
     keep(e.shape === 'box' ? 'equipment' : 'steel', true, redrawn(e, e.name), machine(e, Math.min(cut, e.top)));
   }
-  for (const pipe of PIPES) {
-    if (overhead && pipe.belt) continue;
+  // The plan shows the pipes over a level too, up to the next one.
+  const onPlan = (shape: BufferGeometry) => {
+    if (!overhead) return true;
+    shape.computeBoundingBox();
+    return shape.boundingBox!.max.y > level && shape.boundingBox!.min.y < level + WALL_HEIGHT / 3;
+  };
+  for (const pipe of [...PIPES, ...DUCTS]) {
+    const belt = 'belt' in pipe && pipe.belt;
+    if (overhead && belt) continue;
     const hides = pipeHall(pipe) !== undefined;
-    // The plan shows the pipes over a level too, up to the next one.
-    const shown = (shape: BufferGeometry) => {
-      if (!overhead) return true;
-      shape.computeBoundingBox();
-      return shape.boundingBox!.max.y > level && shape.boundingBox!.min.y < level + WALL_HEIGHT / 3;
-    };
     const color = pipeColor(pipe.carries);
-    keep(pipe.belt ? 'steel' : color, false, hides, ...pipework(pipe).filter(shown));
+    keep(belt ? 'steel' : color, 'rings' in pipe, hides, ...('rings' in pipe ? ductLengths(pipe, light.surfaceMetres) : pipework(pipe)).filter(onPlan));
     for (const { body, wheel } of pipe.valves.map(showValve)) {
-      if (!shown(body)) continue;
+      if (!onPlan(body)) continue;
       keep(color, false, hides, body);
       if (wheel) keep('chained', false, hides, wheel);
     }

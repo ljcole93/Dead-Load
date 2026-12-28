@@ -149,8 +149,8 @@ Every room and character is made ready while the look loads. Doing it when
 something first comes into view stops the game for a moment. A room behind shut
 doors is not drawn at all, and nor is most of what is off the screen.
 
-A pipe is painted by what it carries, the same in every room: steam, water,
-cooling water, oil or air. All are muted.
+A pipe or duct is painted by what it carries, the same in every room: steam,
+water, cooling water, oil, air, smoke or chemicals. All are muted.
 
 ## Architecture
 - TypeScript, Vite and Three.js. No physics engine: the player and enemies are
