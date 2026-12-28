@@ -13,6 +13,8 @@ import {
   type Plant,
   readPlant,
   startMachine,
+  stopMachine,
+  turnBoilerDrain,
   turnFeedwaterValve,
   turnIsolationValve,
   whyNot,
@@ -66,6 +68,17 @@ const connecting: Task = {
   act: closeBreaker,
 };
 
+/** A valve that only its own wheel moves, and so stays where it is left. */
+function handValve(read: (p: Plant) => number, turn: (p: Plant, to: number) => Plant) {
+  return {
+    most: 1,
+    read,
+    turn,
+    takesHold: (_: Plant) => true,
+    words: (p: Plant) => (read(p) === 0 ? 'Shut' : read(p) === 1 ? 'Open' : `${Math.round(read(p) * 100)}% open`),
+  };
+}
+
 /** The valves with a handwheel that does something, and how far open each can go. */
 const WHEELS = {
   feedwaterValve: {
@@ -79,14 +92,8 @@ const WHEELS = {
       return p.broken.feedwaterValve ? `Stuck at ${open}` : `${open}, set from the board`;
     },
   },
-  isolationValve: {
-    most: 1,
-    read: (p: Plant) => p.isolationValve,
-    turn: turnIsolationValve,
-    takesHold: () => true,
-    words: (p: Plant) =>
-      p.isolationValve === 0 ? 'Shut' : p.isolationValve === 1 ? 'Open' : `${Math.round(p.isolationValve * 100)}% open`,
-  },
+  isolationValve: handValve((p) => p.isolationValve, turnIsolationValve),
+  boilerDrain: handValve((p) => p.boilerDrain, turnBoilerDrain),
 };
 export type Wheel = keyof typeof WHEELS;
 
@@ -99,6 +106,15 @@ function starting(machine: Machine): Task {
     whyNot: (p) => whyNot(p, machine),
     bitByBit: false,
     act: (p) => startMachine(p, machine),
+  };
+}
+
+function stopping(machine: Machine): Task {
+  return {
+    wanted: (p) => p.running[machine],
+    whyNot: () => undefined,
+    bitByBit: false,
+    act: (p) => stopMachine(p, machine),
   };
 }
 
@@ -125,6 +141,8 @@ function task({ does, what }: { does: string; what: string }, ticks: number): Ta
   switch (does) {
     case 'start':
       return starting(what as Machine);
+    case 'stop':
+      return stopping(what as Machine);
     case 'fix':
       return fixing(what as Equipment);
     case 'open':
@@ -143,8 +161,8 @@ export const JOBS: readonly Job[] = data.jobs.map((job) => {
   return { id: `${job.does} ${job.what}`, at: job.at, label: job.label, ticks, ...task(job, ticks) };
 });
 
-/** Everywhere there is ever something to do. */
-export const WORKPLACES: readonly string[] = [...new Set(JOBS.map((job) => job.at))];
+/** Everywhere there is ever something to do or to read. */
+export const WORKPLACES: readonly string[] = [...new Set([...JOBS, ...data.reads].map((place) => place.at))];
 
 /** What the player's hands are doing. Plain data, so it can be saved. */
 export interface Hands {
@@ -200,10 +218,22 @@ export function stepJobs(hands: Hands, p: Plant): { hands: Hands; plant: Plant; 
 export const wheelTurn = (valve: Wheel, p: Plant): number => WHEELS[valve].read(p) / WHEELS[valve].most;
 
 const isWheel = (name: string): name is Wheel => name in WHEELS;
-const whatIsAt = (place: string): string => data.jobs.find((job) => job.at === place)?.what ?? '';
+const whatIsAt = (place: string): string => [...data.jobs, ...data.reads].find((at) => at.at === place)?.what ?? '';
 
-/** The same for the wheel at this place, if there is one, and how far round full flow is. */
+/** The sight glass and the drum gauges show the real level, with or without power. */
+const readsLevel = (place: string): boolean => data.reads.some((at) => at.at === place && at.what === 'drumLevel');
+
+/** A feeder that turns with no fuel on it is how a plugged chute shows. */
+function feederWords(p: Plant, feeder: 'feederA' | 'feederB'): string {
+  const plugged = p.broken[feeder === 'feederA' ? 'chuteA' : 'chuteB'];
+  if (!p.running[feeder]) return plugged ? 'Stopped. Its chute is plugged' : 'Stopped';
+  const { feederFlow, fuelDemand } = readPlant(p);
+  return fuelDemand > 0 && feederFlow[feeder] === 0 ? 'Turning, but no fuel is coming down' : 'Running';
+}
+
+/** For a place with a bar: how far to fill it, and how far round full flow is, if it is marked. */
 export function wheelAt(place: string, p: Plant): { turn: number; full: number | undefined } | undefined {
+  if (readsLevel(place)) return { turn: readPlant(p).drumLevel, full: undefined };
   const what = whatIsAt(place);
   if (!isWheel(what)) return undefined;
   const { most } = WHEELS[what];
@@ -216,5 +246,7 @@ export function lookAt(place: string, p: Plant): string {
   const what = whatIsAt(place);
   if (isWheel(what)) return WHEELS[what].words(p);
   if (what === 'breaker') return breakerWords(p);
+  if (what === 'drumLevel') return `Drum level ${Math.round(readPlant(p).drumLevel * 100)}%`;
+  if (what === 'feederA' || what === 'feederB') return feederWords(p, what);
   return canBreak(what) && p.broken[what] ? 'Tripped' : p.running[what as Machine] ? 'Running' : 'Stopped';
 }

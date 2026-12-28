@@ -29,6 +29,7 @@
   "safetyFlow": 1.25,
   "feedwaterHeldBack": 0.35,
   "feedwaterMost": 1.5,
+  "drainFlow": 2,
   "levelControlGain": 3,
   "levelControlSeconds": 60,
   "levelControlTravelSeconds": 300,

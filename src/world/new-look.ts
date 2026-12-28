@@ -33,6 +33,8 @@ export interface NewLook {
   update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
   /** Turns the wheels of the hand valve and the steam isolation valve to these angles. */
   turnWheels(feedwater: number, isolation: number): void;
+  /** Turns the boiler drain's wheel to this angle. */
+  turnDrain(angle: number): void;
   /** The leaf of a door in one of its rooms, where it stands when shut. */
   door(door: Doorway): { shape: BufferGeometry; paint: Material } | undefined;
   /** True if something left from the plain look could be in view from where the player stands. */
@@ -80,6 +82,7 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   scene.add(steam.group);
   const wheel = Object.values(halls).find((hall) => hall.wheel)?.wheel;
   const handwheel = Object.values(halls).find((hall) => hall.handwheel)?.handwheel;
+  const drainWheels = Object.values(halls).flatMap((hall) => hall.drainWheels);
   // Three.js does this by the ball round each part, which for ones this long is nearly always in view.
   const still = Object.values(halls).flatMap((hall) => hall.still.map((part) => ({ part, box: new Box3().setFromObject(part) })));
   let walking = false;
@@ -108,6 +111,9 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
     turnWheels(feedwater, isolation) {
       if (wheel) wheel.rotation.z = feedwater;
       if (handwheel) handwheel.rotation.z = isolation;
+    },
+    turnDrain(angle) {
+      for (const each of drainWheels) each.rotation.z = angle;
     },
     door(door) {
       const room = doorRoom(door);

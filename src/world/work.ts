@@ -5,12 +5,15 @@ import type { Rect } from './collision.ts';
 import { STATION } from './layout.ts';
 import { type Body, gapTo } from './reach.ts';
 
-/** Where on the map a job is done, by the name of its machine or valve. */
-export function workplace(name: string): Rect {
-  const at = [STATION.VALVE, ...STATION.EQUIPMENT].find((place) => place.name === name);
-  if (!at) throw new Error(`Nothing on the map is called ${name}`);
-  return at;
+/** Everything on the map with this name, as there are three drum gauges alike. */
+export function workplaces(name: string): Rect[] {
+  const found = [STATION.VALVE, ...STATION.HAND_VALVES, ...STATION.EQUIPMENT].filter((place) => place.name === name);
+  if (found.length === 0) throw new Error(`Nothing on the map is called ${name}`);
+  return found;
 }
+
+/** Where on the map a job is done, by the name of its machine or valve. */
+export const workplace = (name: string): Rect => workplaces(name)[0]!;
 
 export interface Work {
   /** The nearest the player has been to the job since starting it. */

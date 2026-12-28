@@ -19,6 +19,7 @@ const VALVE = 'Feedwater valve';
 const GENERATOR = 'Backup generator';
 const ISOLATION = 'Steam isolation valve';
 const BREAKER = 'Generator breaker';
+const BOILER_HOUSE = ['Fuel feeder A', 'Fuel feeder B', 'Exhaust fan', 'Air fan', 'Boiler drain', 'Sight glass', 'Level gauge'];
 
 const job = (id: string): Job => JOBS.find((j) => j.id === id)!;
 const labels = (place: string, p: Plant): string[] => jobsAt(place, p).map((j) => j.label);
@@ -54,7 +55,7 @@ test('every job is at a place on the map and is for something in the plant', () 
   const { running, broken } = coldPlant();
   for (const { at, does, what, seconds } of data.jobs) {
     expect(workplace(at), at).toBeDefined();
-    const things = does === 'start' ? running : does === 'fix' ? broken : { feedwaterValve: 0, isolationValve: 0, breaker: 0 };
+    const things = does === 'start' || does === 'stop' ? running : does === 'fix' ? broken : { feedwaterValve: 0, isolationValve: 0, boilerDrain: 0, breaker: 0 };
     expect(Object.keys(things), `${does} ${what}`).toContain(what);
     // Closing the breaker is all in the timing, so it is the one job done at a touch.
     if (does === 'connect') expect(seconds).toBe(0);
@@ -62,13 +63,13 @@ test('every job is at a place on the map and is for something in the plant', () 
     expect(seconds).toBeLessThan(15);
   }
   expect(new Set(JOBS.map((j) => j.id)).size).toBe(JOBS.length);
-  expect(WORKPLACES).toEqual([PUMP_A, PUMP_B, VALVE, GENERATOR, ISOLATION, BREAKER]);
+  expect(WORKPLACES).toEqual([PUMP_A, PUMP_B, VALVE, GENERATOR, ISOLATION, BREAKER, ...BOILER_HOUSE]);
 });
 
-test('with nothing wrong, the only jobs are to start the standby pump and to shut the steam off', () => {
+test('with nothing wrong, the jobs are to start the standby pump, shut the steam off, stop a feeder or open the drain', () => {
   const steady = runningPlant(0.6);
-  expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Start pump B', 'Close valve']);
-  expect(WORKPLACES.map((place) => lookAt(place, steady))).toEqual(['Running', 'Stopped', '60%, set from the board', 'Running', 'Open', 'Closed']);
+  expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Start pump B', 'Close valve', 'Stop feeder A', 'Stop feeder B', 'Open drain']);
+  expect(WORKPLACES.map((place) => lookAt(place, steady))).toEqual(['Running', 'Stopped', '60%, set from the board', 'Running', 'Open', 'Closed', 'Running', 'Running', 'Running', 'Running', 'Shut', 'Drum level 50%', 'Drum level 50%']);
 });
 
 test('a tripped pump: start the standby by hand, then reset the first one to be the next standby', () => {
