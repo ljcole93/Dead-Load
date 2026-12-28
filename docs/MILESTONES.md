@@ -29,3 +29,7 @@ the next starts.
    and chosen.
 9. Release: closed test, fixes, store listing, production access, then live
    ads.
+10. PC version for Steam. Starts only when milestone 9 is done and the owner says
+    so. Begin by moving the `steam` branch up to `main`, which it only marks until
+    then. Keyboard, mouse and gamepad controls, a layout for big screens, a
+    desktop app, no ads, and a store page. Plan it in its own file first.
