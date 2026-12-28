@@ -1,10 +1,11 @@
 // The frame counter, the full screen button, the hidden test menu, stamina bar,
-// valve gauge and Use button.
+// job panel and Use buttons.
 import board from '../data/board.json' with { type: 'json' };
 import light from '../data/light.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Stamina } from '../world/stamina.ts';
-import { find } from './find.ts';
+import { find, make, write } from './find.ts';
+import type { JobText } from './jobText.ts';
 
 interface Range {
   start: number;
@@ -100,14 +101,22 @@ export function createStaminaBar(bar: HTMLElement, fill: HTMLElement): (stamina:
   };
 }
 
-/** Shows how far open the valve is, or nothing. */
-export function createValveGauge(gauge: HTMLElement, label: HTMLElement, fill: HTMLElement): (open?: number) => void {
-  return (open) => {
-    gauge.hidden = open === undefined;
-    if (open === undefined) return;
-    const text = `Valve ${Math.round(open * 100)}% open`;
-    if (label.textContent !== text) label.textContent = text;
-    fill.style.width = `${open * 100}%`;
+/** Shows the machine or valve in reach and how the work on it is going, or nothing. */
+export function createJobPanel(root: HTMLElement): (text?: JobText) => void {
+  const title = make(root, 'div', 'label');
+  const words = make(root, 'div', 'words');
+  const track = make(root, 'div', 'track');
+  const fill = make(track, 'div', 'fill');
+  const mark = make(track, 'div', 'mark');
+  return (text) => {
+    root.hidden = text === undefined;
+    if (text === undefined) return;
+    write(title, text.title);
+    write(words, text.words);
+    track.hidden = text.bar === undefined;
+    fill.style.width = `${(text.bar ?? 0) * 100}%`;
+    mark.hidden = text.full === undefined;
+    mark.style.left = `${(text.full ?? 0) * 100}%`;
   };
 }
 
@@ -151,12 +160,20 @@ export function onHold(button: HTMLButtonElement, act: () => boolean): void {
   });
 }
 
-/** Shows the button with what it would do, or hides it when there is nothing. */
-export function createUseButton(button: HTMLButtonElement, use: () => void): (label?: string) => void {
-  onPress(button, use);
-  return (label) => {
-    button.hidden = label === undefined;
-    if (label !== undefined && button.textContent !== label) button.textContent = label;
+/** A button for each thing that can be done from here, the first nearest the thumb. `use` gets its number. */
+export function createUseButtons(root: HTMLElement, use: (which: number) => void): (labels: readonly string[]) => void {
+  const buttons: HTMLButtonElement[] = [];
+  return (labels) => {
+    while (buttons.length < labels.length) {
+      const which = buttons.length;
+      const button = make(root, 'button', 'use');
+      onPress(button, () => use(which));
+      buttons.push(button);
+    }
+    buttons.forEach((button, i) => {
+      button.hidden = labels[i] === undefined;
+      write(button, labels[i] ?? '');
+    });
   };
 }
 

@@ -209,10 +209,12 @@ Starting numbers, to be tuned:
 - **Done when:** every pipe on the turbine side starts and ends somewhere that
   makes sense, and it still runs at 30 frames a second or better.
 
-### 10. Pump room
+### 10. Pump room (done)
 - Check: phone.
-- The one working valve now works the plant's feedwater. Hands-on jobs become
-  data, so later rooms can reuse them.
+- The one working valve now works the plant's feedwater. The board has hold of it
+  unless it is stuck, so only then can it be turned by hand.
+- Hands-on jobs are data, in `src/data/jobs.json`, so later rooms can reuse them
+  to start, reset, free or clear something.
 - A tripped pump is reset here too, or there is no standby for the next trip.
 - **Done when:** you can start the standby pump and free the stuck valve by
   hand.

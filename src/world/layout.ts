@@ -51,7 +51,7 @@ export interface MapData {
   areas?: (Cells & { name: string; height: number })[];
   walls: (Cells & { bottom?: number; top?: number })[];
   doors: { x: number; z: number; along: string; length: number; bottom: number; top: number; slides: number }[];
-  valve: { x: number; z: number; faces: string; height: number };
+  valve: { name?: string; x: number; z: number; faces: string; height: number };
   decks: (Cells & { height: number })[];
   stairs: (Cells & { along: string; from: number; to: number; base?: number })[];
   railings: { x: number; z: number; along: string; length: number; height: number }[];
@@ -252,7 +252,7 @@ export function buildLayout(map: MapData) {
 
   /** The valve stands on one side of its cell, with its wheel facing the other. */
   const VALVE = (() => {
-    const { x, z, faces, height } = map.valve;
+    const { name, x, z, faces, height } = map.valve;
     const out = FACES[faces as keyof typeof FACES];
     const middle = { x: (x + 0.5) * CELL, z: (z + 0.5) * CELL };
     const at = { x: middle.x - (out.x * (CELL - VALVE_DEPTH)) / 2, z: middle.z - (out.z * (CELL - VALVE_DEPTH)) / 2 };
@@ -260,6 +260,7 @@ export function buildLayout(map: MapData) {
     const behind = VALVE_DEPTH / 2 - 0.1;
     const pipe = { x: at.x - out.x * behind, z: at.z - out.z * behind };
     return {
+      name,
       minX: at.x - half.x,
       maxX: at.x + half.x,
       minZ: at.z - half.z,
