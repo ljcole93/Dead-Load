@@ -95,6 +95,18 @@ test('the zombies stand clear of everything and have the animation they play', (
   }
 });
 
+test('the drains in the pump room floor keep clear of the borders painted round its machines', () => {
+  const reach = pump.marking.away;
+  for (const drain of pump.drains) {
+    const [w, d] = drain.along === 'x' ? [drain.length, 0.3] : [0.3, drain.length];
+    const at = drain.along === 'x' ? { x: drain.x, z: drain.z - d / 2 } : { x: drain.x - w / 2, z: drain.z };
+    for (const e of STATION.EQUIPMENT.filter((m) => hallOf(m) === 'pump' && m.bottom === 0)) {
+      const apart = at.x > e.maxX + reach || at.x + w < e.minX - reach || at.z > e.maxZ + reach || at.z + d < e.minZ - reach;
+      expect(apart, e.name).toBe(true);
+    }
+  }
+});
+
 test('every dressed room has doors, and each belongs to one of them', () => {
   const rooms = STATION.DOORS.map(doorRoom);
   expect(rooms.filter((r) => r === 'boiler').length).toBe(3);

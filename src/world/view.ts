@@ -309,6 +309,7 @@ function signs(
       const colors = Array.from({ length: board.getAttribute('position').count }, () => [r!, g!, b!]).flat();
       return board.setAttribute('color', new Float32BufferAttribute(colors, 3));
     });
+    Object.assign(paint, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     return new Mesh(mergeGeometries(boards), paint);
   });
 }
@@ -692,6 +693,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       state = newLook ? 'new' : 'plain';
       fresh.show(newLook, zombies);
       for (const thing of plain) thing.visible = !newLook;
+      // The new look brings its walls a hair nearer the eye, so its signs come nearer still.
+      for (const paint of lettering) paint.polygonOffset = newLook;
       freshLeaves.forEach((leaf, i) => {
         leaf.visible = newLook;
         leaves[i]!.visible = !newLook;
