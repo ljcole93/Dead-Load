@@ -28,7 +28,8 @@ import { buildZombies } from './zombies.ts';
 export interface NewLook {
   /** Everything it draws, apart from the doors. */
   parts: Object3D[];
-  show(on: boolean, zombies: boolean): void;
+  /** crowd is true to bring twenty of the dead instead of a few. */
+  show(on: boolean, zombies: boolean, crowd: boolean): void;
   /** stirred is true while something that casts a shadow, such as a door, is moving. */
   update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
   /** Turns the wheels of the hand valve and the steam isolation valve to these angles. */
@@ -93,7 +94,8 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const eye = { x: 0, y: 0, z: 0 };
   return {
     parts: [...parts, dead.group, steam.group],
-    show(on, zombies) {
+    show(on, zombies, crowd) {
+      dead.crowd(crowd);
       for (const group of [lamps.group, ...parts, steam.group]) group.visible = on;
       walking = on && zombies;
       dead.group.visible = walking;
@@ -102,11 +104,11 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       seen = inSight(walker, doors);
       near = inSight(walker, doors, false);
       Object.assign(eye, { x: walker.x, y: walker.y + player.eyeHeight, z: walker.z });
-      if (walking) dead.move(seconds);
+      const recast = walking && dead.move(seconds, walker);
       steam.update(seconds, seen);
       const among = lamps.serving(boiler.room);
       dead.shade(among);
-      lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred);
+      lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred || recast);
     },
     turnWheels(feedwater, isolation) {
       if (wheel) wheel.rotation.z = feedwater;

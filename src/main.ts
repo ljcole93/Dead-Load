@@ -55,7 +55,7 @@ if (atX !== undefined && atZ !== undefined) {
   walker = { x: atX, z: atZ, y: atHeight ?? 0, yaw: ((atTurn ?? 0) * Math.PI) / 180, pitch: ((atTilt ?? 0) * Math.PI) / 180 };
 }
 // The new look is on unless the test menu or ?plain turns it off. Its zombies are off until the menu or ?zombies puts them there.
-const looks = createLookSwitches(!query.has('plain'), query.has('zombies'));
+const looks = createLookSwitches(!query.has('plain'), query.has('zombies'), query.has('crowd'));
 // The picture stays covered until the station is ready, and the night waits for it.
 const cover = find('loading');
 let ready = overhead !== undefined || !looks.newLook;
@@ -186,7 +186,7 @@ window.addEventListener('blur', () => touch.release());
 
 function frame(now: number): void {
   if (!ready) {
-    view.show(looks.newLook, looks.zombies);
+    view.show(looks.newLook, looks.zombies, looks.crowd);
     view.draw(walker, settings.fieldOfView, doors, moving(), 0);
     // If it can't be loaded, the game goes on in the plain look.
     ready = view.look() === 'new' || view.look() === 'failed';
@@ -245,7 +245,7 @@ function frame(now: number): void {
   showJob(place === undefined ? undefined : jobText(place, hands, plant, refused));
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);
-  view.show(looks.newLook, looks.zombies);
+  view.show(looks.newLook, looks.zombies, looks.crowd);
   const reading = readPlant(plant);
   lamps = fadeLamps(lamps, lampsFor(reading), seconds);
   view.burn(lamps);
