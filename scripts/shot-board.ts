@@ -5,7 +5,8 @@
 import type { Page } from 'playwright-core';
 import data from '../src/data/board.json' with { type: 'json' };
 
-const SIZES = [[640, 360], [667, 375], [780, 360], [844, 390]] as const;
+/** Phone screens held sideways, the last being the one most pictures are taken at. */
+export const SIZES = [[640, 360], [667, 375], [780, 360], [844, 390]] as const;
 /** In screen pixels. About the width of a fingertip. */
 const SMALLEST_BUTTON = 44;
 const PAGES = ['Alarms', 'Controls', 'Machines'] as const;

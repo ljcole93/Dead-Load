@@ -7,7 +7,7 @@ import { preview } from 'vite';
 import player from '../src/data/player.json' with { type: 'json' };
 import { ALARM_TEXT } from '../src/ui/alarmText.ts';
 import { STATION } from '../src/world/layout.ts';
-import { workBoard } from './shot-board.ts';
+import { SIZES, workBoard } from './shot-board.ts';
 
 mkdirSync('shots', { recursive: true });
 const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
@@ -76,7 +76,9 @@ const cutOff = (page: Page): Promise<string[]> =>
       return spills(newest, newest);
     });
     const onBoard = [...document.querySelectorAll('#board .alarm')].filter((tile) => {
-      tile.classList.add('lit', 'isFirst');
+      // Only a red one is ever marked as the first in a trip.
+      tile.classList.add('lit');
+      if (tile.classList.contains('red')) tile.classList.add('isFirst');
       return spills(tile, tile.querySelector('span')!);
     });
     return [...onHandheld, ...onBoard.map((tile) => tile.querySelector('span')!.textContent!)];
@@ -140,7 +142,7 @@ try {
   if (await reader.locator('#handheld').isVisible()) errors.push('The handheld covers the board');
   await waitForGauge('Drum level', (level) => level === 50, 'The board did not read the plant');
   await boardShot('');
-  for (const [width, height] of [[640, 360], [844, 390]] as const) {
+  for (const [width, height] of SIZES) {
     await reader.setViewportSize({ width, height });
     for (const text of await cutOff(reader)) errors.push(`The alarm "${text}" is cut off on a screen ${width} wide`);
   }
