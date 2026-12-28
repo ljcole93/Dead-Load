@@ -100,6 +100,9 @@ export const paintedSteel = (color: string, seed: number) =>
 /** Round gauge faces side by side, each needle part way round its scale. */
 export const dials = (faces: readonly [string, number][] = [['bar', 0.55], ['MW', 0.3], ['kg/s', 0.68], ['°C', 0.45]]) => canvas(faces.length * 256, 256, (pen) => gauges(pen, faces));
 
+/** The face of a drum level gauge. Its needle moves, so the game draws that. */
+export const levelDial = () => canvas(256, 256, (pen) => gauges(pen, [['Level', 0]]));
+
 function gauges(pen: Pen, faces: readonly [string, number][]): void {
   faces.forEach(([unit, reading], i) => {
     const x = 128 + i * 256;
@@ -137,6 +140,15 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
       }
       pen.fillRect(x - 5, 8, 10, 24);
     } else for (let t = 0; t <= 40; t++) {
+      // Where the level should stand, and under the ticks.
+      if (unit === 'Level' && t === 0) {
+        pen.strokeStyle = '#3f6b4f';
+        pen.lineWidth = 16;
+        pen.beginPath();
+        pen.arc(x, 128, 104, Math.PI * 1.35, Math.PI * 1.65);
+        pen.stroke();
+        pen.strokeStyle = '#1d1d1b';
+      }
       const a = Math.PI * (0.75 + (t / 40) * 1.5);
       const long = t % 5 === 0;
       pen.lineWidth = long ? 5 : 2;
@@ -147,7 +159,8 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
       if (t % 10 === 0) pen.fillText(String(t * 5), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
     }
     if (unit === 'Match') return;
-    pen.fillText(unit, x, 180);
+    pen.fillText(unit === 'Level' ? 'LEVEL %' : unit, x, 180);
+    if (unit === 'Level') return;
     const needle = Math.PI * (0.75 + reading * 1.5);
     pen.lineWidth = 6;
     pen.beginPath();

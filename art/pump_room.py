@@ -13,12 +13,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from boiler_house import safety_valve
-from parts import DARK, EAST, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, dial, flange, make_room
+from parts import DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, dial, flange, make_room
 from shapes import Model
-
-# A little brighter than the machines, so that the wheel to turn is easy to find.
-GRIP = (0.50, 0.50, 0.46)
-
 
 def feed_pump(name, w, h, d, bottom):
     """A pump in stages bolted end to end, with its motor on the same shaft. Water comes in from the east."""

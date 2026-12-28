@@ -231,6 +231,8 @@ export interface Hall {
   wheel: Mesh | undefined;
   /** The other handwheel its data file names, which turns the same way. */
   handwheel: Mesh | undefined;
+  /** The wheels of the hand valves on its pipes, which turn the same way. */
+  drainWheels: Mesh[];
   /** A door leaf in this look, where the leaf stands when shut. */
   door(leaf: Rect & { bottom: number; top: number }): { shape: BufferGeometry; paint: Material };
 }
@@ -591,10 +593,11 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     });
     return list;
   }
-  function place(name: string, where: Matrix4, shades = true, from?: Object3D): void {
+  function place(name: string, where: Matrix4, shades = true, from?: Object3D, leaveOut?: string): void {
     // Small fittings are left out of the shadows, where they'd never be missed.
     const boxed = boxCasters[name.split(' ')[0]!] !== undefined;
     for (const { kind, shape } of pieces(name, from)) {
+      if (kind === leaveOut) continue;
       put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape.applyMatrix4(where));
     }
   }
@@ -658,9 +661,12 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
 
   // The valves that are only for show, and then the one to turn. All are made on an upright pipe, facing east.
   const { kinds, bigFrom } = pipeData.fittings;
-  for (const v of [...pipes, ...ducts].flatMap((pipe) => pipe.valves)) {
+  const fittings = [...pipes, ...ducts].flatMap((pipe) => pipe.valves);
+  for (const v of fittings) {
     const kind: { model: string; big?: string } = kinds[v.kind];
-    place(v.size >= bigFrom && kind.big ? kind.big : kind.model, fitted(v, v.along!, v.faces, v.size), false, kit.fittings);
+    // One that turns by hand loses its chained wheel, which is all that is painted as trim.
+    const unchained = v.name === undefined ? undefined : 'trim';
+    place(v.size >= bigFrom && kind.big ? kind.big : kind.model, fitted(v, v.along!, v.faces, v.size), false, kit.fittings, unchained);
   }
   const facing = Math.atan2(VALVE.out.x, VALVE.out.z);
   const valveHere = within(area, VALVE.at.x, VALVE.height, VALVE.at.z);
@@ -723,6 +729,10 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     handwheel = turner(its, (e.minX + e.maxX) / 2, e.bottom + height, (e.minZ + e.maxZ) / 2 + out, 0, false);
   }
 
+  const drainWheels = fittings
+    .filter((v) => v.name !== undefined)
+    .map((v) => turner('Drain wheel', v.x + v.faces.x * 0.28, v.y, v.z + v.faces.z * 0.28, Math.atan2(v.faces.x, v.faces.z), false));
+
   return {
     group,
     still,
@@ -730,6 +740,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     room,
     wheel,
     handwheel,
+    drainWheels,
     door(leaf) {
       const thick = leaf.maxX - leaf.minX < leaf.maxZ - leaf.minZ ? 'x' : 'z';
       const parts = [block(leaf.minX, leaf.maxX, leaf.bottom, leaf.top, leaf.minZ, leaf.maxZ, finish.doorColor)];

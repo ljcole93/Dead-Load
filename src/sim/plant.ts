@@ -58,6 +58,8 @@ export interface Plant {
   feedwaterValve: number;
   /** The stop valve before the turbine, from 0, shut, to 1. Only its handwheel moves it. */
   isolationValve: number;
+  /** The drain under the drum, from 0, shut, to 1. Only its handwheel moves it. */
+  boilerDrain: number;
   /** Heat from the fire, and how much of it has reached the water. */
   fire: number;
   heat: number;
@@ -98,6 +100,8 @@ export interface Readings {
   feedwaterFlow: number;
   /** How far open the steam isolation valve is. */
   isolationValve: number;
+  /** How far open the boiler drain is. */
+  boilerDrain: number;
   airDemand: number;
   airFlow: number;
   /** Fuel reaching the furnace, which is less than demand if a feeder stops. */
@@ -188,6 +192,7 @@ export function runningPlant(load: number): Plant {
     steamValve: flow,
     feedwaterValve: flow,
     isolationValve: 1,
+    boilerDrain: 0,
     fire: flow,
     heat: flow,
     pressure: 1,
@@ -343,6 +348,9 @@ export const turnFeedwaterValve = (p: Plant, to: number): Plant => ({ ...p, feed
 /** Works the steam isolation valve by its handwheel. It stays where it is left. */
 export const turnIsolationValve = (p: Plant, to: number): Plant => ({ ...p, isolationValve: share(to) });
 
+/** Works the boiler drain by its handwheel. It stays where it is left. */
+export const turnBoilerDrain = (p: Plant, to: number): Plant => ({ ...p, boilerDrain: share(to) });
+
 /** Only the backup generator starts in the dark. A feeder also needs a fire to feed. */
 export const startMachine = (p: Plant, machine: Machine): Plant =>
   whyNot(p, machine) ? p : { ...p, running: { ...p.running, [machine]: true } };
@@ -465,6 +473,7 @@ export function readPlant(p: Plant): Readings {
     safetyValves: safetyValves(p),
     feedwaterFlow: feedwaterFlow(p),
     isolationValve: p.isolationValve,
+    boilerDrain: p.boilerDrain,
     airDemand: p.airDemand,
     airFlow: p.air,
     fuelFlow: fuelFlow(p),
@@ -550,6 +559,8 @@ export function stepPlant(p: Plant): Plant {
   const fireLit = p.fireLit && fire >= data.fireOutBelow;
   const purging = p.purgeTicks > 0 && p.air >= data.purgeAir;
   const belt = p.running.conveyor ? data.conveyorFlow : 0;
+  // The drain runs by the weight of the water, so it works on a cold boiler too.
+  const drained = p.boilerDrain * data.drainFlow;
   const next: Plant = {
     ...p,
     battery: stationPowered(p)
@@ -569,7 +580,7 @@ export function stepPlant(p: Plant): Plant {
     heat: settle(p.heat, p.fire, data.heatSeconds),
     pressure,
     // Once the drum is full, any more water is carried out with the steam.
-    water: Math.min(1 - p.swell, Math.max(0, p.water + ((feedwaterFlow(p) - steam) * TICK) / data.drumFillSeconds)),
+    water: Math.min(1 - p.swell, Math.max(0, p.water + ((feedwaterFlow(p) - steam - drained) * TICK) / data.drumFillSeconds)),
     // A bigger fire makes more bubbles. Falling pressure lets the water boil up
     // into them too, and rising pressure squeezes them out.
     swell: settle(

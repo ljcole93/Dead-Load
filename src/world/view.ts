@@ -47,6 +47,7 @@ import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
 import { emergencyLamp, lightFrom } from './emergency.ts';
+import { createDrumGauges } from './gauges.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { type Burning, type Point, lightParts, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
@@ -99,6 +100,10 @@ export interface Moving {
   isolationValve: number;
   /** Where the needle of the matching dial stands, in turns from the top. */
   outOfStep: number;
+  /** The boiler drain's wheel, from 0, shut, to 1. */
+  boilerDrain: number;
+  /** As the sight glass and the drum gauges show it, from 0, empty, to 1. */
+  drumLevel: number;
 }
 
 export interface View {
@@ -564,10 +569,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     const hides = pipeHall(pipe) !== undefined;
     const color = pipeColor(pipe.carries);
     keep(belt ? 'steel' : color, 'rings' in pipe, hides, ...('rings' in pipe ? ductLengths(pipe, light.surfaceMetres) : pipework(pipe)).filter(onPlan));
-    for (const { body, wheel } of pipe.valves.map(showValve)) {
+    for (const v of pipe.valves) {
+      const { body, wheel } = showValve(v);
       if (!onPlan(body)) continue;
       keep(color, false, hides, body);
-      if (wheel) keep('chained', false, hides, wheel);
+      // One that turns by hand has a wheel of its own, further down.
+      if (wheel && v.name === undefined) keep('chained', false, hides, wheel);
     }
   }
   if (!overhead) {
@@ -804,6 +811,27 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   // In sight whenever its room is, as the signs are.
   posted.push(needle);
 
+  // The wheels of the hand valves on pipes. The new look has its own.
+  const handValves = PIPES.flatMap((pipe) => pipe.valves).filter((v) => v.name !== undefined);
+  const handWheels = handValves.map((v) => {
+    const facing = Math.atan2(v.faces.x, v.faces.z);
+    const hub = new Vector3(v.x + v.faces.x * 0.28, v.y, v.z + v.faces.z * 0.28);
+    const rim = handwheel().scale(0.75, 0.75, 0.75).rotateY(facing).translate(hub.x, hub.y, hub.z);
+    const mesh = add(rim, COLORS['wheel']!);
+    rim.translate(-hub.x, -hub.y, -hub.z).rotateY(-facing);
+    mesh.position.copy(hub);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = facing;
+    plain.push(mesh);
+    return mesh;
+  });
+
+  const gauges = createDrumGauges();
+  if (!overhead) {
+    for (const mesh of gauges.meshes) scene.add(mesh);
+    posted.push(...gauges.meshes);
+  }
+
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);
   eye.rotation.order = 'YXZ';
   const inView = new Frustum();
@@ -858,6 +886,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       bulb.color.set(BULB).multiplyScalar(Math.max(BULB_OUT, burning.station));
       glass.color.set(GLASS).multiplyScalar(Math.max(GLASS_OUT, burning.emergency));
       edge.color.set(LINES).multiplyScalar(LINES_OUT + (1 - LINES_OUT) * burning.station);
+      gauges.burn(burning.station);
       fresh?.burn(burning);
     },
     lift(lifted) {
@@ -876,6 +905,9 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       wheel.rotation.z = angle;
       const stopAngle = turn(moving.isolationValve);
       stopWheel.rotation.z = stopAngle;
+      const drainAngle = turn(moving.boilerDrain);
+      for (const mesh of handWheels) mesh.rotation.z = drainAngle;
+      gauges.set(moving.drumLevel, state === 'new');
       // Clockwise as the generator runs ahead, as seen from in front.
       needle.rotation.x = moving.outOfStep * Math.PI * 2;
       DOORS.forEach((doorway, i) => {
@@ -886,6 +918,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       if (state === 'new') {
         const doorsNow = doors.map((d) => d.amount).join();
         fresh!.turnWheels(angle, stopAngle);
+        fresh!.turnDrain(drainAngle);
         fresh!.update(walker, seconds, doors, stirred || doorsNow !== doorsBefore);
         doorsBefore = doorsNow;
         stirred = false;

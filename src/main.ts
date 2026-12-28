@@ -22,7 +22,7 @@ import { FULL_RESOLUTION, stepResolution } from './world/resolution.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
 import { type Moving, createView } from './world/view.ts';
 import { type Walker, look, move } from './world/walker.ts';
-import { type Work, keepWorking, startWork, workplace } from './world/work.ts';
+import { type Work, keepWorking, startWork, workplace, workplaces } from './world/work.ts';
 
 const canvas = find<HTMLCanvasElement>('view');
 // Add ?overhead to the address to see the station from above, and &level=4
@@ -32,7 +32,7 @@ const overhead = query.has('overhead') ? Number(query.get('level') ?? 0) : undef
 document.body.classList.toggle('overhead', overhead !== undefined);
 const { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START } = STATION;
 const BOARD = workplace('Board');
-const PLACES = WORKPLACES.map((name) => ({ name, at: workplace(name) }));
+const PLACES = WORKPLACES.flatMap((name) => workplaces(name).map((at) => ({ name, at })));
 
 const view = createView(canvas, overhead);
 const touch = createTouch(canvas, find('stick'), find('knob'));
@@ -93,6 +93,8 @@ const moving = (): Moving => ({
   feedwaterValve: wheelTurn('feedwaterValve', plant),
   isolationValve: wheelTurn('isolationValve', plant),
   outOfStep: dialNeedle(plant, turbineHall.matchDial.fromSpeed),
+  boilerDrain: wheelTurn('boilerDrain', plant),
+  drumLevel: readPlant(plant).drumLevel,
 });
 let movingBefore = moving();
 let alarms = NO_ALARMS;
@@ -232,6 +234,8 @@ function frame(now: number): void {
     feedwaterValve: between(movingBefore.feedwaterValve, newest.feedwaterValve - movingBefore.feedwaterValve),
     isolationValve: between(movingBefore.isolationValve, newest.isolationValve - movingBefore.isolationValve),
     outOfStep: between(movingBefore.outOfStep, turned - Math.round(turned)),
+    boilerDrain: between(movingBefore.boilerDrain, newest.boilerDrain - movingBefore.boilerDrain),
+    drumLevel: between(movingBefore.drumLevel, newest.drumLevel - movingBefore.drumLevel),
   };
 
   reached = inReach();
@@ -259,4 +263,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });

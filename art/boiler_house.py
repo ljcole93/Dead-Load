@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from parts import CASING, CHIPS, DARK, EAST, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, dial, flange, hatch, make_room, wheel
+from parts import CASING, CHIPS, DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, dial, flange, hatch, make_room, wheel
 from shapes import Model
 
 
@@ -146,13 +146,8 @@ def level_gauge(name, w, h, d, bottom=0):
     m.box((-0.13, 0, -0.16), (0.13, 0.02, 0.16), STEEL)
     m.tube([(-0.02, 0.02, 0), (-0.02, 0.72, 0)], 0.032, STEEL, sides=8, caps=False)
     m.box((-0.1, 0.62, -0.235), (0.08, 1.09, 0.235), MOTOR, bevel=0.02)
+    # The game puts the face and its needle on this, as the needle moves.
     m.tube([(0.08, 0.855, 0), (0.115, 0.855, 0)], 0.205, DARK, sides=24)
-    face = []
-    for i in range(24):
-        a = 2 * math.pi * i / 24
-        face.append((math.cos(a), math.sin(a)))
-    # Seen from the east, south is on the left.
-    m.face([(0.117, 0.855 + b * 0.185, -a * 0.185) for a, b in face], (1, 1, 1), 'dial', uvs=[(0.5 + a / 2, 0.5 + b / 2) for a, b in face])
     m.tube([(-0.02, 0.1, 0.09), (-0.06, 0.4, 0.09), (-0.06, 0.66, 0.09)], 0.012, WORN, sides=6, caps=False)
     m.tube([(-0.02, 0.1, -0.09), (-0.06, 0.4, -0.09), (-0.06, 0.66, -0.09)], 0.012, WORN, sides=6, caps=False)
     return m
@@ -167,11 +162,8 @@ def sight_glass(name, w, h, d, bottom=0):
         m.tube([(-0.1, y, 0), (0.06, y, 0)], 0.026, STEEL, sides=8)
         m.box((0.02, y - 0.045, -0.045), (0.11, y + 0.045, 0.045), WORN, bevel=0.012)
         wheel(m, (0.065, y, 0.125), SOUTH, 0.05)
+    # The glass itself is drawn by the game, with the water standing in it.
     m.box((0.04, 0.345, -0.032), (0.09, 0.955, 0.032), DARK, bevel=0.008)
-    m.box((0.05, 0.38, 0.032), (0.08, 0.66, 0.036), (0.42, 0.55, 0.56))
-    m.box((0.05, 0.66, 0.032), (0.08, 0.92, 0.036), (0.75, 0.78, 0.76))
-    m.box((0.05, 0.38, -0.036), (0.08, 0.66, -0.032), (0.42, 0.55, 0.56))
-    m.box((0.05, 0.66, -0.036), (0.08, 0.92, -0.032), (0.75, 0.78, 0.76))
     return m
 
 
@@ -495,6 +487,20 @@ def chemical_feed(name, w, h, d, bottom=0):
     return m
 
 
+def drain_wheel(name):
+    """The wheel of the boiler drain, pale like the other wheels to turn. It turns about its own z, so it is made about its middle."""
+    m = Model(name)
+    r = 0.2
+    m.tube([(math.cos(a) * r, math.sin(a) * r, 0) for a in (2 * math.pi * i / 16 for i in range(17))], 0.019, GRIP, sides=6, caps=False)
+    m.tube([(0, 0, -0.04), (0, 0, 0.022)], 0.036, GRIP, sides=8)
+    for i in range(3):
+        a = math.pi / 2 + 2 * math.pi * i / 3
+        m.tube([(0, 0, -0.008), (math.cos(a) * r, math.sin(a) * r, 0)], [0.016, 0.012], GRIP, sides=5, caps=False)
+    # A knob that shows how far it has gone.
+    m.tube([(0, r, 0.01), (0, r, 0.045)], 0.022, DARK, sides=8)
+    return m
+
+
 def lamp(name):
     """A caged bulkhead lamp. It hangs on a wall behind it, to the west."""
     m = Model(name)
@@ -530,4 +536,4 @@ MAKERS = {
 
 
 if __name__ == '__main__':
-    make_room('Boiler house', MAKERS, 'boiler-house.glb', {'Lamp': lamp})
+    make_room('Boiler house', MAKERS, 'boiler-house.glb', {'Lamp': lamp, 'Drain wheel': drain_wheel})

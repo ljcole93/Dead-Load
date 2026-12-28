@@ -247,7 +247,7 @@ Starting numbers, to be tuned:
 - **Done when:** you can go from cold to powering the town, a badly timed breaker
   trips the turbine, and behavior 48 passes.
 
-### 13. Boiler house
+### 13. Boiler house (done)
 - Check: phone.
 - Stopping a feeder, clearing a chute, resetting a fan, and reading the sight
   glass and drum gauges.
@@ -255,6 +255,15 @@ Starting numbers, to be tuned:
   a cold boiler can't be taken out again.
 - **Done when:** you can fix the chute and fan casualties by hand and drain an
   overfilled drum, and behavior 47 passes.
+- The working drain is the north one, by the blowdown tank: the valve nearer the
+  tank in the pair lost its chain and has a wheel that turns.
+- A chute is cleared from the feeder under it, which stands between the chute and
+  anyone on the walkway. A feeder turning with no fuel says so.
+- Fans and feeders can also be started by hand once put right.
+- The sight glass and drum gauges move in both looks, and never get too dark to
+  read. Standing at one also says the level.
+- The drain passes twice a full feedwater flow, so it beats the pumps, and takes
+  the drum from normal to the low trip in about half a minute.
 
 ### 14. Signs you can see
 - Check: phone.
