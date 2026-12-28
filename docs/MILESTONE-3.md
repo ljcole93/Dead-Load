@@ -139,7 +139,7 @@ Starting numbers, to be tuned:
 - **Done when:** you can read every gauge at arm's length and see swell and
   shrink happen, and behaviors 39 and 40 pass.
 
-### 9. Running the plant
+### 9. Running the plant (done)
 - Check: phone.
 - Fuel, air, feedwater and load, plus pumps, fans, feeders, purge, light and
   trip buttons. A refused step shows its reason.

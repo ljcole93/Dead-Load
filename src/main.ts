@@ -6,6 +6,7 @@ import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
 import { readPlant, stepPlant } from './sim/plant.ts';
 import { SHUT_VALVE, startTurning, stepValve, stopTurning, valvePosition } from './sim/valve.ts';
 import { createBoard } from './ui/board.ts';
+import { press } from './ui/boardActions.ts';
 import { createFrameCounter, createLookSwitches, createSliders, createStaminaBar, createUseButton, createValveGauge, setUpFullScreen, setUpTestMenu } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createHandheld } from './ui/handheld.ts';
@@ -71,7 +72,19 @@ let atBoard = false;
 /** Ticks until the gauges are read again. */
 let untilSample = 0;
 const showHandheld = createHandheld(find('handheld'));
-const board = createBoard(find('board'), find('fps'), () => (alarms = acknowledge(alarms)), leaveBoard);
+const board = createBoard(find('board'), find('fps'), {
+  press(what) {
+    const { plant: after, reason } = press(plant, what);
+    plant = after;
+    board.show(readPlant(plant), alarms);
+    return reason;
+  },
+  acknowledge() {
+    alarms = acknowledge(alarms);
+    board.show(readPlant(plant), alarms);
+  },
+  leave: leaveBoard,
+});
 createTestPlant(find('testPlant'), (action) => (plant = action(plant)));
 
 function openBoard(): void {
@@ -114,7 +127,7 @@ function inReach(): Usable | undefined {
 function useLabel(): string | undefined {
   if (reachable === undefined) return undefined;
   if (reachable === 'valve') return valve.opening ? 'Open valve' : 'Close valve';
-  if (reachable === 'board') return 'Read board';
+  if (reachable === 'board') return 'Use board';
   return doors[reachable]!.open ? 'Shut door' : 'Open door';
 }
 let last = performance.now();
