@@ -4,6 +4,7 @@
 // that every button is big enough to press and its words fit.
 import type { Page } from 'playwright-core';
 import data from '../src/data/board.json' with { type: 'json' };
+import { FULL, type Stage } from './stage.ts';
 
 /** Phone screens held sideways, the last being the one most pictures are taken at. */
 export const SIZES = [[640, 360], [667, 375], [780, 360], [844, 390]] as const;
@@ -42,13 +43,21 @@ const badFits = (page: Page): Promise<string[]> =>
     return found;
   }, SMALLEST_BUTTON);
 
-export async function workBoard(page: Page, errors: string[]): Promise<void> {
-  const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap();
+/** Gives back what it did, in words. */
+export async function workBoard(stage: Stage, errors: string[]): Promise<string> {
+  const { page, play: wait } = stage;
+  const tap = async (name: string): Promise<void> => {
+    await page.getByRole('button', { name, exact: true }).tap();
+    await stage.pictures(1);
+  };
   /** A button on the machines page, by the words on it. */
   const button = (words: string) => page.locator('#board button.switch', { hasText: words });
+  const press = async (words: string): Promise<void> => {
+    await button(words).tap();
+    await stage.pictures(1);
+  };
   const notice = page.locator('#board .notice');
-  const wait = (seconds: number) => page.waitForTimeout(seconds * 1000);
-  const shot = (name: string) => page.screenshot({ path: `shots/board-${name}.png` });
+  const shot = (name: string) => stage.picture(`board-${name}`);
   const percent = async (panel: string, label: string): Promise<number> => {
     const text = await page.locator(`#board .${panel}`, { has: page.getByText(label, { exact: true }) }).locator('.value').textContent();
     return parseInt(text ?? '', 10);
@@ -58,25 +67,24 @@ export async function workBoard(page: Page, errors: string[]): Promise<void> {
   };
   /** Waits for words on a button, or gives up and says so. */
   async function expectWords(words: string, seconds: number): Promise<void> {
-    await button(words)
-      .waitFor({ timeout: seconds * 1000 })
-      .catch(() => errors.push(`No machine button said "${words}" within ${seconds} seconds`));
+    if (!(await stage.until(() => button(words).isVisible(), seconds))) errors.push(`No machine button said "${words}" within ${seconds} seconds`);
   }
 
   await tap('Use board');
   for (const [width, height] of SIZES) {
-    await page.setViewportSize({ width, height });
+    await stage.resize(width, height);
     for (const name of PAGES) {
       await tap(name);
       for (const problem of await badFits(page)) errors.push(`On a screen ${width} by ${height}: ${problem}`);
     }
   }
+  await stage.resize(FULL.width, FULL.height);
   await wait(1);
 
   // Hold a button down, then slide off it before lifting.
   await tap('Controls');
   const more = (await page.getByRole('button', { name: 'More load', exact: true }).boundingBox())!;
-  const thumb = await page.context().newCDPSession(page);
+  const thumb = stage.thumbs;
   const [x, y] = [more.x + more.width / 2, more.y + more.height / 2];
   const start = await percent('setting', 'Load');
   await thumb.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x, y }] });
@@ -90,17 +98,17 @@ export async function workBoard(page: Page, errors: string[]): Promise<void> {
   await tap('More feedwater');
   const auto = page.getByRole('button', { name: 'Automatic feedwater', exact: true });
   expectThat((await auto.getAttribute('aria-pressed')) === 'false', 'Working the feedwater by hand left the automatic control on');
-  await auto.tap();
+  await tap('Automatic feedwater');
   expectThat((await auto.getAttribute('aria-pressed')) === 'true', 'The automatic control did not take the feedwater');
   await shot('controls');
   for (let load = held; load > start; load -= 5) await tap('Less load');
 
   // Refused, then stopped short of a trip.
   await tap('Machines');
-  await button('Light fire').tap();
+  await press('Light fire');
   expectThat((await notice.textContent()) === 'The fire is already lit.' && (await notice.isVisible()), 'The refused step gave no reason');
   await shot('refused');
-  await button('Trip boiler').tap();
+  await press('Trip boiler');
   expectThat(await button('Press again to trip').isVisible(), 'Tripping the boiler did not ask first');
   expectThat(!(await notice.isVisible()), 'The reason for the last refusal was still up');
   await shot('asks');
@@ -108,27 +116,27 @@ export async function workBoard(page: Page, errors: string[]): Promise<void> {
   expectThat(await button('Trip boiler').isVisible(), 'One press tripped the boiler, or it went on asking');
 
   // Trip it for real and light it again.
-  await button('Trip boiler').tap();
-  await button('Press again to trip').tap();
+  await press('Trip boiler');
+  await press('Press again to trip');
   await expectWords('Reset boiler', 2);
   await wait(1);
   expectThat(await page.locator('#board .tab.lit.sounding', { hasText: 'Alarms' }).isVisible(), 'The alarms button did not flash for the trip');
   await shot('boiler-trip');
-  await button('Reset boiler').tap();
-  await button('Light fire').tap();
+  await press('Reset boiler');
+  await press('Light fire');
   expectThat((await notice.textContent())!.includes('purge'), 'The fire could be lit with no purge');
-  await button('Purge').tap();
+  await press('Purge');
   await tap('Controls');
   for (let i = 0; i < 10; i++) await tap('More fuel');
   await tap('Machines');
   await expectWords('Done', 20);
-  await button('Light fire').tap();
-  await button('Feeder A').tap();
-  await button('Feeder B').tap();
+  await press('Light fire');
+  await press('Feeder A');
+  await press('Feeder B');
   await expectWords('Lit', 2);
   await wait(12);
   const furnace = await percent('gauge', 'Furnace');
   expectThat(furnace > 30, `The furnace only reached ${furnace}% after it was relit`);
   await shot('relit');
-  console.log(`Held the load up from ${start}% to ${held}%, was refused, tripped the boiler and relit it to ${furnace}% from the board.`);
+  return `Held the load up from ${start}% to ${held}%, was refused, tripped the boiler and relit it to ${furnace}% from the board.`;
 }
