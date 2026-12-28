@@ -171,11 +171,12 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, { press, ac
     make(tile, 'b', 'first', 'First');
     return { alarm, tile };
   });
-  onPress(make(panel, 'button', 'press', 'Acknowledge'), acknowledge);
-  const town = make(alarmPage, 'div', 'panel town');
+  const foot = make(alarmPage, 'div', 'foot');
+  const town = make(foot, 'div', 'panel town');
   make(town, 'span', 'label', 'To the town');
   const townPower = make(town, 'b', 'value', DEAD);
   const sent = make(town, 'span', 'label', '');
+  onPress(make(foot, 'button', 'press', 'Acknowledge'), acknowledge);
 
   const controlPage = make(side, 'div', 'page');
   const showControls = createControls(controlPage, work);

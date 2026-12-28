@@ -48,7 +48,7 @@ test('each limit comes before the one behind it', () => {
 
 describe('each casualty raises an alarm', () => {
   const casualties: [Equipment, Alarm][] = [
-    ['feedPumpA', 'drumLevelOffNormal'],
+    ['feedPumpA', 'feedPumpTripped'],
     ['feedwaterValve', 'drumLevelOffNormal'],
     ['chuteA', 'fuelNotReachingFurnace'],
     ['airFan', 'boilerTrip'],
@@ -100,7 +100,7 @@ test('the mark stays on the first of two trips until both are reset', () => {
 test('the newest alarm is the last to come on', () => {
   expect(newestAlarm(NO_ALARMS)).toBeUndefined();
   const falling = run(breakDown(automatic(0.6), 'feedPumpA'), 70);
-  expect(names(falling.alarms)).toEqual(['drumLevelOffNormal', 'drumLevelCritical']);
+  expect(names(falling.alarms)).toEqual(['feedPumpTripped', 'drumLevelOffNormal', 'drumLevelCritical']);
   expect(newestAlarm(falling.alarms)).toBe('drumLevelCritical');
 });
 
