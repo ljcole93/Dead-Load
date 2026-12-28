@@ -60,7 +60,7 @@ const STEP_RISE = 0.2;
 const cut = (metres: number) => Math.max(1, Math.round(metres / FINE));
 
 /** Gives a shape one color, with nothing closed in unless it says so. */
-function tinted(shape: BufferGeometry, tint: Tint, shut: (y: number) => number = () => 1): BufferGeometry {
+export function tinted(shape: BufferGeometry, tint: Tint, shut: (y: number) => number = () => 1): BufferGeometry {
   const at = shape.getAttribute('position');
   const colors = new Float32Array(at.count * 4);
   for (let i = 0; i < at.count; i++) colors.set([tint[0]!, tint[1]!, tint[2]!, shut(at.getY(i))], i * 4);
@@ -68,7 +68,7 @@ function tinted(shape: BufferGeometry, tint: Tint, shut: (y: number) => number =
 }
 
 /** Lays a texture straight on in metres, from whichever way each corner faces most. */
-function laid(shape: BufferGeometry): BufferGeometry {
+export function laid(shape: BufferGeometry): BufferGeometry {
   const at = shape.getAttribute('position');
   const normal = shape.getAttribute('normal');
   const uv = shape.getAttribute('uv');
@@ -81,7 +81,7 @@ function laid(shape: BufferGeometry): BufferGeometry {
   return shape;
 }
 
-function block(minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number, tint: Tint, fine = true): BufferGeometry {
+export function block(minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number, tint: Tint, fine = true): BufferGeometry {
   const [w, h, d] = [maxX - minX, maxY - minY, maxZ - minZ];
   const middle = [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2] as const;
   const shape = fine ? new BoxGeometry(w, h, d, cut(w), cut(h), cut(d)) : new BoxGeometry(w, h, d);
@@ -91,12 +91,12 @@ function block(minX: number, maxX: number, minY: number, maxY: number, minZ: num
 }
 
 /** Takes away the sides of a plain box that can never be seen: 0 and 1 are its ends in x, 2 and 3 its top and bottom, 4 and 5 its ends in z. */
-function without(box: BufferGeometry, ...sides: number[]): BufferGeometry {
+export function without(box: BufferGeometry, ...sides: number[]): BufferGeometry {
   return box.setIndex([...box.index!.array].filter((_, i) => !sides.includes(Math.floor(i / 6))));
 }
 
 /** A round bar or pipe between two points. A fine one is cut up for the light, with a simpler shape to cast its shadow. */
-function bar(from: Vector3, to: Vector3, radius: number, tint: Tint, sides = 6, fine = true): BufferGeometry {
+export function bar(from: Vector3, to: Vector3, radius: number, tint: Tint, sides = 6, fine = true): BufferGeometry {
   const run = to.clone().sub(from);
   const turned = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), run.clone().normalize());
   const round = (around: number, cuts: number) =>
@@ -107,7 +107,7 @@ function bar(from: Vector3, to: Vector3, radius: number, tint: Tint, sides = 6, 
 }
 
 /** A soft dark edge round the foot of something: solid at the inside, nothing at the outside. */
-function skirt(r: Rect, y: number, reach: number, dark: number): BufferGeometry {
+export function skirt(r: Rect, y: number, reach: number, dark: number): BufferGeometry {
   const inner: [number, number][] = [[r.minX, r.minZ], [r.maxX, r.minZ], [r.maxX, r.maxZ], [r.minX, r.maxZ]];
   const outer: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z], i) => [inner[i]![0] + x! * reach, inner[i]![1] + z! * reach]);
   const points: number[] = [];
@@ -133,7 +133,7 @@ function skirt(r: Rect, y: number, reach: number, dark: number): BufferGeometry 
 }
 
 /** The dark that gathers where a wall meets the floor, on both of them. */
-function corner(from: [number, number], to: [number, number], out: [number, number], reach: number, dark: number): BufferGeometry {
+export function corner(from: [number, number], to: [number, number], out: [number, number], reach: number, dark: number): BufferGeometry {
   const points: number[] = [];
   const colors: number[] = [];
   const put = (p: [number, number], away: number, up: number, alpha: number) => {
@@ -152,7 +152,7 @@ function corner(from: [number, number], to: [number, number], out: [number, numb
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3)).setAttribute('color', new Float32BufferAttribute(colors, 4));
 }
 
-async function texture(file: string, metres: number, color = false): Promise<Texture> {
+export async function texture(file: string, metres: number, color = false): Promise<Texture> {
   const map = await new TextureLoader().loadAsync(file);
   map.wrapS = map.wrapT = RepeatWrapping;
   map.repeat.set(1 / metres, 1 / metres);
@@ -577,26 +577,10 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
 
   // The machines, each standing in the box the map gives it.
   const { boxCasters } = plan;
-  /** The pieces of a model, one for each thing it is painted with. */
-  function pieces(name: string, from: Object3D = model.scene): { kind: string; shape: BufferGeometry }[] {
-    const found = from.getObjectByName(modelName.inScene(name));
-    if (!found) throw new Error(`No model called ${name}`);
-    found.updateMatrixWorld(true);
-    const list: { kind: string; shape: BufferGeometry }[] = [];
-    found.traverse((part) => {
-      if (!(part instanceof Mesh)) return;
-      const shape = (part.geometry as BufferGeometry).clone().applyMatrix4(part.matrixWorld);
-      const color = shape.getAttribute('color');
-      const plain = new Float32Array(color.count * 4);
-      for (let i = 0; i < color.count; i++) plain.set([color.getX(i), color.getY(i), color.getZ(i), color.getW(i)], i * 4);
-      list.push({ kind: (part.material as Material).name, shape: shape.setAttribute('color', new Float32BufferAttribute(plain, 4)) });
-    });
-    return list;
-  }
   function place(name: string, where: Matrix4, shades = true, from?: Object3D, leaveOut?: string): void {
     // Small fittings are left out of the shadows, where they'd never be missed.
     const boxed = boxCasters[name.split(' ')[0]!] !== undefined;
-    for (const { kind, shape } of pieces(name, from)) {
+    for (const { kind, shape } of pieces(name, from ?? model.scene)) {
       if (kind === leaveOut) continue;
       put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape.applyMatrix4(where));
     }
@@ -708,9 +692,9 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   group.add(soot);
 
   /** A wheel that turns, with its axle's end at the spot, facing this way. */
-  function turner(model: string, x: number, height: number, z: number, way: number, shades = true): Mesh {
+  function turner(name: string, x: number, height: number, z: number, way: number, shades = true): Mesh {
     // Lit where it will stand, then brought back to its axle to spin.
-    const shape = room.store(mergeGeometries(pieces(model).map((p) => plain(p.shape))).rotateY(way).translate(x, height, z));
+    const shape = room.store(mergeGeometries(pieces(name, model.scene).map((p) => plain(p.shape))).rotateY(way).translate(x, height, z));
     shape.translate(-x, -height, -z).rotateY(-way);
     const mesh = new Mesh(shape, paints.paint);
     if (shades) casts(mesh);
@@ -756,7 +740,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
 }
 
 /** Loose triangles holding only what every shape here has, so that they can be joined. */
-function plain(shape: BufferGeometry): BufferGeometry {
+export function plain(shape: BufferGeometry): BufferGeometry {
   const flat = shape.index ? shape.toNonIndexed() : shape;
   const out = new BufferGeometry();
   for (const name of ['position', 'normal', 'uv', 'color']) out.setAttribute(name, flat.getAttribute(name));
@@ -770,4 +754,21 @@ export function blob(radius: number, dark: number): BufferGeometry {
   const colors: number[] = [];
   for (let i = 0; i < at.count; i++) colors.push(0, 0, 0, i === 0 ? dark : 0);
   return shape.setAttribute('color', new Float32BufferAttribute(colors, 4));
+}
+
+/** The pieces of a model, one for each thing it is painted with. */
+export function pieces(name: string, from: Object3D): { kind: string; shape: BufferGeometry }[] {
+  const found = from.getObjectByName(modelName.inScene(name));
+  if (!found) throw new Error(`No model called ${name}`);
+  found.updateMatrixWorld(true);
+  const list: { kind: string; shape: BufferGeometry }[] = [];
+  found.traverse((part) => {
+    if (!(part instanceof Mesh)) return;
+    const shape = (part.geometry as BufferGeometry).clone().applyMatrix4(part.matrixWorld);
+    const color = shape.getAttribute('color');
+    const plain = new Float32Array(color.count * 4);
+    for (let i = 0; i < color.count; i++) plain.set([color.getX(i), color.getY(i), color.getZ(i), color.getW(i)], i * 4);
+    list.push({ kind: (part.material as Material).name, shape: shape.setAttribute('color', new Float32BufferAttribute(plain, 4)) });
+  });
+  return list;
 }

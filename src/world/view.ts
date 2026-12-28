@@ -52,7 +52,7 @@ import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { type Burning, type Point, lightParts, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
 import { ductLengths, fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
-import { HALLS, deckHall, doorRoom, hallAt, pipeHall, redrawn, roomLamp } from './rooms.ts';
+import { HALLS, deckHall, doorRoom, hallAt, outdoors, pipeHall, redrawn, roomLamp } from './rooms.ts';
 import { casts } from './shadows.ts';
 import type { Left } from './sight.ts';
 import type { Walker } from './walker.ts';
@@ -351,9 +351,14 @@ function signBoard(text: string, exit: boolean): { paint: MeshBasicMaterial; wid
 
 /** Signs that say the same thing are drawn together. */
 function signs(light: (shape: BufferGeometry, at: Point, normal: Point) => void): Mesh[] {
+  // Those out of doors are kept apart, so that the rest can be left out from the yards.
   const wording = new Map<string, (typeof SIGNS)[number][]>();
-  for (const sign of SIGNS) wording.set(sign.text, [...(wording.get(sign.text) ?? []), sign]);
-  return [...wording].map(([text, same]) => {
+  for (const sign of SIGNS) {
+    const key = `${outdoors(sign.x + sign.out.x * 0.1, sign.z + sign.out.z * 0.1)} ${sign.text}`;
+    wording.set(key, [...(wording.get(key) ?? []), sign]);
+  }
+  return [...wording.values()].map((same) => {
+    const { text } = same[0]!;
     const { paint, width } = signBoard(text, same[0]!.exit);
     const boards = same.map(({ x, y, z, out }) => {
       const board = new PlaneGeometry(width, SIGN.height).rotateY(Math.atan2(out.x, out.z));
@@ -477,21 +482,26 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     if (list) list.push(shape);
     else patches.set(at, [shape]);
   };
-  /** What the new look hides, because it draws its own. */
+  /** What the new look hides, because it draws its own: the rooms, and all that is out of doors. */
   const plain: Object3D[] = [];
   const PLAIN = 'plain ';
-  /** Walls and roofs, which the new look covers on the inside but not yet on the outside. */
-  const shell: Object3D[] = [];
-  const SHELL = 'shell ';
   /** Signs, which both looks share. */
   const posted: Object3D[] = [];
   function keep(kind: string | Color, outline: boolean, hides: boolean, ...shapes: BufferGeometry[]): void {
     for (const shape of shapes) {
       // The walls and roofs show from afar together, so they go in bigger pieces.
-      const at = hides ? PLAIN + patch(shape) : kind === 'wall' || kind === 'roof' ? SHELL + patch(shape, light.chunkMetres * 3) : patch(shape);
+      // The new look covers them inside and out, and draws all that is out of doors.
+      const shell = kind === 'wall' || kind === 'roof';
+      const at = (hides || shell || outside(shape) ? PLAIN : '') + patch(shape, shell ? light.chunkMetres * 3 : undefined);
       if (outline) into(outlines, at, new EdgesGeometry(shape));
       into(still, at, bake(shape, typeof kind === 'string' ? (COLORS[kind] ?? COLORS['box']!) : kind));
     }
+  }
+  /** True for a shape that stands out of doors. */
+  function outside(shape: BufferGeometry): boolean {
+    shape.computeBoundingBox();
+    const { min, max } = shape.boundingBox!;
+    return outdoors((min.x + max.x) / 2, (min.z + max.z) / 2);
   }
   /** Something that moves, or that is kept on its own. */
   function add(shape: BufferGeometry, color: number, outline = false): Mesh {
@@ -509,7 +519,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         const [w, d] = [Math.min(size, r.maxX - x), Math.min(size, r.maxZ - z)];
         const flat = new PlaneGeometry(w, d, parts(w), parts(d)).rotateX(-Math.PI / 2);
         flat.translate(x + w / 2, y, z + d / 2);
-        into(still, (hides ? PLAIN : '') + patch(flat), bake(flat, color));
+        into(still, (hides || outside(flat) ? PLAIN : '') + patch(flat), bake(flat, color));
       }
     }
   }
@@ -523,7 +533,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     { ...BOUNDS, minX: BOUNDS.maxX, maxX: far.maxX },
   ]) {
     const flat = new PlaneGeometry(side.maxX - side.minX, side.maxZ - side.minZ).rotateX(-Math.PI / 2);
-    add(flat.translate((side.minX + side.maxX) / 2, -0.02, (side.minZ + side.maxZ) / 2), GROUND);
+    plain.push(add(flat.translate((side.minX + side.maxX) / 2, -0.02, (side.minZ + side.maxZ) / 2), GROUND));
   }
   // Concrete under the buildings. The floors of the halls are kept apart from
   // what is round them, as the new look hides them.
@@ -535,10 +545,11 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     }
     for (const part of rest) paint(part, 0, FLOOR);
   }
-  scene.add(new LineSegments(floorLines(false), edge));
-  const hiddenLines = new LineSegments(floorLines(true), edge);
-  scene.add(hiddenLines);
-  plain.push(hiddenLines);
+  for (const inRoom of [false, true]) {
+    const lines = new LineSegments(floorLines(inRoom), edge);
+    scene.add(lines);
+    plain.push(lines);
+  }
 
   for (const block of SOLIDS) {
     if (block.kind === 'stair' || block.kind === 'rail' || block.kind === 'valve' || block.kind === 'pipe' || block.kind === 'fence' || block.kind === 'equipment') continue;
@@ -617,13 +628,11 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     const mesh = new Mesh(mergeGeometries(shapes), solid);
     scene.add(mesh);
     if (at.startsWith(PLAIN)) plain.push(mesh);
-    if (at.startsWith(SHELL)) shell.push(mesh);
   }
   for (const [at, shapes] of outlines) {
     const lines = new LineSegments(mergeGeometries(shapes), edge);
     scene.add(lines);
     if (at.startsWith(PLAIN)) plain.push(lines);
-    if (at.startsWith(SHELL)) shell.push(lines);
   }
 
   // Lamps indoors hang on a rod from whatever is over them.
@@ -650,7 +659,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       lit.set(lightAt({ x, y: (bottom + top) / 2, z }, { x: 0, y: 0, z: 1 }), i * 3);
     });
     scene.add(mesh);
-    if (kind.startsWith('room')) plain.push(mesh);
+    if (kind.startsWith('room') || kind === 'fence' || kind === 'gate') plain.push(mesh);
   }
 
   // The lamps themselves, which glow whatever the brightness.
@@ -753,7 +762,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       stays.length = 0;
       for (const thing of old) {
         if (plain.includes(thing) || leaves.includes(thing as Mesh)) continue;
-        stays.push({ thing, box: new Box3().setFromObject(thing), kind: posted.includes(thing) ? 'sign' : shell.includes(thing) ? 'shell' : 'rest' });
+        stays.push({ thing, box: new Box3().setFromObject(thing), kind: posted.includes(thing) ? 'sign' : 'rest' });
       }
       await prepare(made);
       arrived = made;
@@ -923,6 +932,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         doorsBefore = doorsNow;
         stirred = false;
       }
+      if (state === 'new') freshLeaves.forEach((leaf, i) => (leaf.visible = fresh!.doorSeen(i)));
       for (const { thing, box, kind } of stays) thing.visible = state !== 'new' || fresh!.couldShow(box, kind);
       if (overhead) return renderer.render(scene, top);
       if (eye.fov !== fieldOfView) {

@@ -66,6 +66,14 @@ const SPOTS: Record<string, string> = {
   'steam-platform': '6.9,8.2,8,138,14',
   'steam-stair': '14,4,4,125,26',
   'steam-yard': '-15,2,0,-114,26',
+  'gate-door': '47,15,0,90',
+  'fuel-door': '-2,15,0,-90',
+  'gate-yard': '70.5,30,0,55',
+  'fuel-yard': '-15,30,0,-50',
+  'from-gate': '70,15,0,90',
+  'north-strip': '22,-10,0,180',
+  'south-strip': '22,40,0,0',
+  'gate-out': '47,15,0,-90',
 };
 const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.

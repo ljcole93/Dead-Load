@@ -1,6 +1,6 @@
 // Everything the new look adds to the plain station. It is loaded apart from the
 // rest, so that the game can say it is loading, and can still run without it.
-import { Box3, type BufferGeometry, type Frustum, type Material, type Object3D, PMREMGenerator, type Scene, Vector3, type WebGLRenderer } from 'three';
+import { Box3, type BufferGeometry, type Frustum, type Material, Mesh, MeshBasicMaterial, type Object3D, PMREMGenerator, type Scene, Vector3, type WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import boilerModels from '../assets/models/boiler-house.glb?url';
 import electricalModels from '../assets/models/electrical-room.glb?url';
@@ -14,15 +14,17 @@ import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import { buildControlRoom } from './control-room.ts';
 import type { Door, Doorway } from './doors.ts';
+import { cellsOf, IN_WALL, leafSeen, openings, seenThrough } from './doorway.ts';
 import { lightFrom } from './emergency.ts';
 import { buildHall, loadKit } from './hall.ts';
 import { createLamps } from './lamps.ts';
 import { STATION } from './layout.ts';
 import type { Burning } from './light.ts';
-import { doorRoom } from './rooms.ts';
+import { CONTROL_ROOM, HALLS, doorRoom, within } from './rooms.ts';
 import { type Left, type Place, WINDOWS, couldShow, deckHides, inSight } from './sight.ts';
 import { createSteam } from './steam.ts';
 import type { Walker } from './walker.ts';
+import { buildYards } from './yards.ts';
 import { buildZombies } from './zombies.ts';
 
 export interface NewLook {
@@ -40,6 +42,8 @@ export interface NewLook {
   door(door: Doorway): { shape: BufferGeometry; paint: Material } | undefined;
   /** True if something left from the plain look could be in view from where the player stands. */
   couldShow(box: Box3, kind: Left): boolean;
+  /** True if a door has something in sight on one side of it. */
+  doorSeen(door: number): boolean;
   /** Blows steam from the safety valves, by how far they have lifted: 0 is shut and 1 is wide open. */
   lift(lifted: number): void;
   /** How many puffs of steam are in the air. */
@@ -75,9 +79,11 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
     buildHall('turbine', turbineHall, turbineModels, kit, lamps),
   ]);
   const halls = { boiler, pump, electrical, turbine };
+  // After the rooms, so that a lamp is shared with a room before a yard.
+  const yards = await buildYards(kit, lamps);
   const rooms = Object.entries({ control, ...halls }) as [Place, { group: Object3D }][];
   const dead = await buildZombies(lamps, boiler.room);
-  const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside])];
+  const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside]), yards.group, yards.tall];
   scene.add(lamps.group, ...parts, dead.group);
   const steam = createSteam(lamps);
   scene.add(steam.group);
@@ -85,7 +91,16 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const handwheel = Object.values(halls).find((hall) => hall.handwheel)?.handwheel;
   const drainWheels = Object.values(halls).flatMap((hall) => hall.drainWheels);
   // Three.js does this by the ball round each part, which for ones this long is nearly always in view.
-  const still = Object.values(halls).flatMap((hall) => hall.still.map((part) => ({ part, box: new Box3().setFromObject(part) })));
+  const still = [...Object.values(halls), yards].flatMap((hall) => hall.still.map((part) => ({ part, box: new Box3().setFromObject(part) })));
+  // Each room's surfaces, sorted so that only what shows through its doorways need be drawn from outside it.
+  const sorted = rooms.map(([name, { group }]) => ({
+    name,
+    box: name === 'control' ? CONTROL_ROOM : HALLS[name as keyof typeof HALLS],
+    parts: (name === 'control' ? group.children : halls[name as keyof typeof HALLS].still.filter((part) => part.parent === group))
+      .filter((part): part is Mesh<BufferGeometry> => part instanceof Mesh && !(part.material instanceof MeshBasicMaterial))
+      .map((part) => cellsOf(part, name)),
+  }));
+  let shut: readonly Door[] = [];
   let walking = false;
   let seen: ReadonlySet<Place> = new Set();
   /** What is in sight without looking through the control room's windows. */
@@ -101,6 +116,7 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       dead.group.visible = walking;
     },
     update(walker, seconds, doors, stirred) {
+      shut = doors;
       seen = inSight(walker, doors);
       near = inSight(walker, doors, false);
       Object.assign(eye, { x: walker.x, y: walker.y + player.eyeHeight, z: walker.z });
@@ -124,10 +140,20 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
     lift: (lifted) => steam.lift(lifted),
     puffs: () => steam.count(),
     couldShow: (box, kind) => couldShow(seen, box, kind),
+    doorSeen: (door) => leafSeen(seen, eye, door, shut),
     trim(view) {
       const glass = windows.some(({ hole, box }) => view.intersectsBox(box) && !deckHides(eye, hole));
       for (const [name, { group }] of rooms) group.visible = near.has(name) || (seen.has(name) && glass);
       dead.group.visible = walking && boiler.group.visible;
+      for (const { name, box, parts } of sorted) {
+        const inside = within(box, eye.x, eye.y, eye.z, IN_WALL);
+        if (!(name === 'control' ? control : halls[name as keyof typeof halls]).group.visible) continue;
+        const test = inside ? undefined : seenThrough(eye, name, openings(name, shut));
+        for (const part of parts) part.show(test);
+      }
+      yards.group.visible = seen.has('open');
+      // The boiler house has no roof.
+      yards.tall.visible = seen.has('open') || seen.has('boiler');
       for (const { part, box } of still) part.visible = view.intersectsBox(box);
     },
     burn: (burning) => lamps.burn(burning),
