@@ -36,10 +36,10 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import jobs from '../data/jobs.json' with { type: 'json' };
 import light from '../data/light.json' with { type: 'json' };
 import pipeData from '../data/pipes.json' with { type: 'json' };
 import sky from '../data/sky.json' with { type: 'json' };
-import valve from '../data/valve.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
@@ -59,6 +59,8 @@ const STEP_RISE = 0.2;
 // How far a railing's posts stand out past its rails. Faces in the same place
 // flicker as the player moves.
 const POST_PROUD = 0.015;
+// How far the valve's wheel turns before its shadow is worked out again.
+const WHEEL_SHADOW = Math.PI / 60;
 const FLOOR = 0x4a4e52;
 const GROUND = 0x4b4f41;
 const SKY = 0x0b1020;
@@ -607,6 +609,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   let shown = '';
   let power = 1;
   let stirred = false;
+  /** How far round the wheel was when its shadow was last worked out. */
+  let shadowed = 0;
   const freshLeaves: Mesh[] = [];
   // Plain things that stay in the new look, left out while they can't be seen.
   const stays: { thing: Object3D; box: Box3; sign: boolean }[] = [];
@@ -762,8 +766,9 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         [fresh, arrived] = [arrived, undefined];
       }
       // Anticlockwise to open, as seen from in front.
-      const angle = valveOpen * valve.wheelTurns * Math.PI * 2;
-      if (angle !== wheel.rotation.z) stirred = true;
+      const angle = valveOpen * jobs.wheelTurns * Math.PI * 2;
+      // The plant keeps nudging it, and working out shadows again for that would never stop.
+      if (Math.abs(angle - shadowed) > WHEEL_SHADOW) [shadowed, stirred] = [angle, true];
       wheel.rotation.z = angle;
       DOORS.forEach((doorway, i) => {
         const amount = doors[i]?.amount ?? 0;

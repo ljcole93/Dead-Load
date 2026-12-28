@@ -164,40 +164,54 @@ body {
   background: var(--line);
 }
 
-#valve {
+#job {
   bottom: calc(env(safe-area-inset-bottom) + 40px);
   left: 50%;
   translate: -50% 0;
-  width: min(220px, 40vw);
+  width: min(240px, 30vw);
   padding: 6px 10px 8px;
   text-align: center;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
-#valve .track {
+#job .track {
+  position: relative;
   height: 6px;
   margin-top: 4px;
   background: var(--line);
   border-radius: 3px;
 }
 
-#valveFill {
-  height: 100%;
+#job .fill {
   border-radius: 3px;
-  background: var(--text);
 }
 
+/* From the bottom up, so the first is always in the same place. */
 #use {
+  position: fixed;
   right: calc(env(safe-area-inset-right) + 32px);
   bottom: calc(env(safe-area-inset-bottom) + 72px);
-  min-width: 120px;
-  min-height: 64px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+}
+
+.use {
+  min-width: 132px;
+  min-height: 60px;
   padding: 0 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
   color: inherit;
   font: inherit;
   font-size: 1.125rem;
   touch-action: none;
+}
+
+.use:active {
+  background: var(--line);
 }
 
 #stick {
@@ -615,6 +629,7 @@ body {
 /* At the board only the board is on screen, with the test menu's plant buttons
    over the alarms if they were left open. */
 body.atBoard > .hud,
+body.atBoard #use,
 body.atBoard #sliders {
   visibility: hidden;
 }
@@ -689,9 +704,12 @@ body.atBoard #testPlant {
 #testMenu[hidden],
 #stick[hidden],
 #stamina[hidden],
-#use[hidden],
-#valve[hidden],
+.use[hidden],
+#job[hidden],
+#job .track[hidden],
+#job .mark[hidden],
 body.overhead .hud,
+body.overhead #use,
 body.overhead #handheld,
 body.overhead #rotate {
   display: none;

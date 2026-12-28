@@ -3,13 +3,14 @@ import boardData from './data/board.json' with { type: 'json' };
 import night from './data/night.json' with { type: 'json' };
 import resolution from './data/resolution.json' with { type: 'json' };
 import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
+import { IDLE, type Job, WORKPLACES, jobNow, jobsAt, letGo, startJob, stepJobs, wheelTurn } from './sim/jobs.ts';
 import { readPlant, stepPlant } from './sim/plant.ts';
-import { SHUT_VALVE, startTurning, stepValve, stopTurning, valvePosition } from './sim/valve.ts';
 import { createBoard } from './ui/board.ts';
 import { press } from './ui/boardActions.ts';
-import { createFrameCounter, createLookSwitches, createSliders, createStaminaBar, createUseButton, createValveGauge, setUpFullScreen, setUpTestMenu } from './ui/controls.ts';
+import { createFrameCounter, createJobPanel, createLookSwitches, createSliders, createStaminaBar, createUseButtons, setUpFullScreen, setUpTestMenu } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createHandheld } from './ui/handheld.ts';
+import { jobLabel, jobText } from './ui/jobText.ts';
 import { createTestPlant, startingPlant } from './ui/testPlant.ts';
 import { createTouch } from './ui/touch.ts';
 import { SHUT, type Door, doorInReach, doorSolids, stepDoor } from './world/doors.ts';
@@ -19,7 +20,7 @@ import { FULL_RESOLUTION, stepResolution } from './world/resolution.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
 import { createView } from './world/view.ts';
 import { type Walker, look, move } from './world/walker.ts';
-import { type Work, keepWorking, startWork } from './world/work.ts';
+import { type Work, keepWorking, startWork, workplace } from './world/work.ts';
 
 const canvas = find<HTMLCanvasElement>('view');
 // Add ?overhead to the address to see the station from above, and &level=4
@@ -27,8 +28,9 @@ const canvas = find<HTMLCanvasElement>('view');
 const query = new URLSearchParams(location.search);
 const overhead = query.has('overhead') ? Number(query.get('level') ?? 0) : undefined;
 document.body.classList.toggle('overhead', overhead !== undefined);
-const { DOORS, DOOR_SECONDS, EQUIPMENT, FLOORS, SOLIDS, START, VALVE } = STATION;
-const BOARD = EQUIPMENT.find((e) => e.name === 'Board')!;
+const { DOORS, DOOR_SECONDS, FLOORS, SOLIDS, START } = STATION;
+const BOARD = workplace('Board');
+const PLACES = WORKPLACES.map((name) => ({ name, at: workplace(name) }));
 
 const view = createView(canvas, overhead);
 const touch = createTouch(canvas, find('stick'), find('knob'));
@@ -56,17 +58,24 @@ const looks = createLookSwitches(query.has('new'), query.has('zombies'));
 if (query.has('dark')) view.power(0);
 let stamina = FULL_STAMINA;
 let doors: Door[] = DOORS.map(() => SHUT);
-/** What the Use button would work: a door by its number, the valve or the board. */
-type Usable = number | 'valve' | 'board';
-let reachable: Usable | undefined;
-let valve = SHUT_VALVE;
-let valveBefore = valve;
-/** Set while the player's hands are on the valve. */
+/** Something close enough to use. */
+interface InReach {
+  /** What can be done there, each with its own button. */
+  choices: { label: string; act: () => void }[];
+  /** The machine or valve it is, if there is ever work to do at it. */
+  place?: string;
+}
+let reached: InReach = { choices: [] };
+let hands = IDLE;
+/** Set while the player's hands are on a job. */
 let work: Work | undefined;
+/** Why the plant would not have the last job, said there until this time. */
+let refusal: { place: string; reason: string; until: number } | undefined;
 // The simulation moves in fixed ticks. This is time not yet given to it.
 const TICK = 1 / night.ticksPerSecond;
 let owed = 0;
 let plant = startingPlant();
+let wheelBefore = wheelTurn('feedwaterValve', plant);
 let alarms = NO_ALARMS;
 let atBoard = false;
 /** Ticks until the gauges are read again. */
@@ -99,36 +108,42 @@ function leaveBoard(): void {
   atBoard = false;
   board.close();
 }
-const showValve = createValveGauge(find('valve'), find('valveLabel'), find('valveFill'));
-const showUse = createUseButton(find<HTMLButtonElement>('use'), () => {
-  if (reachable === 'valve') {
-    valve = startTurning(valve);
-    work = startWork(walker, VALVE);
-    reachable = undefined;
-  } else if (reachable === 'board') {
-    openBoard();
-  } else if (reachable !== undefined) {
-    doors = doors.map((door, i) => (i === reachable ? { ...door, open: !door.open } : door));
-  }
-});
+const showJob = createJobPanel(find('job'));
+const showUse = createUseButtons(find('use'), (which) => reached.choices[which]?.act());
 
-/** Whatever the Use button would work, the nearest if there are several. */
-function inReach(): Usable | undefined {
-  const door = doorInReach(walker, DOORS, doors, SOLIDS);
-  let nearest: Usable | undefined = door;
-  let distance = door === undefined ? Infinity : reachTo(walker, DOORS[door]!, SOLIDS)!;
-  for (const [name, at] of [['valve', VALVE], ['board', BOARD]] as const) {
-    const to = reachTo(walker, at, SOLIDS) ?? Infinity;
-    if (to < distance) [nearest, distance] = [name, to];
-  }
-  return nearest;
+function refuse(place: string, reason: string | undefined): void {
+  refusal = reason ? { place, reason, until: performance.now() + boardData.reasonSeconds * 1000 } : undefined;
 }
 
-function useLabel(): string | undefined {
-  if (reachable === undefined) return undefined;
-  if (reachable === 'valve') return valve.opening ? 'Open valve' : 'Close valve';
-  if (reachable === 'board') return 'Use board';
-  return doors[reachable]!.open ? 'Shut door' : 'Open door';
+function begin(job: Job): void {
+  const started = startJob(hands, plant, job);
+  hands = started.hands;
+  if (hands.busy) work = startWork(walker, workplace(job.at));
+  refuse(job.at, started.reason);
+}
+
+/** Whatever is there to use, the nearest if there are several. */
+function inReach(): InReach {
+  if (atBoard) return { choices: [] };
+  const job = jobNow(hands);
+  if (job) return { place: job.at, choices: [{ label: 'Let go', act: () => (hands = letGo(hands)) }] };
+  const near: (InReach & { distance: number | undefined })[] = PLACES.map(({ name, at }) => ({
+    distance: reachTo(walker, at, SOLIDS),
+    place: name,
+    choices: jobsAt(name, plant).map((job) => ({ label: jobLabel(hands, job), act: () => begin(job) })),
+  }));
+  near.push({ distance: reachTo(walker, BOARD, SOLIDS), choices: [{ label: 'Use board', act: openBoard }] });
+  const door = doorInReach(walker, DOORS, doors, SOLIDS);
+  if (door !== undefined) {
+    const { open } = doors[door]!;
+    const act = (): void => {
+      doors = doors.map((d, i) => (i === door ? { ...d, open: !open } : d));
+    };
+    near.push({ distance: reachTo(walker, DOORS[door]!, SOLIDS), choices: [{ label: open ? 'Shut door' : 'Open door', act }] });
+  }
+  const close = near.filter((n) => n.distance !== undefined).sort((a, b) => a.distance! - b.distance!);
+  // A machine with nothing to do at it is still worth a look, but never hides something to use.
+  return close.find((n) => n.choices.length > 0) ?? close[0] ?? { choices: [] };
 }
 let last = performance.now();
 
@@ -162,14 +177,15 @@ function frame(now: number): void {
   doors = doors.map((door) => stepDoor(door, seconds, DOOR_SECONDS));
   const solids = [...SOLIDS, ...doorSolids(DOORS, doors)];
   ({ walker, stamina } = move(walker, stamina, input, settings, seconds, solids, FLOORS));
-  if (work) {
-    work = keepWorking(work, walker, VALVE);
-    if (!work) valve = stopTurning(valve);
-  }
+  const job = jobNow(hands);
+  work = work && job && keepWorking(work, walker, workplace(job.at));
+  if (!work) hands = letGo(hands);
   for (owed += seconds; owed >= TICK; owed -= TICK) {
-    valveBefore = valve;
-    valve = stepValve(valve);
-    plant = stepPlant(plant);
+    wheelBefore = wheelTurn('feedwaterValve', plant);
+    const worked = stepJobs(hands, plant);
+    hands = worked.hands;
+    if (job && worked.reason) refuse(job.at, worked.reason);
+    plant = stepPlant(worked.plant);
     alarms = stepAlarms(alarms, readPlant(plant));
     if (untilSample-- > 0) continue;
     untilSample = night.ticksPerSecond / boardData.samplesPerSecond - 1;
@@ -178,14 +194,14 @@ function frame(now: number): void {
     board.show(now, alarms);
     showHandheld(now, alarms);
   }
-  if (!valve.turning) work = undefined;
   // Drawn between the last two ticks, so the wheel turns smoothly.
-  const was = valvePosition(valveBefore);
-  const open = was + (valvePosition(valve) - was) * (owed / TICK);
+  const open = wheelBefore + (wheelTurn('feedwaterValve', plant) - wheelBefore) * (owed / TICK);
 
-  reachable = work || atBoard ? undefined : inReach();
-  showUse(useLabel());
-  showValve(work || reachable === 'valve' ? open : undefined);
+  reached = inReach();
+  showUse(reached.choices.map((choice) => choice.label));
+  const { place } = reached;
+  const refused = refusal && refusal.place === place && now < refusal.until ? refusal.reason : undefined;
+  showJob(place === undefined ? undefined : jobText(place, hands, plant, refused));
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);
   view.show(looks.newLook, looks.zombies);
@@ -203,4 +219,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: valvePosition(valve), scale: drawn.scale, look: view.look(), ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), scale: drawn.scale, look: view.look(), ...view.counts() }) });

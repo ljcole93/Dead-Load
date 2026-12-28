@@ -80,7 +80,7 @@ milestone 5.
   limits it and comes back when you ease off. You can't sprint while working on
   equipment. From milestone 4, sprinting makes noise that draws the dead.
 - Tap to start a hands-on job. You can look around while you work. Walking away
-  stops it partway, and you can pick it up again later.
+  or tapping Let go stops it partway, and you can pick it up again later.
 - Machines give signs you can see and hear: steam, smoke, vibration, a pump
   winding down. An experienced player finds trouble before the alarm does.
 - A casualty always has a sign, a place, a fix and a price for ignoring it.

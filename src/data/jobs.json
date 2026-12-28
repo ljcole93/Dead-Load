@@ -1,0 +1,14 @@
+{
+  "about": "Work done by hand out in the plant. Each job is at a machine on the map, or at the hand valve, by its name there. To `start` something runs a machine, and to `fix` it resets, frees or clears what is broken. To `open` or `close` it turns a handwheel, and `seconds` is then from one end to the other.",
+  "walkAwayMetres": 0.4,
+  "wheelTurns": 6,
+  "jobs": [
+    { "at": "Feed pump A", "does": "start", "what": "feedPumpA", "label": "Start pump A", "seconds": 2 },
+    { "at": "Feed pump A", "does": "fix", "what": "feedPumpA", "label": "Reset pump A", "seconds": 4 },
+    { "at": "Feed pump B", "does": "start", "what": "feedPumpB", "label": "Start pump B", "seconds": 2 },
+    { "at": "Feed pump B", "does": "fix", "what": "feedPumpB", "label": "Reset pump B", "seconds": 4 },
+    { "at": "Feedwater valve", "does": "fix", "what": "feedwaterValve", "label": "Free valve", "seconds": 8 },
+    { "at": "Feedwater valve", "does": "open", "what": "feedwaterValve", "label": "Open valve", "seconds": 12 },
+    { "at": "Feedwater valve", "does": "close", "what": "feedwaterValve", "label": "Close valve", "seconds": 12 }
+  ]
+}

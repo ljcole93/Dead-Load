@@ -7,6 +7,7 @@ import { preview } from 'vite';
 import player from '../src/data/player.json' with { type: 'json' };
 import { ALARM_TEXT } from '../src/ui/alarmText.ts';
 import { STATION } from '../src/world/layout.ts';
+import { workplace } from '../src/world/work.ts';
 import { SIZES, workBoard } from './shot-board.ts';
 
 mkdirSync('shots', { recursive: true });
@@ -28,6 +29,7 @@ interface State {
   calls: number;
   triangles: number;
   stamina: number;
+  /** How far round the feedwater valve's wheel is, from 0 to 1. */
   valve: number;
   look: string;
   prepared: number;
@@ -83,6 +85,23 @@ const cutOff = (page: Page): Promise<string[]> =>
     });
     return [...onHandheld, ...onBoard.map((tile) => tile.querySelector('span')!.textContent!)];
   }, Object.values(ALARM_TEXT));
+
+/** Whatever is too small to press, off the screen or in the way of something else, out in the plant. */
+const crowded = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const shown = [...document.querySelectorAll<HTMLElement>('.use, #job, #handheld, #fps')].filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+    const boxes = shown.map((el) => ({ name: el.id || el.textContent, button: el.className === 'use', box: el.getBoundingClientRect() }));
+    return boxes.flatMap(({ name, button, box }, i) => {
+      const found: string[] = [];
+      if (button && (box.width < 44 || box.height < 44)) found.push(`"${name}" is only ${box.width} by ${box.height}`);
+      if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) found.push(`"${name}" is off the screen`);
+      for (const other of boxes.slice(i + 1)) {
+        const apart = Math.max(box.left - other.box.right, other.box.left - box.right, box.top - other.box.bottom, other.box.top - box.bottom);
+        if (apart < 4) found.push(`"${name}" is ${apart} from "${other.name}"`);
+      }
+      return found;
+    });
+  });
 
 const state = (page: Page): Promise<State> =>
   page.evaluate(() => (window as unknown as { deadLoad: () => State }).deadLoad());
@@ -215,7 +234,7 @@ try {
   );
   await runner.close();
 
-  // A lap of the station by thumb, then the valve.
+  // A lap of the station by thumb, then the jobs in the pump room.
   const walker = await open(844, 390);
   const hand = await walker.context().newCDPSession(walker);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: [number, number]) =>
@@ -243,15 +262,15 @@ try {
     const left = Math.atan2(Math.sin(yaw - now.yaw), Math.cos(yaw - now.yaw));
     await turn((-left * 180) / Math.PI);
   }
-  const use = walker.locator('#use');
+  const button = (name: string) => walker.getByRole('button', { name, exact: true });
   /** Walks to a point, opening any door in the way. */
   async function goTo(x: number, z: number): Promise<void> {
     for (let tries = 0; tries < 200; tries++) {
       const now = await state(walker);
       const left = Math.hypot(x - now.x, z - now.z);
       if (left < 0.35) return;
-      if ((await use.isVisible()) && (await use.textContent()) === 'Open door') {
-        await use.tap();
+      if (await button('Open door').isVisible()) {
+        await button('Open door').tap();
         await walker.waitForTimeout(500);
       }
       await face(x, z);
@@ -302,33 +321,90 @@ try {
   await goTo(30, 4);
   await goTo(26, 4);
 
-  // Start the valve, look away, walk off partway, come back and finish.
+  const panel = walker.locator('#job .words');
+  const says = async (words: RegExp, seconds = 30): Promise<void> => {
+    await panel.filter({ hasText: words }).waitFor({ timeout: seconds * 1000 }).catch(async () => {
+      throw new Error(`The job panel never said ${words}: ${await panel.textContent()}`);
+    });
+  };
+  /** Presses a button in the test menu, and shuts it again. */
+  async function test(name: string): Promise<void> {
+    await toggleTestMenu(walker);
+    await button(name).tap();
+    await toggleTestMenu(walker);
+  }
+
+  // Trip the running pump, start the standby by hand and reset the first one.
+  const [pumpA, pumpB] = ['Feed pump A', 'Feed pump B'].map((name) => {
+    const at = workplace(name);
+    return { x: at.minX + 0.5, z: (at.minZ + at.maxZ) / 2 };
+  }) as [{ x: number; z: number }, { x: number; z: number }];
+  await goTo(22, 6);
+  await goTo(24.2, (pumpA.z + pumpB.z) / 2);
+  await face(pumpA.x, pumpA.z);
+  await says(/^Running$/);
+  if ((await walker.locator('.use:visible').count()) > 0) errors.push('A pump that runs as it should offered something to do');
+  await test('Trip feed pump');
+  await says(/^Tripped$/);
+  await walker.screenshot({ path: 'shots/pump-tripped.png' });
+  await face(pumpB.x, pumpB.z);
+  await says(/^Stopped$/);
+  await walker.screenshot({ path: 'shots/pump-standby.png' });
+  await button('Start pump B').tap();
+  await says(/^Running$/);
+  await face(pumpA.x, pumpA.z);
+  await button('Reset pump A').tap();
+  await says(/^[2-9]\d% done$/);
+  await walker.screenshot({ path: 'shots/pump-resetting.png' });
+  await button('Start pump A').waitFor({ timeout: 30000 });
+  console.log('Tripped feed pump A, started pump B by hand and reset pump A.');
+
+  // Stick the valve. Turn it by hand and let go, then start to free it, look
+  // away, walk off partway, come back and finish.
   const { at } = STATION.VALVE;
   await goTo(19, at.z);
   await goTo(17.5, at.z);
   await face(16, at.z);
-  if ((await use.textContent()) !== 'Open valve') throw new Error('No Open valve button');
+  await says(/set from the board$/);
   await walker.screenshot({ path: 'shots/valve.png' });
-  await use.tap();
-  await walker.waitForFunction('window.deadLoad().valve >= 0.3', undefined, { polling: 'raf' });
+  await test('Stick valve');
+  await says(/^Stuck at/);
+  await walker.screenshot({ path: 'shots/valve-stuck.png' });
+  const stuck = (await state(walker)).valve;
+  await button('Open valve').tap();
+  await walker.waitForFunction((from) => (window as unknown as { deadLoad: () => State }).deadLoad().valve > from + 0.1, stuck, { polling: 'raf' });
+  await button('Let go').tap();
+  await walker.waitForTimeout(200);
+  const byHand = (await state(walker)).valve;
+  await walker.waitForTimeout(1000);
+  if ((await state(walker)).valve !== byHand) errors.push('The valve kept turning after letting go');
+  await button('Free valve').tap();
+  await says(/^[2-9]\d% done$/);
   await turn(40);
-  await walker.screenshot({ path: 'shots/turning.png' });
+  await walker.screenshot({ path: 'shots/freeing.png' });
   await turn(-40);
   await send('touchStart', [150, 260]);
   await send('touchMove', [150, 315]);
-  await walker.waitForFunction('window.deadLoad().x > 18.4', undefined, { polling: 'raf' });
+  await walker.waitForFunction('window.deadLoad().x > 18.6', undefined, { polling: 'raf' });
   await send('touchEnd');
-  const left = (await state(walker)).valve;
-  await walker.waitForTimeout(1000);
-  if ((await state(walker)).valve !== left) errors.push('The valve kept turning after walking away');
   await goTo(17.5, at.z);
   await face(16, at.z);
-  await use.tap();
-  await walker.waitForFunction('window.deadLoad().valve === 1', undefined, { timeout: 30000 });
-  await walker.waitForTimeout(300);
-  await walker.screenshot({ path: 'shots/opened.png' });
-  if ((await use.textContent()) !== 'Close valve') errors.push('An open valve did not offer to close');
-  console.log(`Left the valve ${Math.round(left * 100)}% open, came back and opened it fully.`);
+  const again = walker.getByRole('button', { name: /^Free valve \(\d+%\)$/ });
+  await again.waitFor({ timeout: 5000 });
+  const left = await again.textContent();
+  await walker.screenshot({ path: 'shots/half-freed.png' });
+  // This is as many buttons as there ever are, with the longest words on them.
+  for (const [width, height] of SIZES) {
+    await walker.setViewportSize({ width, height });
+    await walker.waitForTimeout(200);
+    for (const problem of await crowded(walker)) errors.push(`At the valve on a screen ${width} by ${height}: ${problem}`);
+    if (width === SIZES[0][0]) await walker.screenshot({ path: 'shots/half-freed-small.png' });
+  }
+  await again.tap();
+  await says(/set from the board$/);
+  await walker.screenshot({ path: 'shots/freed.png' });
+  if ((await walker.locator('.use:visible').count()) > 0) errors.push('A freed valve still offered something to do');
+  console.log(`Turned the stuck valve from ${Math.round(stuck * 150)}% to ${Math.round(byHand * 150)}% by hand, left "${left}", came back and freed it.`);
 
   // Out of the turbine hall's east door to the gate, and look up at the sky.
   await visit('gate yard', 0, [26, 4], [30, 4], [43, 4], [43, 15], [48, 15], [62, 15]);
