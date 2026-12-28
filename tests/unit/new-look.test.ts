@@ -81,32 +81,41 @@ test('the lamps can go out on their own and leave the sky’s light', () => {
   expect(out).toMatchObject({ sky: lit.sky, glow: 0 });
 });
 
-test('the zombies stand clear of everything and have the animation they play', () => {
+test('the zombies stand clear of everything and have the animations they play', () => {
+  const can = read('zombie.glb').animations?.map((a) => a.name);
   expect(house.zombies.length).toBeGreaterThanOrEqual(3);
   expect(house.zombies.length).toBeLessThanOrEqual(5);
   for (const z of house.zombies) {
     const [x, south] = [z.x * STATION.CELL, z.z * STATION.CELL];
-    expect(within(HALLS.boiler, x, z.height + 0.1, south), z.model).toBe(true);
+    expect(within(HALLS.boiler, x, z.height + 0.1, south), z.look).toBe(true);
     const near = STATION.SOLIDS.filter((s) => {
       const away = Math.hypot(Math.max(0, s.minX - x, x - s.maxX), Math.max(0, s.minZ - south, south - s.maxZ));
       return away < 0.3 && inTheWay(s, x, south, z.height);
     });
-    expect(near, z.model).toEqual([]);
-    const file = read(`zombie-${z.model}.glb`);
-    expect(file.animations?.map((a) => a.name)).toContain(z.moves);
+    expect(near, z.look).toEqual([]);
+    const moves = z.habits.map((h) => h.moves);
+    expect(new Set(moves).size, z.look).toBe(moves.length);
+    for (const move of moves) expect(can, z.look).toContain(move);
   }
 });
 
-test('the stoker is no heavier than the zombie he took the place of, and can stand and walk', () => {
-  const file = 'zombie-stoker.glb';
-  const { meshes, accessors, animations, skins } = read(file);
+test('no two zombies look alike or do the same thing', () => {
+  expect(new Set(house.zombies.map((z) => z.look)).size).toBe(house.zombies.length);
+  expect(new Set(house.zombies.map((z) => z.habits[0]!.moves)).size).toBe(house.zombies.length);
+});
+
+test('the zombies share one body, light enough for a crowd', () => {
+  const { meshes, accessors, skins } = read('zombie.glb');
   const [body, ...rest] = meshes.flatMap((m) => m.primitives);
   expect(rest.length).toBe(0);
   expect(accessors[body!.indices]!.count / 3).toBeLessThanOrEqual(2999);
   expect(accessors[body!.attributes.POSITION]!.count).toBeLessThanOrEqual(1735);
-  expect(skins![0]!.joints.length).toBeLessThanOrEqual(50);
-  expect(readFileSync(new URL(`../../src/assets/models/${file}`, import.meta.url)).length).toBeLessThanOrEqual(209668);
-  expect(animations?.map((a) => a.name)).toEqual(['Idle', 'Walk']);
+  expect(skins![0]!.joints.length).toBeLessThanOrEqual(20);
+  const weighs = (file: string) => readFileSync(new URL(`../../src/assets/${file}`, import.meta.url)).length;
+  expect(weighs('models/zombie.glb')).toBeLessThanOrEqual(130_000);
+  for (const { look: name } of house.zombies) {
+    expect(weighs(`textures/zombie-${name}.webp`) + weighs(`textures/zombie-${name}-bumps.webp`), name).toBeLessThanOrEqual(110_000);
+  }
 });
 
 test('the drains in the pump room floor keep clear of the borders painted round its machines', () => {

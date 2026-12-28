@@ -8,11 +8,13 @@ from places import WORK
 from shape import smooth
 
 J = {k: np.array(v) for k, v in json.load(open(f'{WORK}/joints.json')).items()}
+# Set for each look, so that no two are blotched and stained alike.
+shift = 0
 table = np.random.default_rng(3).random((64, 64, 64)).astype(np.float32)
 
 
 def noise(p, scale, seed=0):
-    q = p * scale + seed * 17.31
+    q = p * scale + seed * 17.31 + shift
     i = np.floor(q).astype(np.int64)
     f = q - i
     f = f * f * (3 - 2 * f)
@@ -44,7 +46,10 @@ def bump_at(x, at, wide):
     return np.exp(-(((x - at) / wide) ** 2))
 
 
-def paint_skin(p, s, n, kind, cav, mouth, bend):
+def paint_skin(look, p, s, n, kind, cav, mouth, bend):
+    global shift
+    shift = look.shift
+    skin = lambda *rgb: np.array(rgb) * look.tone
     c = np.tile([0.60, 0.575, 0.49], (len(p), 1))
     h = np.zeros(len(p))
     head = p[:, 2] > 0.40
@@ -52,17 +57,19 @@ def paint_skin(p, s, n, kind, cav, mouth, bend):
     ax = abs(p[:, 0])
     c = mix(c, (0.47, 0.385, 0.375), smooth(0.45, 0.75, cloud(p, 16, 1)) * 0.75)
     c = mix(c, (0.43, 0.47, 0.385), smooth(0.42, 0.72, cloud(p, 9, 2)) * 0.6)
-    c *= (0.90 + 0.2 * noise(p, 420, 3))[:, None]
+    c *= (0.90 + 0.2 * noise(p, 420, 3))[:, None] * look.tone
     # veins under the skin
     vein = np.exp(-(((cloud(p, 26, 4, 3) - 0.5) / 0.016) ** 2)) * smooth(0.35, 0.6, noise(p, 14, 5))
     place = np.where(head, smooth(0.03, 0.055, ax) * smooth(0.66, 0.70, p[:, 2]) * 0.6 + smooth(0.66, 0.62, p[:, 2]) * 0.8, 0.7)
-    c = mix(c, (0.27, 0.30, 0.36), vein * place * 0.6)
+    c = mix(c, skin(0.27, 0.30, 0.36), vein * place * 0.6)
     h += vein * place * 0.0003
     # deep-set eyes
     for k in (1, -1):
         d = np.linalg.norm((p - np.array([k * 0.0300, -0.130, 0.793])) * np.array([0.8, 1, 1.15]), axis=1)
-        c = mix(c, (0.255, 0.165, 0.165), np.exp(-((d / 0.0185) ** 2)) * 0.92 * head)
+        c = mix(c, skin(0.255, 0.165, 0.165), np.exp(-((d / 0.0185) ** 2)) * 0.92 * head)
         c = mix(c, (0.36, 0.12, 0.10), np.exp(-(((d - 0.0125) / 0.003) ** 2)) * 0.45 * head)
+        if k == look.blind:
+            c = mix(c, (0.13, 0.035, 0.033), smooth(1.5, 0.9, d / 0.0165 + 0.8 * (cloud(p, 90, 74) - 0.5)) * 0.92 * head)
         brow = (
             bump_at(p[:, 2], 0.812 + 0.10 * (ax - 0.03) - 6 * (ax - 0.032) ** 2, 0.0042)
             * smooth(0.012, 0.018, ax)
@@ -70,12 +77,12 @@ def paint_skin(p, s, n, kind, cav, mouth, bend):
             * (p[:, 1] < -0.09)
             * (p[:, 0] * k > 0)
         )
-        c = mix(c, (0.17, 0.145, 0.12), brow * smooth(0.3, 0.6, noise(p * np.array([1, 1, 0.35]), 700, 6)) * 0.85)
+        c = mix(c, np.array(look.hair) * 1.02, brow * smooth(0.3, 0.6, noise(p * np.array([1, 1, 0.35]), 700, 6)) * 0.85)
     # lips, nose and ears have lost their blood
     lip = np.exp(-((((p[:, 2] - 0.7225) / 0.020) ** 2 + (p[:, 0] / 0.030) ** 2) ** 2)) * (p[:, 1] < -0.115) * head
-    c = mix(c, (0.33, 0.215, 0.205), lip * 0.7)
-    c = mix(c, (0.40, 0.27, 0.255), np.exp(-((np.linalg.norm(p - np.array([0, -0.178, 0.768]), axis=1) / 0.016) ** 2)) * 0.6)
-    c = mix(c, (0.41, 0.30, 0.28), smooth(0.076, 0.086, ax) * head * (p[:, 2] > 0.72) * 0.6)
+    c = mix(c, skin(0.33, 0.215, 0.205), lip * 0.7)
+    c = mix(c, skin(0.40, 0.27, 0.255), np.exp(-((np.linalg.norm(p - np.array([0, -0.178, 0.768]), axis=1) / 0.016) ** 2)) * 0.6)
+    c = mix(c, skin(0.41, 0.30, 0.28), smooth(0.076, 0.086, ax) * head * (p[:, 2] > 0.72) * 0.6)
     # wrinkles
     fore = (
         smooth(0.822, 0.830, p[:, 2]) * smooth(0.866, 0.846, p[:, 2]) * smooth(0.050, 0.030, ax) * (0.1 + 0.7 * noise(p, 30, 62)) * (p[:, 1] < -0.08)
@@ -92,16 +99,30 @@ def paint_skin(p, s, n, kind, cav, mouth, bend):
     strand = noise(p * np.array([1, 0.22, 0.22]), 900, 12) * 0.6 + noise(p * np.array([1, 0.3, 0.3]), 420, 13) * 0.4
     bald = smooth(0.62, 0.35, cloud(p, 24, 14))
     hairy = smooth(0.12, 0.75, hairy + 0.55 * (strand - 0.5))
-    c = mix(c, (0.165, 0.145, 0.125), hairy * (0.62 + 0.36 * smooth(0.36, 0.62, strand)) * (0.72 + 0.28 * bald))
+    hairy *= min(1, look.haired + 0.22)
+    c = mix(c, look.hair, hairy * (0.62 + 0.36 * smooth(0.36, 0.62, strand)) * (0.72 + 0.28 * bald) * max(1, look.haired))
     h += hairy * strand * 0.0016
     stubble = smooth(0.755, 0.735, p[:, 2]) * smooth(0.668, 0.68, p[:, 2]) * smooth(0.62, 0.78, noise(p, 1100, 15)) * (p[:, 1] < -0.03) * head
     c = mix(c, (0.22, 0.20, 0.18), stubble * 0.55)
-    # a torn cheek, a gash over the eye and a bite in the neck
-    for at, size, deep in (
-        ((-0.050, -0.118, 0.742), 0.0145, 0.0032),
-        ((0.031, -0.128, 0.845), 0.0085, 0.0014),
-        ((0.052, -0.035, 0.640), 0.024, 0.0048),
-    ):
+    if look.beard:
+        # Up the sides to meet the hair, over the lip, and off under the jaw.
+        lips = ((p[:, 2] - 0.7225) / 0.0105) ** 2 + (p[:, 0] / 0.024) ** 2
+        top = np.interp(ax, [0, 0.020, 0.034, 0.055, 0.075], [0.747, 0.743, 0.728, 0.748, 0.790]) + 0.010 * (cloud(p, 60, 75) - 0.5)
+        beard = smooth(0.004, -0.004, p[:, 2] - top) * smooth(0.655, 0.680, p[:, 2]) * (p[:, 1] < 0.0) * smooth(0.7, 1.4, lips) * head
+        curl = noise(p * np.array([1, 1, 0.35]), 620, 76) * 0.6 + noise(p * np.array([1, 1, 0.4]), 300, 77) * 0.4
+        beard = smooth(0.15, 0.7, beard + 0.6 * (curl - 0.5)) * look.beard
+        c = mix(c, np.array(look.hair) * 0.92, beard * (0.60 + 0.38 * smooth(0.35, 0.62, curl)))
+        h += beard * curl * 0.0022
+    if look.burned:
+        # Raw and wet, with black crusts, from his scalp to his fingers.
+        edge = np.where(head, p[:, 0] * 9 - 0.12 + 1.2 * (p[:, 1] + 0.05), 0.55 * (s[:, 0] > 0) - 0.12) + 1.5 * (cloud(p, 22, 78) - 0.5)
+        raw = smooth(-0.02, 0.14, edge) * np.where(head, smooth(0.60, 0.66, p[:, 2]), 1)
+        rough = 0.6 * cloud(p, 60, 79) + 0.4 * noise(p, 230, 80)
+        c = mix(c, mix(np.tile([0.36, 0.165, 0.135], (len(p), 1)), (0.50, 0.33, 0.25), smooth(0.5, 0.7, cloud(p, 40, 81))), raw * 0.88)
+        c = mix(c, (0.070, 0.055, 0.050), raw * smooth(0.47, 0.60, rough))
+        h += raw * (rough - 0.5) * 0.0042
+    # what killed him
+    for at, size, deep in look.wounds:
         d = np.linalg.norm((p - np.array(at)) * (np.array([1, 1, 0.62]) if size < 0.02 else 1), axis=1) * (1 + 0.9 * (cloud(p, 85, 16, 3) - 0.5))
         t = d / size
         c = mix(c, (0.40, 0.205, 0.18), smooth(1.75, 1.0, t) * 0.7 * head)
@@ -129,15 +150,16 @@ def paint_skin(p, s, n, kind, cav, mouth, bend):
         )
         * head
         * front
+        * look.fed
     )
     c = mix(c, (0.205, 0.045, 0.04), got * 0.86)
     c = mix(c, (0.105, 0.03, 0.03), got * smooth(0.5, 0.7, noise(p, 130, 24)) * 0.7)
     chest = smooth(0.62, 0.52, p[:, 2]) * head
-    c = mix(c, (0.20, 0.05, 0.045), chest * smooth(0.50, 0.72, 0.6 * cloud(p, 34, 25) + 0.4 * cloud(p, 130, 68)) * 0.6)
-    # hands: darker towards the fingertips, and wet with it on the right
+    c = mix(c, (0.20, 0.05, 0.045), chest * smooth(0.50, 0.72, 0.6 * cloud(p, 34, 25) + 0.4 * cloud(p, 130, 68)) * 0.6 * look.fed)
+    # hands: darker towards the fingertips, and one of them wet
     far = smooth(0.515, 0.62, abs(s[:, 0])) * ~head
-    c = mix(c, (0.285, 0.215, 0.205), far * (0.45 + 0.5 * cloud(p, 40, 26)))
-    reach = smooth(0.44, 0.60, abs(s[:, 0])) * np.where(p[:, 0] < 0, 1.0, 0.55)
+    c = mix(c, skin(0.285, 0.215, 0.205), far * (0.45 + 0.5 * cloud(p, 40, 26)))
+    reach = smooth(0.44, 0.60, abs(s[:, 0])) * np.where(p[:, 0] * look.hand > 0, 1.0, 0.55)
     streak = 0.55 * cloud(s * np.array([0.35, 1, 1]), 95, 27) + 0.45 * noise(p, 330, 63)
     wet = ~head * smooth(0.62, 0.44, streak + 0.42 * (1 - reach))
     c *= 1 - wet[:, None] * (1 - np.array([0.44, 0.13, 0.11]))
@@ -154,6 +176,8 @@ def paint_skin(p, s, n, kind, cav, mouth, bend):
         e = mix(e, (0.47, 0.52, 0.52), smooth(0.0064, 0.0056, r))
         e = mix(e, (0.66, 0.69, 0.67), smooth(0.0050, 0.0024, r) * 0.7)
         e = mix(e, (0.30, 0.32, 0.33), smooth(0.0024, 0.0017, r))
+        if k == look.blind:
+            e = np.array([0.20, 0.045, 0.042]) * (0.45 + 0.9 * noise(p, 260, 82))[:, None]
         c = np.where(m[:, None], e, c)
     m = kind == 2
     e = np.tile([0.56, 0.49, 0.35], (len(p), 1)) * (0.75 + 0.4 * noise(p, 200, 32))[:, None]
@@ -173,11 +197,13 @@ def paint_skin(p, s, n, kind, cav, mouth, bend):
     return c, h
 
 
-def paint_cloth(p, r, n, zone, cav):
+def paint_cloth(look, p, r, n, zone, cav):
+    global shift
+    shift = look.shift
     lining = zone == 6
     zone = np.where(lining, 1, zone)
     legs = zone >= 3
-    c = np.where(legs[:, None], np.array([0.205, 0.190, 0.178]), np.array([0.445, 0.440, 0.385]))
+    c = np.where(legs[:, None], np.array(look.trousers), np.array(look.shirt))
     h = np.zeros(len(p))
     ax = abs(r[:, 0])
     front = r[:, 1] < np.interp(r[:, 2], [-0.7, -0.3, 0.1, 0.3, 0.6], [-0.0, -0.01, 0.0, -0.015, -0.02])
@@ -194,6 +220,14 @@ def paint_cloth(p, r, n, zone, cav):
         arm = np.where(m, along, arm)
         inarm |= m
     trunk = ~legs & ~inarm
+    if look.checked:
+        # Woven bands, round and along whatever part they are on.
+        side = np.where(inarm, r[:, 1] + r[:, 2] * 0.6, 0.155 * np.arctan2(r[:, 0], -(r[:, 1] - 0.02)))
+        along = np.where(inarm, arm, r[:, 2])
+        for u in (side, along):
+            at = (u / 0.056) % 1
+            c = np.where(legs[:, None], c, mix(c, (0.105, 0.105, 0.125), smooth(0.30, 0.25, abs(at - 0.5)) * 0.52))
+            c = np.where(legs[:, None], c, mix(c, (0.43, 0.41, 0.36), smooth(0.045, 0.02, abs(at - 0.04)) * 0.38))
     fine = noise(r, 340, 65)
     c *= (0.86 + 0.28 * cloud(r, 7, 40))[:, None]
     c *= (0.92 + 0.16 * noise(r, 540, 41))[:, None]
@@ -260,13 +294,24 @@ def paint_cloth(p, r, n, zone, cav):
         smooth(0.55, 0.30, 0.5 * cloud(r, 24, 61) + np.linalg.norm((r - np.array([0, -0.06, 0.56])) * np.array([1, 0.6, 0.8]), axis=1) * 1.9) * trunk
     )
     c *= 1 - (sweat * 0.25)[:, None] * np.array([0.9, 1, 1.15])
+    if look.ash:
+        lie = smooth(0.15, 0.85, n[:, 2]) * (0.45 + 0.8 * cloud(r, 30, 83)) + smooth(0.52, 0.75, cloud(r, 15, 84)) * 0.55
+        c = mix(c, (0.44, 0.43, 0.41), np.clip(lie * (0.6 + 0.8 * fine), 0, 1) * 0.62 * look.ash)
+    if look.burned:
+        scorch = smooth(0.62, 0.36, cloud(r, 17, 85) + smooth(0.10, -0.06, r[:, 0] - 0.05 + 0.25 * (r[:, 2] - 0.42)) * 0.6) * ~legs
+        c = mix(c, (0.040, 0.036, 0.034), scorch * (0.7 + 0.35 * fine))
+        h += scorch * (cloud(r, 95, 86, 2) - 0.5) * 0.0022
     # A little blood: down the open front, on the torn cuff, a few drops.
     grain = 0.5 * cloud(r * np.array([1, 1, 0.3]), 44, 52) + 0.5 * cloud(r, 120, 51, 3)
     down = 0.50 - r[:, 2]
-    stain = smooth(
-        0.50, 0.10, (abs(r[:, 0] + 0.010) - 0.012 - 0.09 * np.clip(down, 0, 0.12)) / 0.055 + 1.6 * (grain - 0.5) + smooth(0.04, 0.24, down) * 1.2
-    ) * (front & trunk)
-    stain = np.maximum(stain, smooth(0.56, 0.34, grain + smooth(0.335, 0.265, arm) * 0.7) * (r[:, 0] < 0) * inarm)
+    stain = (
+        smooth(
+            0.50, 0.10, (abs(r[:, 0] + 0.010) - 0.012 - 0.09 * np.clip(down, 0, 0.12)) / 0.055 + 1.6 * (grain - 0.5) + smooth(0.04, 0.24, down) * 1.2
+        )
+        * (front & trunk)
+        * look.fed
+    )
+    stain = np.maximum(stain, smooth(0.56, 0.34, grain + smooth(0.335, 0.265, arm) * 0.7) * (r[:, 0] * look.hand > 0) * inarm)
     stain = np.maximum(
         stain, smooth(0.58, 0.36, grain + np.linalg.norm((r - np.array([0.070, -0.055, 0.605])) * np.array([1, 1, 0.8]), axis=1) * 5 - 0.22) * ~legs
     )
@@ -274,8 +319,8 @@ def paint_cloth(p, r, n, zone, cav):
     stain *= np.where(zone == 1, 0.35, 1)
     c *= 1 - (stain * 0.92)[:, None] * (1 - np.array([0.50, 0.20, 0.17]) * (0.8 + 0.4 * fine)[:, None])
     c = mix(c, (0.085, 0.034, 0.03), stain * smooth(0.50, 0.72, cloud(r, 30, 56)) * 0.5)
-    # a rip over the ribs, and one at the knee
-    for at, way, long_, where in (((0.085, 0.235), (1, 0.40), 0.034, chest), ((-0.150, -0.285), (1, -0.25), 0.036, legs & front)):
+    # a rip in the shirt, and one in the trousers
+    for (at, way), long_, where in zip(look.rips, (0.034, 0.036), (chest, legs & front)):
         w = np.array(way) / np.hypot(*way)
         x, z = r[:, 0] - at[0], r[:, 2] - at[1]
         along = x * w[0] + z * w[1]
@@ -289,7 +334,9 @@ def paint_cloth(p, r, n, zone, cav):
     return c, h
 
 
-def paint_boots(p, n, cav):
+def paint_boots(look, p, n, cav):
+    global shift
+    shift = look.shift
     floor = -0.825
     up = p[:, 2] - floor
     c = np.tile([0.165, 0.14, 0.12], (len(p), 1)) * (0.75 + 0.5 * cloud(p, 22, 70))[:, None]
