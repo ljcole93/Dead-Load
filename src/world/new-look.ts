@@ -1,6 +1,6 @@
 // Everything the new look adds to the plain station. It is only loaded when the
 // test menu asks for it, so the plain look costs nothing extra.
-import type { Box3, BufferGeometry, Material, Object3D, Scene } from 'three';
+import { Box3, type BufferGeometry, type Frustum, type Material, type Object3D, type Scene } from 'three';
 import boilerModels from '../assets/models/boiler-house.glb?url';
 import pumpModels from '../assets/models/pump-room.glb?url';
 import boilerHouse from '../data/boiler-house.json' with { type: 'json' };
@@ -28,6 +28,8 @@ export interface NewLook {
   door(door: Doorway): { shape: BufferGeometry; paint: Material } | undefined;
   /** True if something left from the plain look could be in view from where the player stands. */
   couldShow(box: Box3, sign: boolean): boolean;
+  /** Leaves out the parts of the halls that are off the screen. */
+  trim(view: Frustum): void;
   /** How brightly the lamps burn: 1 as normal, 0 for a blackout. */
   power(level: number): void;
 }
@@ -49,6 +51,8 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[]): P
   const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside])];
   scene.add(lamps.group, ...parts, dead.group);
   const wheel = Object.values(halls).find((hall) => hall.wheel)?.wheel;
+  // Three.js does this by the ball round each part, which for ones this long is nearly always in view.
+  const still = Object.values(halls).flatMap((hall) => hall.still.map((part) => ({ part, box: new Box3().setFromObject(part) })));
   let walking = false;
   let seen: ReadonlySet<Place> = new Set();
   return {
@@ -76,6 +80,9 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[]): P
       return room === 'control' ? control.door(door) : room && halls[room].door(door);
     },
     couldShow: (box, sign) => couldShow(seen, box, sign),
+    trim(view) {
+      for (const { part, box } of still) part.visible = view.intersectsBox(box);
+    },
     power(level) {
       lamps.power.value = level;
     },

@@ -12,6 +12,7 @@ import {
   EdgesGeometry,
   Float32BufferAttribute,
   Fog,
+  Frustum,
   InstancedMesh,
   Matrix4,
   LineBasicMaterial,
@@ -36,6 +37,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import light from '../data/light.json' with { type: 'json' };
+import pipeData from '../data/pipes.json' with { type: 'json' };
 import sky from '../data/sky.json' with { type: 'json' };
 import valve from '../data/valve.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
@@ -45,11 +47,12 @@ import type { Door } from './doors.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { lighting, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
+import { fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { HALLS, doorRoom, hallAt, pipeHall, redrawn, roomLamp } from './rooms.ts';
 import { casts } from './shadows.ts';
 import type { Walker } from './walker.ts';
 
-const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, pipe: 0x6b7f72, wheel: 0xd5d9db, equipment: 0x9a9fa3, steel: 0x7e868c };
+const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, wheel: 0xd5d9db, chained: 0x3f4447, equipment: 0x9a9fa3, steel: 0x7e868c };
 // How tall each drawn step is, as near as the rise divides.
 const STEP_RISE = 0.2;
 // How far a railing's posts stand out past its rails. Faces in the same place
@@ -258,17 +261,34 @@ function machine(e: (typeof EQUIPMENT)[number], top: number): BufferGeometry {
   return shape.translate((e.minX + e.maxX) / 2, (e.bottom + top) / 2, (e.minZ + e.maxZ) / 2);
 }
 
-/** Straight lengths of pipe from point to point. */
+/** A pipe in lengths, or a belt in straight runs. */
 function pipework(pipe: (typeof PIPES)[number]): BufferGeometry[] {
+  if (!pipe.belt) return pipeLengths(pipe.points, pipe.radius, pipeSides(pipe.radius), light.surfaceMetres);
   const up = new Vector3(0, 1, 0);
   return pipe.points.slice(1).map((end, i) => {
     const start = pipe.points[i]!;
     const run = new Vector3(end.x - start.x, end.y - start.y, end.z - start.z);
     // A little long at each end, to close the corners.
-    const shape = new CylinderGeometry(pipe.radius, pipe.radius, run.length() + pipe.radius, pipe.sides, parts(run.length()));
+    const shape = new CylinderGeometry(pipe.radius, pipe.radius, run.length() + pipe.radius, 4, parts(run.length()));
     shape.applyQuaternion(new Quaternion().setFromUnitVectors(up, run.normalize()));
     return shape.translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2);
   });
+}
+
+/** A valve that is only for show: a body on its pipe, and a wheel in front unless it is a check valve. */
+function showValve(v: (typeof PIPES)[number]['valves'][number]): { body: BufferGeometry; wheel: BufferGeometry | undefined } {
+  const { half, wide, out, cover, rim } = pipeData.valve;
+  const where = fitted(v, v.along!, v.faces, v.size);
+  const neck = (radius: number, long: number) => new CylinderGeometry(radius, radius, long, 8).rotateZ(Math.PI / 2).translate(long / 2, 0, 0);
+  const body = mergeGeometries([new CylinderGeometry(wide, wide, half * 2, 8), v.check ? neck(0.09, cover) : neck(0.05, 0.2)]).applyMatrix4(where);
+  if (v.check) return { body, wheel: undefined };
+  const thick = 0.02;
+  const wheel = mergeGeometries([
+    new TorusGeometry(rim - thick, thick, 4, 12).rotateY(Math.PI / 2).translate(out - 0.04, 0, 0),
+    new BoxGeometry(0.02, rim * 1.8, 0.025).translate(out - 0.04, 0, 0),
+    neck(0.016, out),
+  ]);
+  return { body, wheel: wheel.applyMatrix4(where) };
 }
 
 /** The words of one sign, painted once and shared by every sign that says them. */
@@ -365,7 +385,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   const lettering: MeshBasicMaterial[] = [];
 
   /** Colors each corner of a shape by the light that falls there. */
-  function bake(shape: BufferGeometry, color: number): BufferGeometry {
+  function bake(shape: BufferGeometry, color: number | Color): BufferGeometry {
     const own = new Color(color);
     const at = shape.getAttribute('position');
     const normal = shape.getAttribute('normal');
@@ -398,11 +418,11 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   const PLAIN = 'plain ';
   /** Signs, which both looks share. */
   const posted: Object3D[] = [];
-  function keep(kind: string, outline: boolean, hides: boolean, ...shapes: BufferGeometry[]): void {
+  function keep(kind: string | Color, outline: boolean, hides: boolean, ...shapes: BufferGeometry[]): void {
     for (const shape of shapes) {
       const at = (hides ? PLAIN : '') + patch(shape);
       if (outline) into(outlines, at, new EdgesGeometry(shape));
-      into(still, at, bake(shape, COLORS[kind] ?? COLORS['box']!));
+      into(still, at, bake(shape, typeof kind === 'string' ? (COLORS[kind] ?? COLORS['box']!) : kind));
     }
   }
   /** Something that moves, or that is kept on its own. */
@@ -453,7 +473,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   plain.push(hiddenLines);
 
   for (const block of SOLIDS) {
-    if (block.kind === 'stair' || block.kind === 'rail' || block.kind === 'valve' || block.kind === 'fence' || block.kind === 'equipment') continue;
+    if (block.kind === 'stair' || block.kind === 'rail' || block.kind === 'valve' || block.kind === 'pipe' || block.kind === 'fence' || block.kind === 'equipment') continue;
     const bottom = block.bottom ?? 0;
     // The wall over a doorway would hide the way through.
     if (overhead && bottom >= level + 2) continue;
@@ -469,9 +489,24 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     if (overhead && (e.bottom >= cut || (e.high && e.bottom >= level + 2))) continue;
     keep(e.shape === 'box' ? 'equipment' : 'steel', true, redrawn(e, e.name), machine(e, Math.min(cut, e.top)));
   }
+  for (const pipe of PIPES) {
+    if (overhead && pipe.belt) continue;
+    const hides = pipeHall(pipe) !== undefined;
+    // The plan shows the pipes over a level too, up to the next one.
+    const shown = (shape: BufferGeometry) => {
+      if (!overhead) return true;
+      shape.computeBoundingBox();
+      return shape.boundingBox!.max.y > level && shape.boundingBox!.min.y < level + WALL_HEIGHT / 3;
+    };
+    const color = pipeColor(pipe.carries);
+    keep(pipe.belt ? 'steel' : color, false, hides, ...pipework(pipe).filter(shown));
+    for (const { body, wheel } of pipe.valves.map(showValve)) {
+      if (!shown(body)) continue;
+      keep(color, false, hides, body);
+      if (wheel) keep('chained', false, hides, wheel);
+    }
+  }
   if (!overhead) {
-    // Square runs are belts, not pipes.
-    for (const pipe of PIPES) keep(pipe.sides > 4 ? 'pipe' : 'steel', false, pipeHall(pipe) !== undefined, ...pipework(pipe));
     keep(
       'fence',
       false,
@@ -638,11 +673,9 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     }
   }
 
-  // The valve: a pipe up the wall, a short stem and the wheel on the end of it.
-  const { at, out, height, hub } = VALVE;
-  const pipeHeight = Math.min(cut, WALL_HEIGHT);
-  const pipe = new CylinderGeometry(0.1, 0.1, pipeHeight, 10);
-  pipe.translate(VALVE.pipe.x, pipeHeight / 2, VALVE.pipe.z);
+  // The valve to turn: a body on its pipe, a short stem and the wheel on the end of it.
+  const { at, out, height, hub, along } = VALVE;
+  const body = new CylinderGeometry(0.12, 0.12, 0.36, 10).applyMatrix4(fitted({ ...VALVE.pipe, y: height }, along, { ...out, y: 0 }));
   const stem = new CylinderGeometry(0.04, 0.04, VALVE_DEPTH - 0.1, 8).rotateX(Math.PI / 2);
   stem.rotateY(Math.atan2(out.x, out.z)).translate(at.x, height, at.z);
   // The wheel is lit where it will stand, then brought back to its axle to spin.
@@ -653,10 +686,11 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   wheel.position.set(hub.x, height, hub.z);
   wheel.rotation.order = 'YXZ';
   wheel.rotation.y = facing;
-  plain.push(add(pipe, COLORS['pipe']!), add(stem, COLORS['pipe']!), wheel);
+  plain.push(add(body, COLORS['steel']!), add(stem, COLORS['steel']!), wheel);
 
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);
   eye.rotation.order = 'YXZ';
+  const inView = new Frustum();
 
   const top = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   top.position.set((BOUNDS.minX + BOUNDS.maxX) / 2, 20, (BOUNDS.minZ + BOUNDS.maxZ) / 2);
@@ -735,6 +769,10 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       eye.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eye.rotation.set(walker.pitch, walker.yaw, 0);
       starry.position.copy(eye.position);
+      if (state === 'new') {
+        eye.updateMatrixWorld();
+        fresh!.trim(inView.setFromProjectionMatrix(eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse)));
+      }
       renderer.render(scene, eye);
     },
     resize(width, height, pixelRatio) {

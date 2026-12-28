@@ -1,0 +1,5 @@
+{
+  "about": "How pipes and the valves on them are drawn. Colors tell the player what is inside, the same in both looks. No red or amber, which are only for alarms. The valve is the model from art/fittings.py, in metres on a pipe of this radius, and grows with the pipe.",
+  "colors": { "steam": "#a5a59d", "water": "#63766e", "cooling water": "#5a6d80", "oil": "#75695b", "air": "#83888c" },
+  "valve": { "pipe": 0.07, "smallest": 0.055, "half": 0.175, "wide": 0.125, "out": 0.3, "cover": 0.16, "rim": 0.145 }
+}

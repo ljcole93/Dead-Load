@@ -120,6 +120,11 @@ def make_room(area, makers, out, loose):
                     raise SystemExit(f'{name} sticks out of its box along {axis}: {low[i]:.3f} to {high[i]:.3f}')
     print(f'{"All models":28} {total:6} triangles')
 
+    save(models, out)
+
+
+def save(models, out):
+    """Writes models as one glTF file. Each comes with its box, if any, and whether it stands on a floor."""
     path = os.path.join(ROOT, 'src/assets/models', out)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     shades = contact_shade([m for m, _, floor in models.values() if floor])
