@@ -113,7 +113,8 @@ export interface Theatre {
   /** All that has gone wrong so far. The page's own errors are added to it. */
   errors: string[];
   /** Opens the game and holds it still, once it is ready. Each picture of it takes `step` seconds. */
-  open(query: string, options?: { width?: number; height?: number; step?: number; ready?: boolean }): Promise<Stage>;
+  /** Random breakdowns are off unless asked for, so that each part finds the plant as it left it. */
+  open(query: string, options?: { width?: number; height?: number; step?: number; ready?: boolean; breakdowns?: boolean }): Promise<Stage>;
   close(): Promise<void>;
 }
 
@@ -126,7 +127,7 @@ export async function openTheatre(): Promise<Theatre> {
   const errors: string[] = [];
   return {
     errors,
-    async open(query, { width = FULL.width, height = FULL.height, step = 1 / 15, ready = true } = {}) {
+    async open(query, { width = FULL.width, height = FULL.height, step = 1 / 15, ready = true, breakdowns = false } = {}) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: FINE, hasTouch: true, isMobile: true });
       page.on('pageerror', (e) => errors.push(`${query} ${e.message}`));
       page.on('console', (m) => {
@@ -138,7 +139,7 @@ export async function openTheatre(): Promise<Theatre> {
       const play = (seconds: number): Promise<void> => pictures(Math.max(1, Math.round(seconds / step)));
       const snap = async (name: string): Promise<void> => void (await page.screenshot({ path: `shots/${name}.png` }));
       await page.addInitScript(addClock, [step, COARSE] as [number, number]);
-      await page.goto(url + query);
+      await page.goto(url + query + (breakdowns ? '' : `${query ? '&' : '?'}calm`));
       await page.waitForFunction('window.deadLoad', undefined, { timeout: 30000 });
       if (ready) {
         await page.waitForFunction(() => (window as unknown as Game).deadLoad().look !== 'loading' && document.getElementById('loading')!.hidden, undefined, { timeout: 90000 });

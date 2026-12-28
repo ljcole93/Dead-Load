@@ -233,8 +233,8 @@ async function go({ look, spots: stops }: Round): Promise<void> {
     };
     Object.assign(window, { hold });
   });
-  // A lit, running plant, as a session starts cold and dark.
-  await page.goto(`${url}?sharp&running&at=${SPOTS[at]}${LOOKS[look]}`);
+  // A lit, running plant, as a session starts cold and dark. Nothing breaks down in it.
+  await page.goto(`${url}?calm&sharp&running&at=${SPOTS[at]}${LOOKS[look]}`);
   await page.addStyleTag({ content: '#fps { visibility: hidden; }' });
   await page.waitForFunction((want) => (window as unknown as Partial<Game>).deadLoad?.().look === want, look === 'old' ? 'plain' : 'new', { timeout: 60000 });
   if (steamy(at)) {

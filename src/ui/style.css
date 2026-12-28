@@ -91,6 +91,22 @@ body {
   padding: 6px;
 }
 
+/* Beside the last button, so the menu grows no taller. */
+#testPlant .breakdowns {
+  display: flex;
+  grid-column: span 2;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+#testPlant .breakdowns input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--text);
+}
+
 .press {
   min-height: 44px;
   padding: 0 4px;

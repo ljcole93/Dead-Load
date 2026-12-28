@@ -31,7 +31,7 @@ export interface LitAlarm {
 
 /** Plain data, so it can be saved. */
 export interface Alarms {
-  /** Oldest first. */
+  /** Oldest first. One whose problem comes back counts as new. */
   lit: readonly LitAlarm[];
   /** The first alarm in a trip. It stays marked until the trip is reset, lit or not. */
   first: Alarm | undefined;
@@ -78,11 +78,16 @@ function isPresent(alarm: Alarm, now: Readings, before: Alarms): boolean {
 
 /** Call once after every tick of the plant. */
 export function stepAlarms(alarms: Alarms, now: Readings): Alarms {
-  const kept = alarms.lit
-    .map((a) => ({ ...a, present: isPresent(a.alarm, now, alarms) }))
-    .filter((a) => a.present || a.sounding);
+  const kept: LitAlarm[] = [];
+  /** One that went away unacknowledged and has come back arrives again, so it can't pass for the older. */
+  const back = new Set<Alarm>();
+  for (const a of alarms.lit) {
+    const present = isPresent(a.alarm, now, alarms);
+    if (present && !a.present) back.add(a.alarm);
+    else if (present || a.sounding) kept.push({ ...a, present });
+  }
   const arrived = [...RED_ALARMS, ...AMBER_ALARMS]
-    .filter((alarm) => !kept.some((a) => a.alarm === alarm) && isPresent(alarm, now, alarms))
+    .filter((alarm) => back.has(alarm) || (!findLit(alarms, alarm) && isPresent(alarm, now, alarms)))
     .map((alarm) => ({ alarm, sounding: true, present: true }));
   const lit = [...kept, ...arrived];
   // What tripped the plant is always red, so an amber one is never the mark.

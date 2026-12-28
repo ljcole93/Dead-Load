@@ -166,7 +166,7 @@ function strikes(seed: number, plant: Plant, count: number): { seconds: number; 
 }
 const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-test('casualties strike 90 to 150 seconds apart, and sooner on a worn plant', () => {
+test('casualties strike between the shortest and the longest wait apart, and sooner on a worn plant', () => {
   const fresh = strikes(1, runningPlant(1), 200).map((s) => s.seconds);
   const worn = strikes(1, { ...runningPlant(1), wear: 1 }, 200).map((s) => s.seconds);
   for (const seconds of [...fresh, ...worn]) {
