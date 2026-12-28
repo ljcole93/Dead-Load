@@ -1,9 +1,12 @@
 import { expect, test } from 'vitest';
+import light from '../../src/data/light.json' with { type: 'json' };
 import player from '../../src/data/player.json' with { type: 'json' };
 import map from '../../src/data/map.json' with { type: 'json' };
 import { type Rect, slide } from '../../src/world/collision.ts';
 import { doorInReach, SHUT } from '../../src/world/doors.ts';
+import { lightFrom } from '../../src/world/emergency.ts';
 import { STATION } from '../../src/world/layout.ts';
+import { lightParts } from '../../src/world/light.ts';
 import { reachTo } from '../../src/world/reach.ts';
 
 const { DOORS, FLOORS, SOLIDS, START, VALVE, CELL, BOUNDS, FENCE } = STATION;
@@ -119,9 +122,10 @@ test('no stair is steeper than 45 degrees', () => {
   }
 });
 
-/** Metres of the shortest walk from the start to every spot, taking diagonals. */
-function walkingDistances(): Map<string, number> {
+/** Metres of the shortest walk from the start to every spot, taking diagonals, and the spot before each. */
+function walkingDistances(): { best: Map<string, number>; before: Map<string, string> } {
   const best = new Map([[key(START), 0]]);
+  const before = new Map<string, string>();
   const queue: string[] = [key(START)];
   for (let i = 0; i < queue.length; i++) {
     const from = queue[i]!;
@@ -134,15 +138,17 @@ function walkingDistances(): Map<string, number> {
       const distance = best.get(from)! + length;
       if (distance >= (best.get(to) ?? Infinity) - 1e-9) continue;
       best.set(to, distance);
+      before.set(to, from);
       queue.push(to);
     }
   }
-  return best;
+  return { best, before };
 }
+const walks = walkingDistances();
 
 test('the nearest fence is about 20 seconds walk from the control room', () => {
   const edge = player.radius + SPACING;
-  const atFence = [...walkingDistances()].filter(([id]) => {
+  const atFence = [...walks.best].filter(([id]) => {
     const s = open.spots.get(id)!;
     return s.x < BOUNDS.minX + edge || s.x > BOUNDS.maxX - edge || s.z < BOUNDS.minZ + edge || s.z > BOUNDS.maxZ - edge;
   });
@@ -159,7 +165,7 @@ test('the gate stands shut in the fence', () => {
   expect(out.x).toBeCloseTo(gate.x - player.radius);
 });
 
-const { EQUIPMENT, SIGNS } = STATION;
+const { EMERGENCY_LAMPS, EQUIPMENT, SIGNS } = STATION;
 const touchable = EQUIPMENT.filter((e) => !e.high);
 
 test.each([...new Set(touchable.map((e) => e.name))])('%s can be reached on foot', (name) => {
@@ -172,6 +178,27 @@ test.each([...new Set(touchable.map((e) => e.name))])('%s can be reached on foot
     ),
   );
   expect(reached).toContain(true);
+});
+
+test('in a blackout, emergency lamps light the way from the control room to the backup generator', () => {
+  const generator = EQUIPMENT.find((e) => e.name === 'Backup generator')!;
+  const there = [...walks.best]
+    .filter(([id]) => Array.from({ length: 8 }, (_, turn) => ({ ...open.spots.get(id)!, yaw: (turn * Math.PI) / 4 })).some((body) => reachTo(body, generator, SOLIDS) !== undefined))
+    .sort(([, a], [, b]) => a - b)[0]!;
+  const way: string[] = [there[0]];
+  for (let at = walks.before.get(there[0]); at; at = walks.before.get(at)) way.unshift(at);
+  expect(way[0]).toBe(key(START));
+  const lit = lightParts(EMERGENCY_LAMPS.map(lightFrom), [
+    ...SOLIDS.filter((s) => s.kind === 'wall').map((s) => ({ ...s, top: s.top ?? STATION.WALL_HEIGHT })),
+    ...STATION.DECKS.map((d) => ({ ...d, bottom: d.top! - STATION.DECK_THICKNESS })),
+  ]);
+  // Brighter than the night sky all the way, but for a step inside each doorway.
+  let dark = 0;
+  for (const id of way) {
+    const { sky, glow } = lit(open.spots.get(id)!, { x: 0, y: 1, z: 0 });
+    dark = glow * light.emergency.strength > sky ? 0 : dark + 1;
+    expect(dark, id).toBeLessThan(2);
+  }
 });
 
 test('every area has a sign naming it', () => {

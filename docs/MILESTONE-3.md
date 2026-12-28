@@ -219,15 +219,18 @@ Starting numbers, to be tuned:
 - **Done when:** you can start the standby pump and free the stuck valve by
   hand.
 
-### 11. Electrical room and lights out
+### 11. Electrical room and lights out (done)
 - Check: phone.
 - Starting the backup generator. Station lamps go dark without power, and a few
   emergency lamps run on the batteries.
-- The owner has chosen the new look, which already keeps lamp light apart, so one
-  number dims every lamp (`power` in `src/world/new-look.ts`; add `?new&dark` to
-  the address to see it).
-- Emergency lamps: reuse the three real-time lamps, or work them out once as a
-  third part of the stored light. Don't add more real-time lamps.
+- Both looks go dark, as the turbine hall has only the old one until task 12.
+- Emergency lamps are worked out once, as a third part of the stored light. Don't
+  add more real-time lamps. They are on the map as `emergencyLamps`, at the doors
+  and stairs, and light the way from the control room to the generator.
+- They last as long as the batteries, about 5 minutes, and fade at the end. The
+  generator can still be found and started after that.
+- "Black out" in the test menu does it. So does `?dark` in the address, or
+  `?dark=0` for flat batteries.
 - **Done when:** you can black out the station, find your way and bring the
   lights back.
 

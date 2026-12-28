@@ -39,6 +39,7 @@ import look from '../data/look.json' with { type: 'json' };
 import pipeData from '../data/pipes.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import { type Rect, topAt } from './collision.ts';
+import { emergencyLamp, lightFrom } from './emergency.ts';
 import { type Lamps, type Room } from './lamps.ts';
 import { STATION } from './layout.ts';
 import { TURN, modelName } from './models.ts';
@@ -48,7 +49,7 @@ import { casts } from './shadows.ts';
 import { SKIN, ahead, skinOver } from './skin.ts';
 import { type PlateList, dials, formwork, plates, wornPaint } from './textures.ts';
 
-const { CELL, DECK_THICKNESS, DECKS, DOORS, DUCTS, EQUIPMENT, LAMPS, PIPES, ROOFS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
+const { CELL, DECK_THICKNESS, DECKS, DOORS, DUCTS, EMERGENCY_LAMPS, EQUIPMENT, LAMPS, PIPES, ROOFS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
 type Tint = readonly number[];
 type Paint = 'floor' | 'wall' | 'plate' | 'paint' | 'dial' | 'glow';
 
@@ -614,6 +615,11 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     const top = Math.min(...above.filter((y) => y > lamp.y), WALL_HEIGHT);
     // One made for a low ceiling is hung straight from it.
     if (top > lamp.y + 0.45) put('paint', false, bar(new Vector3(lamp.x, lamp.y + 0.45, lamp.z), new Vector3(lamp.x, top, lamp.z), 0.012, finish.steelColor));
+  }
+
+  for (const lamp of EMERGENCY_LAMPS) {
+    const { x, y, z } = lightFrom(lamp);
+    if (within(area, x, y, z)) put('paint', false, tinted(emergencyLamp(lamp).body, finish.railColor));
   }
 
   for (const f of plan.fixtures ?? []) stand(f.model, f.x * CELL, f.height, f.z * CELL, TURN[f.faces]);

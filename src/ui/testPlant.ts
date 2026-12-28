@@ -2,12 +2,15 @@
 // the player can't, or can't yet.
 import data from '../data/board.json' with { type: 'json' };
 import { breakDown } from '../sim/casualties.ts';
-import { type Plant, runningPlant, setLevelControl, setLoad, tripBoiler, tripTurbine } from '../sim/plant.ts';
+import { type Plant, runningPlant, setLevelControl, setLoad, stopMachine, tripBoiler, tripTurbine } from '../sim/plant.ts';
 import { onPress } from './controls.ts';
 import { make } from './find.ts';
 
 /** Already running, with the old level controller minding the drum. */
 export const startingPlant = (): Plant => setLevelControl(runningPlant(data.startLoad), true);
+
+/** Takes away both things that power the station. The rest stops by itself. */
+export const blackOut = (p: Plant): Plant => stopMachine(tripTurbine(p), 'backupGenerator');
 
 const BUTTONS: [string, (p: Plant) => Plant][] = [
   ['Raise load', (p) => setLoad(p, p.loadDemand + data.testLoadStep)],
@@ -19,6 +22,7 @@ const BUTTONS: [string, (p: Plant) => Plant][] = [
   ['Stick valve', (p) => breakDown(p, 'feedwaterValve')],
   ['Plug chute', (p) => breakDown(p, 'chuteA')],
   ['Trip fan', (p) => breakDown(p, 'airFan')],
+  ['Black out', blackOut],
 ];
 
 export function createTestPlant(root: HTMLElement, act: (action: (p: Plant) => Plant) => void): void {

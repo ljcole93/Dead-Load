@@ -13,6 +13,7 @@ import {
   Float32BufferAttribute,
   Fog,
   Frustum,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   LineBasicMaterial,
@@ -44,8 +45,9 @@ import { nextRandom } from '../sim/rng.ts';
 import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
 import type { Door } from './doors.ts';
+import { emergencyLamp, lightFrom } from './emergency.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
-import { lighting, shadowBox } from './light.ts';
+import { type Burning, type Point, lightParts, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
 import { ductLengths, fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { HALLS, deckHall, doorRoom, hallAt, pipeHall, redrawn, roomLamp } from './rooms.ts';
@@ -69,12 +71,18 @@ const BEYOND = 40;
 const LINES = 0x2b2f33;
 // Seen from above, each level is cut this far over its floor.
 const CUT = 2.6;
-const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, DUCTS, EQUIPMENT, FENCE, LAMPS, PIPES, RAIL_THICKNESS, ROOFS, SIGNS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
+const { BOUNDS, CELL, CONCRETE, DECK_THICKNESS, DECKS, DOORS, DUCTS, EMERGENCY_LAMPS, EQUIPMENT, FENCE, LAMPS, PIPES, RAIL_THICKNESS, ROOFS, SIGNS, SOLIDS, STAIRS, START, VALVE, WALL_HEIGHT } =
   STATION;
 // Signs are dark boards with pale words. Only exit signs are green.
 const SIGN = { board: '#22282c', exit: '#1d6b3a', words: '#eef2f4', height: 0.45, pixels: 96 };
 // The lamp itself glows. It is warm white, as amber and red are for alarms.
 const BULB = 0xfff3dc;
+// A lamp that is out is nearly black, and the glass of an emergency lamp dull gray.
+const BULB_OUT = 0.02;
+const GLASS = 0xf2f8ff;
+const GLASS_OUT = 0.12;
+// The lines on edges are drawn as bright everywhere, so they fade with the lamps.
+const LINES_OUT = 0.3;
 // Thinner than this and a machine casts no shadow worth working out.
 const SHADOW_METRES = 1.5;
 const WIDTH = BOUNDS.maxX - BOUNDS.minX;
@@ -90,8 +98,8 @@ export interface View {
   show(newLook: boolean, zombies: boolean): void;
   /** What the new look is up to. */
   look(): 'plain' | 'loading' | 'new' | 'failed';
-  /** How brightly the new look's lamps burn: 1 as normal, 0 for a blackout. */
-  power(level: number): void;
+  /** Sets how brightly the lamps burn. */
+  burn(lamps: Burning): void;
   /** Blows steam from the safety valves in the new look, by how far they have lifted: 0 is shut and 1 is wide open. */
   lift(lifted: number): void;
   /** How bright everything lit is, 1 being as made, and how far off the dark closes in. */
@@ -321,13 +329,11 @@ function signBoard(text: string, exit: boolean): { paint: MeshBasicMaterial; wid
   const map = new CanvasTexture(board);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
-  return { paint: new MeshBasicMaterial({ map, vertexColors: true, toneMapped: false }), width: (SIGN.height * board.width) / board.height };
+  return { paint: new MeshBasicMaterial({ map, toneMapped: false }), width: (SIGN.height * board.width) / board.height };
 }
 
 /** Signs that say the same thing are drawn together. */
-function signs(
-  shade: (at: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }) => readonly number[],
-): Mesh[] {
+function signs(light: (shape: BufferGeometry, at: Point, normal: Point) => void): Mesh[] {
   const wording = new Map<string, (typeof SIGNS)[number][]>();
   for (const sign of SIGNS) wording.set(sign.text, [...(wording.get(sign.text) ?? []), sign]);
   return [...wording].map(([text, same]) => {
@@ -336,10 +342,8 @@ function signs(
       const board = new PlaneGeometry(width, SIGN.height).rotateY(Math.atan2(out.x, out.z));
       // Just proud of the wall, so the two don't flicker.
       board.translate(x + out.x * 0.02, y, z + out.z * 0.02);
-      // A sign dims in the dark but never so far that it can't be read.
-      const [r, g, b] = shade({ x, y, z }, { x: out.x, y: 0, z: out.z }).map((v) => Math.min(1, Math.max(light.signFloor, v)));
-      const colors = Array.from({ length: board.getAttribute('position').count }, () => [r!, g!, b!]).flat();
-      return board.setAttribute('color', new Float32BufferAttribute(colors, 3));
+      light(board, { x, y, z }, { x: out.x, y: 0, z: out.z });
+      return board;
     });
     Object.assign(paint, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     return new Mesh(mergeGeometries(boards), paint);
@@ -386,29 +390,58 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       (e) => shadowBox(e) ?? [],
     ),
   ];
-  const lit = lighting(LAMPS, occluders);
-  const shade = (at: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }) =>
-    overhead ? ([0.8 + 0.2 * normal.y, 0.8 + 0.2 * normal.y, 0.8 + 0.2 * normal.y] as const) : lit(at, normal);
+  const station = lightParts(LAMPS, occluders);
+  const emergency = lightParts(EMERGENCY_LAMPS.map(lightFrom), occluders);
+  /** The light at a point from the sky, the station's lamps and the emergency lamps. */
+  function lightAt(at: Point, normal: Point): [number, number, number] {
+    if (overhead) return [0.8 + 0.2 * normal.y, 0, 0];
+    const { sky, glow } = station(at, normal);
+    return [sky, glow, emergency(at, normal).glow];
+  }
+  const tint = (color: readonly number[]) => ({ value: new Color(...(color as [number, number, number])) });
+  const lights = {
+    skyColor: tint(overhead ? [1, 1, 1] : light.moon.color),
+    lampColor: tint(light.lamp.color),
+    spareColor: tint(light.emergency.color.map((c) => c * light.emergency.strength)),
+    lampPower: { value: 1 },
+    sparePower: { value: 0 },
+  };
+  /** Adds up the three kinds of light as it is drawn, so that the lamps can go out. A sign is never so dark that it can't be read. */
+  function litBy(material: MeshBasicMaterial, sign = false): MeshBasicMaterial {
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, lights);
+      const sum = 'lit.x * skyColor + lit.y * lampPower * lampColor + lit.z * sparePower * spareColor';
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 lit;\nuniform vec3 skyColor;\nuniform vec3 lampColor;\nuniform vec3 spareColor;\nuniform float lampPower;\nuniform float sparePower;\nvarying vec3 vLit;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLit = ${sign ? `clamp(${sum}, ${light.signFloor.toFixed(2)}, 1.0)` : sum};`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vLit;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vLit;');
+    };
+    material.customProgramCacheKey = () => `lit ${sign}`;
+    return material;
+  }
 
-  // One material for everything lit: the light is already in the colors, so the
+  // One material for everything lit: the light is already worked out, so the
   // brightness slider only has to scale it.
-  const solid = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const solid = litBy(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   const edge = new LineBasicMaterial({ color: LINES, toneMapped: false });
   const lettering: MeshBasicMaterial[] = [];
 
-  /** Colors each corner of a shape by the light that falls there. */
+  /** Colors a shape, and works out the light that falls on each corner. */
   function bake(shape: BufferGeometry, color: number | Color): BufferGeometry {
     const own = new Color(color);
     const at = shape.getAttribute('position');
     const normal = shape.getAttribute('normal');
     const colors = new Float32Array(at.count * 3);
+    const lit = new Float32Array(at.count * 3);
     const point = new Vector3();
     const facing = new Vector3();
     for (let i = 0; i < at.count; i++) {
-      const [r, g, b] = shade(point.fromBufferAttribute(at, i), facing.fromBufferAttribute(normal, i));
-      colors.set([own.r * r, own.g * g, own.b * b], i * 3);
+      colors.set([own.r, own.g, own.b], i * 3);
+      lit.set(lightAt(point.fromBufferAttribute(at, i), facing.fromBufferAttribute(normal, i)), i * 3);
     }
-    return shape.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    return shape.setAttribute('color', new Float32BufferAttribute(colors, 3)).setAttribute('lit', new Float32BufferAttribute(lit, 3));
   }
 
   // Everything that never moves is gathered by patch of ground, to keep draw
@@ -532,12 +565,28 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         post === undefined ? [] : [slab({ minX: x - out.x * 0.04 - 0.04, maxX: x - out.x * 0.04 + 0.04, minZ: z - out.z * 0.04 - 0.04, maxZ: z - out.z * 0.04 + 0.04 }, post, y)],
       ),
     );
-    for (const sign of signs(shade)) {
+    const evenly = (board: BufferGeometry, at: Point, normal: Point) => {
+      const lit = lightAt(at, normal);
+      board.setAttribute('lit', new Float32BufferAttribute(Array.from({ length: board.getAttribute('position').count }, () => lit).flat(), 3));
+    };
+    for (const sign of signs(evenly)) {
+      litBy(sign.material as MeshBasicMaterial, true);
       lettering.push(sign.material as MeshBasicMaterial);
       scene.add(sign);
       posted.push(sign);
     }
   }
+  // The new look has the bodies of the emergency lamps in its own rooms. Both share the glass.
+  const glass = new MeshBasicMaterial({ color: GLASS, toneMapped: false });
+  if (!overhead) {
+    const spares = EMERGENCY_LAMPS.map((lamp) => ({ at: lightFrom(lamp), ...emergencyLamp(lamp) }));
+    for (const { at, body } of spares) keep('rail', false, roomLamp(at), body);
+    const panes = new Mesh(mergeGeometries(spares.map((s) => s.glass)), glass);
+    scene.add(panes);
+    // It shows through any doorway, as signs do.
+    posted.push(panes);
+  }
+
   const uprights = { rail: [] as Post[], roomRail: [] as Post[], fence: [] as Post[], gate: [] as Post[], rod: [] as Post[], roomRod: [] as Post[] };
   const rails = SOLIDS.filter((s) => s.kind === 'rail' && (s.bottom ?? 0) < cut - 1);
   for (const rail of rails) keep('rail', false, redrawn(rail), ...railing(rail, redrawn(rail) ? uprights.roomRail : uprights.rail));
@@ -566,27 +615,29 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     }
   }
   // Posts are all one shape, stretched and lit one by one.
-  const paintwork = new MeshBasicMaterial({ toneMapped: false });
+  const paintwork = litBy(new MeshBasicMaterial({ toneMapped: false }));
   const unit = new BoxGeometry(1, 1, 1);
   const size = new Matrix4();
   for (const [kind, posts] of Object.entries(uprights)) {
     if (posts.length === 0) continue;
     const own = new Color(kind === 'roomRail' ? COLORS['rail'] : (COLORS[kind] ?? COLORS['steel']));
-    const mesh = new InstancedMesh(unit, paintwork, posts.length);
+    const lit = new InstancedBufferAttribute(new Float32Array(posts.length * 3), 3);
+    const mesh = new InstancedMesh(unit.clone().setAttribute('lit', lit), paintwork, posts.length);
     posts.forEach(({ x, z, bottom, top, thick }, i) => {
       mesh.setMatrixAt(i, size.makeScale(thick, top - bottom, thick).setPosition(x, (bottom + top) / 2, z));
-      const [r, g, b] = shade({ x, y: (bottom + top) / 2, z }, { x: 0, y: 0, z: 1 });
-      mesh.setColorAt(i, new Color(own.r * r, own.g * g, own.b * b));
+      mesh.setColorAt(i, own);
+      lit.set(lightAt({ x, y: (bottom + top) / 2, z }, { x: 0, y: 0, z: 1 }), i * 3);
     });
     scene.add(mesh);
     if (kind.startsWith('room')) plain.push(mesh);
   }
 
   // The lamps themselves, which glow whatever the brightness.
+  const bulb = new MeshBasicMaterial({ color: BULB, toneMapped: false });
   for (const inRoom of [false, true]) {
     const bulbs = LAMPS.filter((l) => roomLamp(l) === inRoom && (!overhead || (l.y >= level && l.y < cut + 2)));
     if (bulbs.length === 0) continue;
-    const mesh = new InstancedMesh(unit, new MeshBasicMaterial({ color: BULB, toneMapped: false }), bulbs.length);
+    const mesh = new InstancedMesh(unit, bulb, bulbs.length);
     bulbs.forEach(({ x, y, z }, i) => mesh.setMatrixAt(i, size.makeScale(0.35, 0.15, 0.35).setPosition(x, overhead ? level + 0.1 : y, z)));
     scene.add(mesh);
     if (inRoom) plain.push(mesh);
@@ -607,7 +658,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   let fresh: NewLook | undefined;
   let state: 'plain' | 'loading' | 'new' | 'failed' = 'plain';
   let shown = '';
-  let power = 1;
+  let lamps: Burning = { station: 1, emergency: 0 };
   let stirred = false;
   /** How far round the wheel was when its shadow was last worked out. */
   let shadowed = 0;
@@ -667,7 +718,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       const { createNewLook } = await import('./new-look.ts');
       const old = scene.children.filter((thing) => thing instanceof Mesh || thing instanceof LineSegments);
       const made = await createNewLook(scene, occluders, renderer);
-      made.power(power);
+      made.burn(lamps);
       DOORS.forEach((door, i) => {
         const leaf = leaves[i];
         const look = doorRoom(door) && made.door(door);
@@ -753,9 +804,14 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       });
     },
     look: () => state,
-    power(level) {
-      power = level;
-      fresh?.power(level);
+    burn(burning) {
+      lamps = burning;
+      lights.lampPower.value = burning.station;
+      lights.sparePower.value = burning.emergency;
+      bulb.color.set(BULB).multiplyScalar(Math.max(BULB_OUT, burning.station));
+      glass.color.set(GLASS).multiplyScalar(Math.max(GLASS_OUT, burning.emergency));
+      edge.color.set(LINES).multiplyScalar(LINES_OUT + (1 - LINES_OUT) * burning.station);
+      fresh?.burn(burning);
     },
     lift(lifted) {
       fresh?.lift(lifted);

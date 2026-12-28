@@ -9,6 +9,7 @@
     { "at": "Feed pump B", "does": "fix", "what": "feedPumpB", "label": "Reset pump B", "seconds": 4 },
     { "at": "Feedwater valve", "does": "fix", "what": "feedwaterValve", "label": "Free valve", "seconds": 8 },
     { "at": "Feedwater valve", "does": "open", "what": "feedwaterValve", "label": "Open valve", "seconds": 12 },
-    { "at": "Feedwater valve", "does": "close", "what": "feedwaterValve", "label": "Close valve", "seconds": 12 }
+    { "at": "Feedwater valve", "does": "close", "what": "feedwaterValve", "label": "Close valve", "seconds": 12 },
+    { "at": "Backup generator", "does": "start", "what": "backupGenerator", "label": "Start generator", "seconds": 5 }
   ]
 }

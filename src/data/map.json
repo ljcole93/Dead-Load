@@ -371,6 +371,25 @@
     {"x": 62, "z": 11.5, "y": 4.45},
     {"x": 55, "z": 22, "y": 4.45}
   ],
+  "emergencyLamps": [
+    {"x": 28, "z": 21.1, "y": 6.6, "faces": "west"},
+    {"x": 18.6, "z": 15, "y": 6.6, "faces": "south"},
+    {"x": 29, "z": 17.4, "y": 7.2, "faces": "east"},
+    {"x": 29, "z": 8.4, "y": 2.8, "faces": "east"},
+    {"x": 29, "z": 26, "y": 3.35, "faces": "east"},
+    {"x": 45, "z": 17.6, "y": 3.2, "faces": "west"},
+    {"x": 38.6, "z": 22, "y": 6.7, "faces": "north", "post": 6.2},
+    {"x": 37, "z": 30, "y": 5.5, "faces": "north"},
+    {"x": 28, "z": 26, "y": 3.35, "faces": "west"},
+    {"x": 23.2, "z": 21.5, "y": 3.76, "faces": "down"},
+    {"x": 24, "z": 15, "y": 3.35, "faces": "south"},
+    {"x": 24, "z": 14, "y": 3.35, "faces": "north"},
+    {"x": 28, "z": 4, "y": 3.35, "faces": "west"},
+    {"x": 16, "z": 9, "y": 6.6, "faces": "east"},
+    {"x": 15, "z": 3, "y": 3.35, "faces": "west"},
+    {"x": 15, "z": 9, "y": 7.6, "faces": "west"},
+    {"x": 0, "z": 15, "y": 3.9, "faces": "east"}
+  ],
   "signs": [
     {"text": "Boiler house", "x": -1, "z": 15, "y": 2.75, "faces": "west"},
     {"text": "Fuel yard", "x": 0, "z": 15, "y": 2.75, "faces": "east"},

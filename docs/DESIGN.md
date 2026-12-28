@@ -76,6 +76,9 @@ milestone 5.
 - Every pipe runs from one machine to another, so the player can learn the plant
   by following them.
 - The generator is connected by hand, at the breaker on the turbine floor.
+- With no power, every lamp goes out and emergency lamps light the ways out until
+  the batteries run down. Signs can always be read. The backup generator starts by
+  hand, in the electrical room.
 - Pushing the move stick past its edge sprints, mostly forward only. Stamina
   limits it and comes back when you ease off. You can't sprint while working on
   equipment. From milestone 4, sprinting makes noise that draws the dead.
@@ -142,9 +145,10 @@ room.
 
 A room in this look has up to three real-time lamps with shadows, which move to
 wherever the player is. All other light is worked out once and kept in the
-surfaces, apart from the sky's, so that the lamps can go out. Soft dark edges
-where things meet are worked out once too. The limit is about 100 draw calls and
-100,000 triangles, shadows included.
+surfaces, in three parts: the sky's, the lamps' and the emergency lamps'. So the
+lamps can go out, and the emergency lamps shine only in a blackout. Soft dark
+edges where things meet are worked out once too. The limit is about 100 draw calls
+and 100,000 triangles, shadows included.
 
 Every room and character is made ready while the look loads. Doing it when
 something first comes into view stops the game for a moment. A room behind shut

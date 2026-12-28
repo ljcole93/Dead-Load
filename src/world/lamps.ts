@@ -1,6 +1,7 @@
 // The new look's light. A few real-time lamps with shadows serve whichever zone
 // the player is in. Every other lamp, and those same lamps once the player has
-// left, are worked out once and kept in the surfaces.
+// left, are worked out once and kept in the surfaces. So are the emergency lamps,
+// which only light up when all the others are out.
 import {
   BufferGeometry,
   Color,
@@ -19,7 +20,7 @@ import {
 import light from '../data/light.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
-import { type Point, lightParts } from './light.ts';
+import { type Burning, type Point, lightParts } from './light.ts';
 import { type Box, within } from './rooms.ts';
 import { SHADOWS } from './shadows.ts';
 
@@ -38,7 +39,7 @@ export interface Room {
   zones: Zone[];
   /** 1 while the real-time lamps are in the zone, and 0 once its stored light has taken over. */
   live: { value: number }[];
-  /** Light that is there whatever the lamps do: the night sky, or a room's own dimness. */
+  /** Light from no lamp: the night sky's, or what a room's own walls throw about. */
   ambient: { value: Color };
   /** Stores the light on a shape where it stands, seen from its own normals. */
   store(shape: BufferGeometry): BufferGeometry;
@@ -47,19 +48,24 @@ export interface Room {
 export interface Lamps {
   /** The real-time lamps, to go in the scene. */
   group: Group;
-  room(zones: Zone[], others: readonly Point[], ambient: Color, ambientAt?: (normal: Point) => number): Room;
+  /** The night sky's light stays when the lamps go out. A room lit by its own walls keeps only a part of that, from 0 to 1. */
+  room(zones: Zone[], others: readonly Point[], ambient: Color, ambientAt?: (normal: Point) => number, inTheDark?: number): Room;
   /** Makes a material take the room's light. */
   paint<T extends MeshStandardMaterial | MeshLambertMaterial>(material: T, room: Room, mute?: { average: Color; keep: number }): T;
   /** Something lit up in itself, which goes out with the lamps. */
   glow(color: number): MeshBasicMaterial;
+  /** Keeps the small lights on a panel lit for as long as there is any power, from the batteries too. */
+  pilot(material: MeshLambertMaterial): MeshLambertMaterial;
   /** Stand-ins that cast the shadows of these shapes in a room, without their smallest parts. */
   cast(shapes: BufferGeometry[], room: Room): Group;
   /** True while the real-time lamps are in a room. Nothing outside it needs to cast a shadow. */
   serving(room: Room): boolean;
   /** Moves the lamps to the player's zone. Call once a frame. */
   follow(at: Point, seconds: number, moving: readonly Point[], stirred: boolean): void;
-  /** How brightly every lamp burns: 1 as normal, 0 for a blackout. */
+  /** How brightly the station's lamps burn: 1 as normal, 0 for a blackout. */
   power: { value: number };
+  /** Sets how brightly every lamp burns. */
+  burn(lamps: Burning): void;
 }
 
 /**
@@ -77,12 +83,17 @@ export function skipUnlit(chunk: string): string {
 }
 
 /** Surroundings, if given, show as a sheen on the surfaces that can shine. */
-export function createLamps(occluders: readonly Rect[], surroundings?: Texture): Lamps {
+export function createLamps(occluders: readonly Rect[], surroundings?: Texture, emergency: readonly Point[] = []): Lamps {
   const power = { value: 1 };
+  const spare = { value: 0 };
+  const spareColor = { value: new Color(...(light.emergency.color as [number, number, number])).multiplyScalar(light.emergency.strength) };
+  const spareLight = lightParts(emergency, occluders, true);
   const lampColor = { value: new Color(...(light.lamp.color as [number, number, number])) };
   const rooms: Room[] = [];
+  const dimmed: { room: Room; ambient: Color; inTheDark: number }[] = [];
   const casters: { group: Group; room: Room }[] = [];
   const glows: { material: MeshBasicMaterial; color: Color }[] = [];
+  const pilots: { material: MeshLambertMaterial; bright: number }[] = [];
 
   const group = new Group();
   const pool = Array.from({ length: look.lamps }, () => {
@@ -128,7 +139,7 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture):
   return {
     group,
     power,
-    room(zones, others, ambient, ambientAt) {
+    room(zones, others, ambient, ambientAt, inTheDark = 1) {
       const still = lightParts(others, occluders);
       const keyed = zones.map((zone) => lightParts(zone.lamps, occluders));
       const room: Room = {
@@ -139,10 +150,10 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture):
           const at = shape.getAttribute('position');
           const normal = shape.getAttribute('normal');
           const stored = new Float32Array(at.count * 4);
-          const from = new Float32Array(at.count * 3);
+          const from = new Float32Array(at.count * 4);
           const point = new Vector3();
           const facing = new Vector3();
-          const known = new Map<string, readonly [number, number, number, number, number, number, number]>();
+          const known = new Map<string, readonly [number, number, number, number, number, number, number, number]>();
           for (let i = 0; i < at.count; i++) {
             point.fromBufferAttribute(at, i);
             facing.fromBufferAttribute(normal, i);
@@ -155,16 +166,17 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture):
               const all = [base, ...keys];
               const sum = all.reduce((total, p) => total + p.glow, 0) || 1;
               const way = (axis: 'x' | 'y' | 'z') => all.reduce((total, p) => total + p.toward[axis] * p.glow, 0) / sum;
-              found = [ambientAt ? ambientAt(facing) : base.sky, base.glow, keys[0]?.glow ?? 0, keys[1]?.glow ?? 0, way('x'), way('y'), way('z')];
+              found = [ambientAt ? ambientAt(facing) : base.sky, base.glow, keys[0]?.glow ?? 0, keys[1]?.glow ?? 0, way('x'), way('y'), way('z'), spareLight(point, facing).glow];
               known.set(key, found);
             }
             stored.set(found.slice(0, 4), i * 4);
-            from.set(found.slice(4), i * 3);
+            from.set(found.slice(4), i * 4);
           }
-          return shape.setAttribute('stored', new Float32BufferAttribute(stored, 4)).setAttribute('toward', new Float32BufferAttribute(from, 3));
+          return shape.setAttribute('stored', new Float32BufferAttribute(stored, 4)).setAttribute('toward', new Float32BufferAttribute(from, 4));
         },
       };
       rooms.push(room);
+      dimmed.push({ room, ambient: ambient.clone(), inTheDark });
       return room;
     },
 
@@ -175,15 +187,15 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture):
         material.envMapIntensity = look.reflections;
       }
       material.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, { liveA, liveB, lampPower: power, lampColor, ambientColor: room.ambient });
+        Object.assign(shader.uniforms, { liveA, liveB, lampPower: power, lampColor, sparePower: spare, spareColor, ambientColor: room.ambient });
         if (mute) Object.assign(shader.uniforms, { muteTo: { value: mute.average }, muteKeep: { value: mute.keep } });
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nattribute vec4 stored;\nattribute vec3 toward;\nvarying vec4 vStored;\nvarying vec3 vToward;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStored = stored;\nvToward = (viewMatrix * vec4(toward, 0.0)).xyz;');
+          .replace('#include <common>', '#include <common>\nattribute vec4 stored;\nattribute vec4 toward;\nvarying vec4 vStored;\nvarying vec4 vToward;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStored = stored;\nvToward = vec4((viewMatrix * vec4(toward.xyz, 0.0)).xyz, toward.w);');
         shader.fragmentShader = shader.fragmentShader
           .replace(
             '#include <common>',
-            '#include <common>\nvarying vec4 vStored;\nvarying vec3 vToward;\nuniform float liveA;\nuniform float liveB;\nuniform float lampPower;\nuniform vec3 lampColor;\nuniform vec3 ambientColor;\nuniform vec3 muteTo;\nuniform float muteKeep;',
+            '#include <common>\nvarying vec4 vStored;\nvarying vec4 vToward;\nuniform float liveA;\nuniform float liveB;\nuniform float lampPower;\nuniform vec3 lampColor;\nuniform float sparePower;\nuniform vec3 spareColor;\nuniform vec3 ambientColor;\nuniform vec3 muteTo;\nuniform float muteKeep;',
           )
           .replace('#include <map_fragment>', `#include <map_fragment>\n${mute ? 'diffuseColor.rgb = mix(muteTo, diffuseColor.rgb, muteKeep);' : ''}`)
           .replace('#include <lights_fragment_begin>', skipUnlit(ShaderChunk.lights_fragment_begin))
@@ -219,10 +231,10 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture):
               float lamps = vStored.y + vStored.z * (1.0 - liveA) + vStored.w * (1.0 - liveB);
               #ifdef USE_NORMALMAP
                 // Stored light still comes from somewhere, so bumps can show in it.
-                float flatOn = dot(nonPerturbedNormal, vToward);
-                lamps *= clamp(1.0 + (dot(normal, vToward) - flatOn) * 1.4, 0.35, 1.8);
+                float flatOn = dot(nonPerturbedNormal, vToward.xyz);
+                lamps *= clamp(1.0 + (dot(normal, vToward.xyz) - flatOn) * 1.4, 0.35, 1.8);
               #endif
-              reflectedLight.indirectDiffuse += diffuseColor.rgb * shut * (ambientColor * vStored.x * ${look.ambientStrength.toFixed(2)} + lampColor * lampPower * lamps * ${look.storedStrength.toFixed(2)});
+              reflectedLight.indirectDiffuse += diffuseColor.rgb * shut * (ambientColor * vStored.x * ${look.ambientStrength.toFixed(2)} + (lampColor * lampPower * lamps + spareColor * sparePower * vToward.w) * ${look.storedStrength.toFixed(2)});
             }`,
           );
       };
@@ -234,6 +246,20 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture):
       const material = new MeshBasicMaterial({ color, toneMapped: false });
       glows.push({ material, color: material.color.clone() });
       return material;
+    },
+
+    pilot(material) {
+      pilots.push({ material, bright: material.emissiveIntensity });
+      return material;
+    },
+
+    burn({ station, emergency: batteries }) {
+      power.value = station;
+      spare.value = batteries;
+      for (const lamp of pool) lamp.intensity = look.lampIntensity * station;
+      for (const { material, color } of glows) material.color.copy(color).multiplyScalar(Math.max(0.02, station));
+      for (const { room, ambient, inTheDark } of dimmed) room.ambient.value.copy(ambient).multiplyScalar(inTheDark + (1 - inTheDark) * station);
+      for (const { material, bright } of pilots) material.emissiveIntensity = bright * Math.max(station, batteries);
     },
 
     serving: (room) => now?.room === room,
@@ -298,8 +324,6 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture):
       }
       for (const room of rooms) room.live.forEach((live, i) => (live.value = now?.room === room && now.index === i ? level : 0));
       for (const caster of casters) caster.group.visible = now?.room === caster.room;
-      for (const lamp of pool) lamp.intensity = look.lampIntensity * power.value;
-      for (const { material, color } of glows) material.color.copy(color).multiplyScalar(Math.max(0.02, power.value));
       if (stirred) for (const lamp of pool) owed.add(lamp);
       sinceMoving += seconds;
       const [next] = owed;

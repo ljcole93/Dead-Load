@@ -6,6 +6,7 @@ import { type Hands, IDLE, type Job, JOBS, jobsAt, letGo, lookAt, startJob, step
 import { coldPlant, type Plant, readPlant, runningPlant, setFeedwater, setLevelControl, startMachine, stepPlant, stopMachine } from '../../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../../src/sim/world.ts';
 import { jobLabel, jobText } from '../../src/ui/jobText.ts';
+import { blackOut } from '../../src/ui/testPlant.ts';
 import { buildLayout } from '../../src/world/layout.ts';
 import { gapTo, reachTo } from '../../src/world/reach.ts';
 import { type Walker, walk } from '../../src/world/walker.ts';
@@ -15,6 +16,7 @@ import map from './rooms.json' with { type: 'json' };
 const PUMP_A = 'Feed pump A';
 const PUMP_B = 'Feed pump B';
 const VALVE = 'Feedwater valve';
+const GENERATOR = 'Backup generator';
 
 const job = (id: string): Job => JOBS.find((j) => j.id === id)!;
 const labels = (place: string, p: Plant): string[] => jobsAt(place, p).map((j) => j.label);
@@ -55,13 +57,13 @@ test('every job is at a place on the map and is for something in the plant', () 
     expect(seconds).toBeLessThan(15);
   }
   expect(new Set(JOBS.map((j) => j.id)).size).toBe(JOBS.length);
-  expect(WORKPLACES).toEqual([PUMP_A, PUMP_B, VALVE]);
+  expect(WORKPLACES).toEqual([PUMP_A, PUMP_B, VALVE, GENERATOR]);
 });
 
 test('with nothing wrong, the only job is to start the standby pump', () => {
   const steady = runningPlant(0.6);
   expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Start pump B']);
-  expect(WORKPLACES.map((place) => lookAt(place, steady))).toEqual(['Running', 'Stopped', '60%, set from the board']);
+  expect(WORKPLACES.map((place) => lookAt(place, steady))).toEqual(['Running', 'Stopped', '60%, set from the board', 'Running']);
 });
 
 test('a tripped pump: start the standby by hand, then reset the first one to be the next standby', () => {
@@ -159,6 +161,26 @@ test('a job the plant refuses says why, before it starts or partway through', ()
   let p = dark;
   for (const what of ['feedPumpA', 'feedPumpB', 'feedwaterValve'] as const) p = finish(breakDown(p, what), `fix ${what}`);
   expect(p.broken).toEqual(dark.broken);
+});
+
+test('in a blackout, only the backup generator starts, and it brings the power back', () => {
+  let p = pass({ hands: IDLE, plant: blackOut(setLevelControl(runningPlant(0.6), true)) }, 1).plant;
+  expect(readPlant(p)).toMatchObject({ stationPowered: false, boilerTripped: true, breakerClosed: false });
+  expect(Object.values(p.running)).not.toContain(true);
+  // Nobody has to hurry: it starts long after the batteries have gone flat.
+  p = pass({ hands: IDLE, plant: p }, 600 * TICKS_PER_SECOND).plant;
+  expect(readPlant(p).gaugesLive).toBe(false);
+  for (const pump of ['feedPumpA', 'feedPumpB']) expect(startJob(IDLE, p, job(`start ${pump}`)).reason).toMatch(/backup generator/);
+  expect(labels(GENERATOR, p)).toEqual(['Start generator']);
+  expect(lookAt(GENERATOR, p)).toBe('Stopped');
+  p = finish(p, 'start backupGenerator');
+  expect(readPlant(p)).toMatchObject({ stationPowered: true, gaugesLive: true });
+  expect(lookAt(GENERATOR, p)).toBe('Running');
+  expect(labels(GENERATOR, p)).toEqual([]);
+  // The rest waits to be started again, which now works.
+  expect(Object.entries(p.running).filter(([, on]) => on)).toEqual([['backupGenerator', true]]);
+  p = finish(p, 'start feedPumpA');
+  expect(readPlant(p).running.feedPumpA).toBe(true);
 });
 
 test('the panel shows how far a job has got, and how far open the valve is', () => {
