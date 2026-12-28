@@ -44,6 +44,7 @@ const SPOTS: Record<string, string> = {
   'electrical-spare': '25.7,17.3,0,-40,-14',
   'electrical-batteries': '23.2,26.8,0,165,-4',
   'electrical-fuel': '26.4,27.2,0,190,-10',
+  'turbine-foot': '37,29,0,82,4',
   'turbine-hall': '43.8,28.5,0,40,6',
   'turbine-north': '43.5,4.6,0,145,2',
   'turbine-under': '32.6,5.6,0,-125,4',
@@ -62,7 +63,8 @@ const SPOTS: Record<string, string> = {
 const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
 const EMPTY = /^(control|safe|pump|electrical|turbine|steam)-/;
-const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies' };
+// In the last two the station has no power, and in the very last its batteries are flat too.
+const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies', dark: '&dark', flat: '&dark=0' };
 
 // Counting needs no detail, so it is done small and only the picture is full size.
 const FULL = { width: 844, height: 390 };

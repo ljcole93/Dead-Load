@@ -19,13 +19,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import room from '../data/control-room.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import type { Lamps, Room } from './lamps.ts';
+import { emergencyLamp, lightFrom } from './emergency.ts';
 import { STATION } from './layout.ts';
 import { TURN } from './models.ts';
-import { CONTROL_ROOM, doorstep } from './rooms.ts';
+import { CONTROL_ROOM, doorstep, within } from './rooms.ts';
 import { SKIN, ahead, reach, skinOver, trimmed } from './skin.ts';
 import { annunciator, ceilingTiles, chart, clockFace, dials, floorTiles, paintedSteel, wallPaint } from './textures.ts';
 
-const { CELL, DECKS, DECK_THICKNESS, DOORS, EQUIPMENT, SOLIDS } = STATION;
+const { CELL, DECKS, DECK_THICKNESS, DOORS, EMERGENCY_LAMPS, EQUIPMENT, SOLIDS } = STATION;
 const floor = room.floor;
 const ceiling = floor + room.ceiling;
 const area = CONTROL_ROOM;
@@ -86,6 +87,7 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
     new Color(...(room.fillColor as [number, number, number])),
     // Light thrown about by pale walls, a little less of it from below.
     (normal) => room.fill * (0.75 + 0.25 * normal.y),
+    room.fillInTheDark,
   );
   const material = (settings: MeshStandardMaterialParameters) => lamps.paint(new MeshStandardMaterial(settings), lit);
   // Matte surfaces get the cheap kind of lighting; only shiny ones pay for more.
@@ -102,7 +104,7 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
     windows: matte({ map: annunciator(room.alarmWindows) }),
     chart: matte({ map: chart() }),
     clock: matte({ map: clockFace() }),
-    lamp: matte({ color: 0x1c3a28, emissive: 0x58d68a, emissiveIntensity: 0.9 }),
+    lamp: lamps.pilot(matte({ color: 0x1c3a28, emissive: 0x58d68a, emissiveIntensity: 0.9 })),
   };
   const shapes = new Map<Material, BufferGeometry[]>();
   const add = (of: Material, ...more: (BufferGeometry | undefined)[]) => {
@@ -242,6 +244,11 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
   const onWall = place(clock.x * CELL, floor + clock.height, clock.z * CELL, clock.faces);
   add(paint.dark, onWall(knob(0.23, 0.06).rotateX(Math.PI / 2).translate(0, 0, 0.03)));
   add(paint.clock, onWall(new CircleGeometry(0.2, 40).translate(0, 0, 0.062)));
+
+  for (const lamp of EMERGENCY_LAMPS) {
+    const { x, y, z } = lightFrom(lamp);
+    if (within(area, x, y, z)) add(paint.face, emergencyLamp(lamp).body);
+  }
 
   // Cable trays under the ceiling.
   for (const tray of room.trays) {

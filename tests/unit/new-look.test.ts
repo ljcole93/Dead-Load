@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { BoxGeometry, Color, ShaderChunk, SpotLight } from 'three';
+import { Box3, BoxGeometry, Color, Matrix4, ShaderChunk, SpotLight, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import house from '../../src/data/boiler-house.json' with { type: 'json' };
 import electrical from '../../src/data/electrical-room.json' with { type: 'json' };
@@ -8,6 +8,7 @@ import pipes from '../../src/data/pipes.json' with { type: 'json' };
 import pump from '../../src/data/pump-room.json' with { type: 'json' };
 import turbine from '../../src/data/turbine-hall.json' with { type: 'json' };
 import { inTheWay } from '../../src/world/collision.ts';
+import { emergencyLamp } from '../../src/world/emergency.ts';
 import { createLamps, skipUnlit } from '../../src/world/lamps.ts';
 import { STATION, VALVE_WIDTH } from '../../src/world/layout.ts';
 import { lightParts } from '../../src/world/light.ts';
@@ -88,6 +89,24 @@ test.each([halls[2], halls[3]])('what stands against the walls of the $name hall
     }
   }
   expect(low).toBeGreaterThan(4);
+});
+
+test('no emergency lamp is on a window, a column or anything else fixed to a hall', () => {
+  const { CELL, EMERGENCY_LAMPS } = STATION;
+  const fixed = halls.flatMap(({ plan, models }) =>
+    ('fixtures' in plan ? plan.fixtures : []).map((f) => {
+      const { min, max } = extent(models, f.model);
+      const stands = new Matrix4().makeRotationY(TURN[f.faces]!).setPosition(f.x * CELL, f.height, f.z * CELL);
+      return { model: f.model, box: new Box3(new Vector3(...min), new Vector3(...max)).applyMatrix4(stands) };
+    }),
+  );
+  expect(fixed.length).toBeGreaterThan(50);
+  const touching = EMERGENCY_LAMPS.flatMap((lamp) => {
+    const { body, glass } = emergencyLamp(lamp);
+    const box = new Box3().setFromArray([...body.getAttribute('position').array, ...glass.getAttribute('position').array]);
+    return fixed.filter((f) => f.box.intersectsBox(box)).map((f) => `${f.model} at ${lamp.x}, ${lamp.y}, ${lamp.z}`);
+  });
+  expect(touching).toEqual([]);
 });
 
 test('nothing of the turbine hall’s steel is in the way of the crane, or of a head on the gallery', () => {
@@ -449,6 +468,33 @@ test('lamps stay dark after moving until their old shadows are gone', () => {
   }
   for (let i = 0; i < 120; i++) lamps.follow({ x: 1, y: 1, z: 1 }, 1 / 60, [], false);
   expect(room.live[0]!.value).toBe(1);
+});
+
+test('in a blackout the lamps leave their shadows until they are back on, but for the first', () => {
+  const lamps = createLamps([]);
+  const box = { minX: 0, maxX: 5, minZ: 0, maxZ: 5, bottom: 0, top: 5 };
+  const aim = { x: 0, y: 0, z: 0 };
+  lamps.room([{ box, lamps: Array.from({ length: look.lamps }, (_, i) => ({ x: i, y: 4, z: 1, aim })) }], [], new Color());
+  const pool = lamps.group.children.filter((thing) => thing instanceof SpotLight);
+  /** Plays some frames with a door moving, and says how many shadows were drawn. */
+  const drawn = (frames: number, stirred: boolean) => {
+    let count = 0;
+    for (let i = 0; i < frames; i++) {
+      lamps.follow({ x: 1, y: 1, z: 1 }, 1 / 60, [], stirred);
+      for (const lamp of pool.filter((l) => l.shadow.needsUpdate)) {
+        lamp.shadow.needsUpdate = false;
+        // As drawing it does.
+        lamp.shadow.map ??= {} as NonNullable<typeof lamp.shadow.map>;
+        count++;
+      }
+    }
+    return count;
+  };
+  lamps.burn({ station: 0, emergency: 1 });
+  expect(drawn(10, false)).toBe(look.lamps);
+  expect(drawn(10, true)).toBe(0);
+  lamps.burn({ station: 1, emergency: 0 });
+  expect(drawn(10, false)).toBe(look.lamps);
 });
 
 test('shadows of what lies just outside a room are drawn along with what is next to it', () => {

@@ -14,9 +14,11 @@ import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import { buildControlRoom } from './control-room.ts';
 import type { Door, Doorway } from './doors.ts';
+import { lightFrom } from './emergency.ts';
 import { buildHall, loadKit } from './hall.ts';
 import { createLamps } from './lamps.ts';
 import { STATION } from './layout.ts';
+import type { Burning } from './light.ts';
 import { doorRoom } from './rooms.ts';
 import { type Left, type Place, WINDOWS, couldShow, deckHides, inSight } from './sight.ts';
 import { createSteam } from './steam.ts';
@@ -41,8 +43,8 @@ export interface NewLook {
   puffs(): number;
   /** Leaves out the parts of the halls that are off the screen, and rooms past windows that are. */
   trim(view: Frustum): void;
-  /** How brightly the lamps burn: 1 as normal, 0 for a blackout. */
-  power(level: number): void;
+  /** Sets how brightly the lamps burn. */
+  burn(lamps: Burning): void;
 }
 
 /** A plain lit room, blurred, for shiny surfaces to reflect. Made once, on the phone. */
@@ -60,7 +62,7 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   // as the stored light takes it for a box. The real-time lamps still shade it.
   const slung = STATION.EQUIPMENT.filter((e) => e.name in pumpRoom.hangers);
   const holds = (e: (typeof slung)[number], r: Rect) => r.minX >= e.minX && r.maxX <= e.maxX && r.minZ >= e.minZ && r.maxZ <= e.maxZ && (r.bottom ?? 0) >= e.bottom;
-  const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))), surroundings(renderer));
+  const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))), surroundings(renderer), STATION.EMERGENCY_LAMPS.map(lightFrom));
   const control = buildControlRoom(lamps);
   const kit = await loadKit();
   const [boiler, pump, electrical, turbine] = await Promise.all([
@@ -118,8 +120,6 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       dead.group.visible = walking && boiler.group.visible;
       for (const { part, box } of still) part.visible = view.intersectsBox(box);
     },
-    power(level) {
-      lamps.power.value = level;
-    },
+    burn: (burning) => lamps.burn(burning),
   };
 }

@@ -1,6 +1,8 @@
 // How much light falls on a point: a little from the night sky and the rest from
 // lamps. Worked out once when the station is drawn, so it costs nothing a frame.
+// The lamps can still go out, as their part is kept apart from the sky's.
 import light from '../data/light.json' with { type: 'json' };
+import type { Readings } from '../sim/plant.ts';
 import type { Rect } from './collision.ts';
 
 export interface Point {
@@ -8,8 +10,6 @@ export interface Point {
   y: number;
   z: number;
 }
-
-export type Color = [number, number, number];
 
 /** True if the straight line between two points passes through the box. */
 function blocks(box: Rect, a: Point, b: Point): boolean {
@@ -116,11 +116,23 @@ export function lightParts(lamps: readonly Point[], occluders: readonly Rect[]):
   };
 }
 
-/** The same light as red, green and blue multipliers for the surface's own color. */
-export function lighting(lamps: readonly Point[], occluders: readonly Rect[]): (at: Point, normal: Point) => Color {
-  const parts = lightParts(lamps, occluders);
-  return (at, normal) => {
-    const { sky, glow } = parts(at, normal);
-    return [0, 1, 2].map((i) => sky * light.moon.color[i]! + glow * light.lamp.color[i]!) as Color;
-  };
+/** How brightly the lamps burn, from 0, out, to 1. */
+export interface Burning {
+  station: number;
+  emergency: number;
+}
+
+/**
+ * How the plant would have them burn. The station's lamps need its supply. The
+ * emergency lamps run on the batteries, only while the others are out, and fade
+ * as the last of the charge goes.
+ */
+export const lampsFor = (now: Pick<Readings, 'stationPowered' | 'batteryCharge'>): Burning =>
+  now.stationPowered ? { station: 1, emergency: 0 } : { station: 0, emergency: Math.min(1, now.batteryCharge / light.emergency.fadesBelow) };
+
+/** Moves the lamps toward that. None goes out or comes on all at once. */
+export function fadeLamps(from: Burning, to: Burning, seconds: number): Burning {
+  const step = seconds / light.fadeSeconds;
+  const fade = (a: number, b: number) => a + Math.min(step, Math.max(-step, b - a));
+  return { station: fade(from.station, to.station), emergency: fade(from.emergency, to.emergency) };
 }

@@ -11,10 +11,11 @@ import { createFrameCounter, createJobPanel, createLookSwitches, createSliders, 
 import { find } from './ui/find.ts';
 import { createHandheld } from './ui/handheld.ts';
 import { jobLabel, jobText } from './ui/jobText.ts';
-import { createTestPlant, startingPlant } from './ui/testPlant.ts';
+import { blackOut, createTestPlant, startingPlant } from './ui/testPlant.ts';
 import { createTouch } from './ui/touch.ts';
 import { SHUT, type Door, doorInReach, doorSolids, stepDoor } from './world/doors.ts';
 import { STATION } from './world/layout.ts';
+import { fadeLamps, lampsFor } from './world/light.ts';
 import { reachTo } from './world/reach.ts';
 import { FULL_RESOLUTION, stepResolution } from './world/resolution.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
@@ -58,8 +59,6 @@ const looks = createLookSwitches(!query.has('plain'), query.has('zombies'));
 const cover = find('loading');
 let ready = overhead !== undefined || !looks.newLook;
 cover.hidden = ready;
-// Add ?dark to see the new look with its lamps out.
-if (query.has('dark')) view.power(0);
 let stamina = FULL_STAMINA;
 let doors: Door[] = DOORS.map(() => SHUT);
 /** Something close enough to use. */
@@ -78,7 +77,10 @@ let refusal: { place: string; reason: string; until: number } | undefined;
 // The simulation moves in fixed ticks. This is time not yet given to it.
 const TICK = 1 / night.ticksPerSecond;
 let owed = 0;
-let plant = startingPlant();
+// Add ?dark to start in a blackout, or &dark=0 for one with the batteries flat too.
+const dark = query.get('dark');
+let plant = dark === null ? startingPlant() : { ...blackOut(startingPlant()), battery: dark === '' ? 1 : Number(dark) };
+let lamps = lampsFor(readPlant(plant));
 let wheelBefore = wheelTurn('feedwaterValve', plant);
 let alarms = NO_ALARMS;
 let atBoard = false;
@@ -219,7 +221,10 @@ function frame(now: number): void {
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);
   view.show(looks.newLook, looks.zombies);
-  view.lift(readPlant(plant).safetyValves);
+  const reading = readPlant(plant);
+  lamps = fadeLamps(lamps, lampsFor(reading), seconds);
+  view.burn(lamps);
+  view.lift(reading.safetyValves);
   view.draw(walker, settings.fieldOfView, doors, open, seconds);
   if (!menu.hidden) {
     const { calls, triangles } = view.counts();
@@ -233,4 +238,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), scale: drawn.scale, look: view.look(), ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });

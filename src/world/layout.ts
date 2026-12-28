@@ -75,6 +75,12 @@ export interface MapData {
   ducts?: { size: number[]; carries: string; points: number[][]; valves?: ValveData[] }[];
   /** Where light comes from. x and z are cells, y metres up. */
   lamps?: { x: number; z: number; y: number }[];
+  /**
+   * Lamps that the batteries light when the station goes dark. x and z are on the
+   * wall behind one, or in the ceiling over one that faces down. One with no wall
+   * is on a post standing at the height `post`, which can be on top of a sign's.
+   */
+  emergencyLamps?: { x: number; z: number; y: number; faces: string; post?: number }[];
   /** Words on a wall, or on a post standing at the height `post`. x and z are cells, y metres up. */
   signs?: { text: string; x: number; z: number; y: number; faces: string; exit?: boolean; post?: number }[];
 }
@@ -360,6 +366,14 @@ export function buildLayout(map: MapData) {
 
   const LAMPS = (map.lamps ?? []).map((l) => ({ x: l.x * CELL, y: l.y, z: l.z * CELL }));
 
+  const EMERGENCY_LAMPS = (map.emergencyLamps ?? []).map((l) => ({
+    x: l.x * CELL,
+    y: l.y,
+    z: l.z * CELL,
+    out: l.faces === 'down' ? { x: 0, y: -1, z: 0 } : { ...FACES[l.faces as keyof typeof FACES], y: 0 },
+    post: l.post,
+  }));
+
   /** The middle of the starting cell. */
   const START = {
     x: (map.start.x + 0.5) * CELL,
@@ -394,6 +408,7 @@ export function buildLayout(map: MapData) {
     DUCTS,
     SIGNS,
     LAMPS,
+    EMERGENCY_LAMPS,
     VALVE,
     FLOORS,
     SOLIDS,

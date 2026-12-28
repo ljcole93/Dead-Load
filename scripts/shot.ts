@@ -33,6 +33,8 @@ interface State {
   stamina: number;
   /** How far round the feedwater valve's wheel is, from 0 to 1. */
   valve: number;
+  /** How brightly each kind of lamp burns, from 0 to 1. */
+  lamps: { station: number; emergency: number };
   look: string;
   prepared: number;
   puffs: number;
@@ -407,6 +409,52 @@ try {
   await walker.screenshot({ path: 'shots/freed.png' });
   if ((await walker.locator('.use:visible').count()) > 0) errors.push('A freed valve still offered something to do');
   console.log(`Turned the stuck valve from ${Math.round(stuck * 150)}% to ${Math.round(byHand * 150)}% by hand, left "${left}", came back and freed it.`);
+
+  // Black out the station, be refused a pump, find the backup generator by the
+  // emergency lamps and bring the lights back.
+  const lampsReach = (station: number, emergency: number) =>
+    walker.waitForFunction(
+      ([s, e]) => {
+        const { lamps } = (window as unknown as { deadLoad: () => State }).deadLoad();
+        return lamps.station === s && lamps.emergency === e;
+      },
+      [station, emergency] as const,
+      { timeout: 10000, polling: 'raf' },
+    );
+  await goTo(22, 9.8);
+  await goTo(24.2, (pumpA.z + pumpB.z) / 2);
+  await face(pumpA.x, pumpA.z);
+  await lampsReach(1, 0);
+  await test('Black out');
+  await lampsReach(0, 1);
+  await says(/^Stopped$/);
+  await button('Start pump A').tap();
+  await says(/Start the backup generator\.$/);
+  await walker.screenshot({ path: 'shots/blackout-refused.png' });
+  for (const [width, height] of SIZES) {
+    await walker.setViewportSize({ width, height });
+    await button('Start pump A').tap();
+    await walker.waitForTimeout(200);
+    for (const problem of await crowded(walker)) errors.push(`In a blackout on a screen ${width} by ${height}: ${problem}`);
+  }
+  await visit('electrical room in the dark', 0, [24, 12.5], [24, 17]);
+  const generator = workplace('Backup generator');
+  const panelAt = { x: (generator.minX + generator.maxX) / 2, z: generator.minZ + 1 };
+  await picture('blackout-room', panelAt.x, panelAt.z);
+  await goTo(22.2, panelAt.z);
+  await face(panelAt.x, panelAt.z);
+  await says(/^Stopped$/);
+  await button('Start generator').tap();
+  await says(/^[2-9]\d% done$/);
+  await walker.screenshot({ path: 'shots/blackout-starting.png' });
+  await says(/^Running$/);
+  await lampsReach(1, 0);
+  await walker.screenshot({ path: 'shots/blackout-over.png' });
+  if ((await walker.locator('.use:visible').count()) > 0) errors.push('A running generator still offered something to do');
+  console.log('Blacked out the station, was refused a pump, walked to the backup generator and brought the lights back.');
+  await test('Running plant');
+  await goTo(24, 17);
+  await goTo(24, 11);
 
   // Out of the turbine hall's east door to the gate, and look up at the sky.
   await visit('gate yard', 0, [26, 4], [30, 4], [43, 4], [43, 15], [48, 15], [62, 15]);

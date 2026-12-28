@@ -1,6 +1,8 @@
 {
   "moon": { "up": 0.06, "side": 0.04, "down": 0.025, "lean": 0.012, "color": [0.75, 0.85, 1.1] },
   "lamp": { "color": [1.0, 0.95, 0.86], "strength": 1.05, "reach": 8.5, "wrap": 0.2, "most": 1.35 },
+  "emergency": { "color": [0.8, 0.92, 1.1], "strength": 0.6, "fadesBelow": 0.15 },
+  "fadeSeconds": 0.3,
   "surfaceMetres": 1,
   "chunkMetres": 16,
   "fogNear": 6,

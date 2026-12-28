@@ -1,5 +1,5 @@
 {
-  "about": "The control room in the new look. A key light is lit in real time with shadows while the player is in the room. x and z are cells, heights metres. A wall panel gives the wall point under its middle and the way it faces.",
+  "about": "The control room in the new look. A key light is lit in real time with shadows while the player is in the room. Fill is the light thrown about by the pale walls, and fillInTheDark how much of it is left with the lamps out. x and z are cells, heights metres. A wall panel gives the wall point under its middle and the way it faces.",
   "area": { "x": 16, "z": 15, "w": 12, "d": 15 },
   "floor": 4,
   "ceiling": 3.25,
@@ -24,6 +24,7 @@
     { "x": 25, "z": 26, "key": true }
   ],
   "fill": 0.16,
+  "fillInTheDark": 0.25,
   "fillColor": [0.9, 0.95, 1.0],
   "alarmWindows": ["Drum level high", "Drum level low", "Steam pressure", "Furnace draught", "Fan tripped", "Feed pump", "Condenser vacuum", "Lube oil", "Vibration", "Overspeed", "Breaker open", "Station battery", "Fuel feed", "Ash hopper", "Cooling water", "Generator"],
   "trays": [ { "x": 17.2, "z": 15, "length": 10, "height": 2.95 } ]
