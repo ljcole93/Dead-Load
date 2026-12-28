@@ -116,6 +116,18 @@ def flow_limiter(name, size):
     return m
 
 
+def steam_trap(name, size):
+    """Lets out water but holds back steam. A float inside its pot works it, so there is nothing to turn."""
+    m = Model(name)
+    body(m, size, 0.07)
+    out, r = size['out'], size['rim']
+    m.tube([(0.03, -r + 0.01, 0), (0.03, -r + 0.04, 0), (0.03, 0.05, 0)], [0.05, 0.095, 0.095], PIPE, sides=8)
+    m.tube([(0.03, 0.05, 0), (0.03, 0.075, 0)], 0.115, STEEL, sides=8)
+    m.tube([(0.03, 0.075, 0), (0.03, r - 0.01, 0)], [0.085, 0.045], PIPE, sides=8)
+    m.box((0.115, -0.05, -0.03), (out, 0.02, 0.03), WORN)
+    return m
+
+
 def damper(name, size):
     """The lever outside a duct that turns the flap inside it. It is pinned to a plate with holes."""
     m = Model(name)
@@ -134,7 +146,7 @@ def damper(name, size):
     return m
 
 
-MAKERS = {'gate': gate_valve, 'check': check_valve, 'automatic': automatic_valve, 'metering': metering_valve, 'cock': cock, 'limiter': flow_limiter, 'damper': damper}
+MAKERS = {'gate': gate_valve, 'check': check_valve, 'automatic': automatic_valve, 'metering': metering_valve, 'cock': cock, 'limiter': flow_limiter, 'trap': steam_trap, 'damper': damper}
 
 if __name__ == '__main__':
     models = {}

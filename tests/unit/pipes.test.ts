@@ -55,8 +55,10 @@ test('water goes round the whole plant in pipes, and through the valve that is t
   for (const pump of ['Feed pump A', 'Feed pump B']) {
     expect([...piped(pump, 'water')]).toEqual(expect.arrayContaining([valve, 'Steam drum', 'Deaerator']));
   }
-  expect(piped('Condenser', 'water')).toContain('Condensate pump');
-  expect(piped('Condensate pump', 'water')).toContain('Deaerator');
+  for (const pump of ['Condensate pump A', 'Condensate pump B']) {
+    expect(piped('Condenser', 'water')).toContain(pump);
+    expect([...piped(pump, 'water')]).toEqual(expect.arrayContaining(['Deaerator', 'Condenser']));
+  }
 });
 
 test('steam goes from the drum through the superheater inside the boiler, to the turbine and on to the condenser', () => {
@@ -77,7 +79,7 @@ const kindsOn = (list: typeof runs) => list.flatMap((p) => p.valves.map((v) => v
 
 test('nothing can shut a safety valve off, or trap steam in the superheater', () => {
   const outlets = runs.filter((p) => /Safety|Relief/.test(joins(p, p.points[0]!).join()));
-  expect(outlets).toHaveLength(4);
+  expect(outlets).toHaveLength(5);
   for (const pipe of outlets) {
     expect(pipe.valves).toEqual([]);
     // Up and out over the roof, or into a stub of the same size that is.
@@ -122,6 +124,94 @@ test('air goes from its fan to the boiler, and smoke by way of the dust collecto
   const ends = DUCTS.map((d) => [d.points[0]!, d.points.at(-1)!].map((at) => EQUIPMENT.find((e) => nearTo(e, at, 0.1))?.name));
   expect(ends).toEqual([['Air fan', 'Boiler'], ['Boiler', 'Dust collector'], ['Dust collector', 'Exhaust fan'], ['Exhaust fan', 'Stack']]);
   expect(DUCTS.map((d) => d.valves.map((v) => v.kind))).toEqual([['damper'], ['damper'], [], []]);
+});
+
+/** Every kind of fitting on the pipes that a pipe from one machine reaches, before any other machine. */
+const fittingsFrom = (name: string, carries: string) => {
+  const reached = piped(name, carries);
+  return kindsOn(runs.filter((_, i) => reached.has(`pipe ${i}`)));
+};
+
+test('steam enters the turbine through a trip valve and a speed valve, and drains and seals what it should', () => {
+  const main = runs.find((p) => joins(p, p.points.at(-1)!).includes('Turbine') && p.valves.length === 3)!;
+  expect(main.valves.map((v) => v.kind)).toEqual(['gate', 'automatic', 'automatic']);
+  // The isolation valve stands before both, and a small pipe goes round it for warming up.
+  const isolation = EQUIPMENT.find((e) => e.name === 'Steam isolation valve')!;
+  const along = (at: Spot) => {
+    const leg = main.points.findIndex((to, i) => i > 0 && wayAt([main.points[i - 1]!, to], at));
+    const from = main.points[leg - 1]!;
+    return leg * 100 + Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z);
+  };
+  const branches = runs.filter((p) => p !== main && p.radius < main.radius && wayAt(main.points, p.points[0]!) && !EQUIPMENT.some((e) => e.name === 'Safety valves' && nearTo(e, p.points.at(-1)!, 0.2)));
+  const round = branches.find((p) => wayAt(main.points, p.points.at(-1)!))!;
+  expect(round.valves).toHaveLength(1);
+  const valve = along({ x: (isolation.minX + isolation.maxX) / 2, y: 5, z: (isolation.minZ + isolation.maxZ) / 2 });
+  expect(along(round.points[0]!)).toBeLessThan(valve);
+  expect(along(round.points.at(-1)!)).toBeGreaterThan(valve);
+  expect(along(round.points.at(-1)!)).toBeLessThan(along(main.valves[1]!));
+  const drain = branches.find((p) => p.valves.some((v) => v.kind === 'trap'))!;
+  expect(drain.valves.map((v) => v.kind)).toEqual(['gate', 'trap']);
+  expect(joins(drain, drain.points.at(-1)!)).toContain('Condenser');
+  const seal = branches.find((p) => p !== round && joins(p, p.points.at(-1)!).includes('Turbine'))!;
+  expect(seal.valves.map((v) => v.kind)).toEqual(['automatic']);
+});
+
+test('steam bled from the turbine heats the tank above the pump room, and can’t come back', () => {
+  const bled = runs.find((p) => joins(p, p.points[0]!).includes('Turbine') && p.valves.some((v) => v.kind === 'check'))!;
+  expect(bled.valves.map((v) => v.kind)).toEqual(['check', 'gate']);
+  const on = runs.find((p) => p !== bled && wayAt(p.points, bled.points.at(-1)!))!;
+  const heating = runs.find((p) => p !== on && wayAt(p.points, on.points.at(-1)!))!;
+  expect(joins(heating, heating.points.at(-1)!)).toContain('Deaerator');
+});
+
+test('each condensate pump can be shut off on both sides, and the way to the tank and back is automatic', () => {
+  for (const pump of ['Condensate pump A', 'Condensate pump B']) {
+    expect(kindsOn(between('Condenser', pump)), pump).toEqual(['gate']);
+    const out = runs.find((p) => joins(p, p.points[0]!).includes(pump) && p.points.at(-1)!.y > 2)!;
+    expect(out.valves.slice(0, 2).map((v) => v.kind), pump).toEqual(['check', 'gate']);
+  }
+  const main = runs.find((p) => joins(p, p.points[0]!).includes('Condensate pump A') && p.valves.length > 2)!;
+  expect(main.valves.slice(2).map((v) => v.kind)).toEqual(['gate', 'automatic', 'gate']);
+  const back = runs.find((p) => wayAt(main.points, p.points[0]!) && joins(p, p.points.at(-1)!).includes('Condenser'))!;
+  expect(back.valves.map((v) => v.kind)).toEqual(['automatic']);
+  expect(kindsOn(between('Make-up pump', 'Condenser'))).toEqual(['check', 'automatic']);
+  expect(between('Make-up water tank', 'Make-up pump')).toHaveLength(1);
+});
+
+test('cooling water also serves the oil cooler and the generator, and is let out far from where it is taken in', () => {
+  expect(fittingsFrom('Oil cooler', 'cooling water').sort()).toEqual(['gate', 'gate', 'gate', 'gate']);
+  expect([...piped('Oil cooler', 'cooling water')]).toEqual(expect.arrayContaining(['Generator', 'Condenser']));
+  const pumped = ['Cooling water pump A', 'Cooling water pump B'].map((name) => runs.find((p) => joins(p, p.points[0]!).includes(name) && p.points.at(-1)!.y === 0)!);
+  expect(pumped.map((p) => p.valves.map((v) => v.kind))).toEqual([['check', 'gate'], ['check', 'gate']]);
+  const [intake, outfall] = ['Cooling water intake', 'Warm water outfall'].map((name) => EQUIPMENT.find((e) => e.name === name)!);
+  // It comes back up out of the ground there.
+  expect(runs.find((p) => joins(p, p.points.at(-1)!).includes('Warm water outfall'))!.points[0]!.y).toBe(0);
+  expect(intake!.minZ - outfall!.maxZ).toBeGreaterThan(15);
+});
+
+test('oil goes through its cooler to three bearings, and nothing can stop it draining back', () => {
+  expect(fittingsFrom('Main oil pump', 'oil')).toEqual(['check', 'gate', 'check', 'gate']);
+  expect(piped('Main oil pump', 'oil')).toContain('Oil cooler');
+  const bearings = (name: string) => {
+    const reached = piped(name, 'oil');
+    return runs.filter((_, i) => reached.has(`pipe ${i}`)).flatMap((p) => [p.points[0]!, p.points.at(-1)!].flatMap((end) => EQUIPMENT.filter((e) => ['Turbine', 'Generator'].includes(e.name) && nearTo(e, end, 0.05))));
+  };
+  expect(bearings('Oil cooler')).toHaveLength(3);
+  const back = runs.filter((p) => p.carries === 'oil' && p.radius > 0.06);
+  expect(back).toHaveLength(3);
+  expect(back.flatMap((p) => p.valves)).toEqual([]);
+  expect(back.some((p) => joins(p, p.points.at(-1)!).includes('Lube oil tank'))).toBe(true);
+});
+
+test('the condenser’s relief valve and the air pump both blow out of doors', () => {
+  const outside = (p: (typeof runs)[number]) => p.points.at(-1)!.x > 46 && p.points.at(-1)!.y > 11;
+  const condenser = EQUIPMENT.find((e) => e.name === 'Condenser')!;
+  const relief = EQUIPMENT.find((e) => e.name === 'Relief valve' && e.bottom === condenser.top && e.minX > condenser.minX && e.maxX < condenser.maxX)!;
+  const blown = runs.find((p) => nearTo(relief, p.points[0]!, 0.05))!;
+  expect(outside(blown)).toBe(true);
+  expect(blown.valves).toEqual([]);
+  expect(kindsOn(between('Condenser', 'Air removal pump'))).toEqual(['gate', 'check']);
+  expect(outside(runs.find((p) => joins(p, p.points[0]!).includes('Air removal pump') && p.points.at(-1)!.y > 11)!)).toBe(true);
 });
 
 test('no pipe runs through another, a duct or a machine that it doesn’t join', () => {

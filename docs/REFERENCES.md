@@ -101,6 +101,15 @@ temperature is used.
 | A check valve and a shutoff next to the boiler on every pipe into it | Feedwater and chemicals |
 | A feed pump sends some water back to the tank, through an automatic valve and a limiter just before it | Both feed pumps |
 | Smoke is cleaned before it reaches the exhaust fan | The dust collector |
+| A trip valve and a speed valve in a row where steam enters the turbine | Both are automatic, after the isolation valve |
+| A small pipe round the isolation valve, to warm the turbine up gently | One valve, above head height |
+| A trap lets water out of the main steam pipe but holds steam back | It drains to the condenser |
+| Steam bled from the turbine heats the feedwater, and a check valve keeps it from coming back | From the turbine to the tank above the pump room |
+| Two condensate pumps, so that one can rest | Each has its own shutoffs |
+| Condensate can go back to the condenser when the tank needs none | An automatic valve on a pipe back |
+| A relief valve on the condenser that blows out of doors | Up the outside wall of the turbine hall |
+| Warm water is let out well away from where cold water is taken in | A basin at the far end of the gate yard |
+| Oil is cooled on its way to the bearings and drains back by itself | A cooler, and wide return pipes with no valve |
 
 They are part of the Whole Building Design Guide, https://www.wbdg.org:
 - TM 5-650, Central Boiler Plants

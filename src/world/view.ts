@@ -287,7 +287,7 @@ function showValve(v: (typeof PIPES)[number]['valves'][number]): { body: BufferG
     const plate = new BoxGeometry(0.03, half * 2, wide * 2).translate(0.015, 0, 0);
     return { body: plate.applyMatrix4(where), wheel: mergeGeometries([neck(0.02, out), new BoxGeometry(0.02, rim, 0.04).translate(out - 0.01, rim / 2, 0)]).applyMatrix4(where) };
   }
-  const covered = v.kind === 'check' || v.kind === 'limiter';
+  const covered = v.kind === 'check' || v.kind === 'limiter' || v.kind === 'trap';
   const body = mergeGeometries([new CylinderGeometry(wide, wide, half * 2, 8), covered ? neck(rim * 0.9, out) : neck(0.05, out * 0.66)]).applyMatrix4(where);
   if (covered) return { body, wheel: undefined };
   if (v.kind === 'automatic') return { body, wheel: neck(rim, 0.09).translate(out - 0.09, 0, 0).applyMatrix4(where) };
