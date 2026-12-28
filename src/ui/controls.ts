@@ -1,5 +1,6 @@
 // The frame counter, the full screen button, the hidden test menu, stamina bar,
 // valve gauge and Use button.
+import board from '../data/board.json' with { type: 'json' };
 import light from '../data/light.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Stamina } from '../world/stamina.ts';
@@ -120,6 +121,30 @@ export function onPress(button: HTMLButtonElement, act: () => void): void {
     e.preventDefault();
     act();
   });
+  // A click with no pointer comes from a keyboard.
+  button.addEventListener('click', (e) => {
+    if (e.detail === 0) act();
+  });
+}
+
+/** Acts on the touch, then over and over while it is held, until `act` returns false. */
+export function onHold(button: HTMLButtonElement, act: () => boolean): void {
+  let timer = 0;
+  const stop = (): void => clearTimeout(timer);
+  const again = (): void => {
+    // The board can shut, or the app be left, under a thumb that is still down.
+    if (button.offsetParent === null || document.hidden || !act()) return;
+    timer = window.setTimeout(again, board.repeatSeconds * 1000);
+  };
+  button.type = 'button';
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    stop();
+    // A thumb that slides off the button still ends the hold when it lifts.
+    button.setPointerCapture(e.pointerId);
+    if (act()) timer = window.setTimeout(again, board.holdSeconds * 1000);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) button.addEventListener(type, stop);
   // A click with no pointer comes from a keyboard.
   button.addEventListener('click', (e) => {
     if (e.detail === 0) act();

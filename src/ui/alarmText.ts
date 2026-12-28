@@ -11,4 +11,7 @@ export const ALARM_TEXT: Record<Alarm, string> = {
   fuelNotReachingFurnace: 'Fuel not reaching the furnace',
 };
 
+/** Shown in place of a reading while the gauges have no power. */
+export const DEAD = '--';
+
 export const percent = (share: number): string => `${Math.round(share * 100)}%`;

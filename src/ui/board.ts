@@ -1,12 +1,14 @@
-// The control room board: trends, gauges, alarms and the power sent to the
-// town. It fills the screen while the player stands at it, and only reads the
-// plant.
+// The control room board. The trends and gauges are always in view, and beside
+// them is one of three pages: the alarms, the controls or the machines. It fills
+// the screen while the player stands at it.
 import limits from '../data/alarms.json' with { type: 'json' };
 import data from '../data/board.json' with { type: 'json' };
 import plant from '../data/plant.json' with { type: 'json' };
 import { type Alarms, AMBER_ALARMS, readAlarm, RED_ALARMS } from '../sim/alarms.ts';
 import type { Readings } from '../sim/plant.ts';
-import { ALARM_TEXT, percent } from './alarmText.ts';
+import { ALARM_TEXT, DEAD, percent } from './alarmText.ts';
+import type { Press } from './boardActions.ts';
+import { createControls, createMachines } from './boardPages.ts';
 import { onPress } from './controls.ts';
 import { make, write } from './find.ts';
 
@@ -62,8 +64,6 @@ const LINE = '#dfe6e3';
 const BAND = 'rgb(223 230 227 / 11%)';
 const DOT_RADIUS = 4;
 const SAMPLES = data.trendSeconds * data.samplesPerSecond;
-/** Shown while the gauges have no power. */
-const DEAD = '--';
 
 export interface Board {
   open(): void;
@@ -120,8 +120,15 @@ function drawTrend(canvas: HTMLCanvasElement, trend: Trend, samples: readonly nu
   c.fill();
 }
 
+export interface BoardActions {
+  /** Works the plant, or gives its reason for refusing. */
+  press(what: Press): string | undefined;
+  acknowledge(): void;
+  leave(): void;
+}
+
 /** `counter` is the frame counter, which moves onto the board so the test menu still opens there. */
-export function createBoard(root: HTMLElement, counter: HTMLElement, acknowledge: () => void, leave: () => void): Board {
+export function createBoard(root: HTMLElement, counter: HTMLElement, { press, acknowledge, leave }: BoardActions): Board {
   const trends = make(root, 'div', 'trends');
   const strips = TRENDS.map((trend) => {
     const strip = make(trends, 'div', 'panel trend');
@@ -137,8 +144,27 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, acknowledge
   const minutes = data.trendSeconds / 60;
   make(strips[0]!.canvas.parentElement!, 'span', 'time', `Last ${minutes} minutes`);
 
+  // Why the plant refused a press, for a few seconds or until one goes ahead.
+  const notice = make(trends, 'div', 'notice');
+  notice.role = 'status';
+  notice.hidden = true;
+  let noticeTimer = 0;
+  function tell(reason: string | undefined): void {
+    clearTimeout(noticeTimer);
+    notice.hidden = reason === undefined;
+    if (reason === undefined) return;
+    write(notice, reason);
+    noticeTimer = window.setTimeout(() => (notice.hidden = true), data.reasonSeconds * 1000);
+  }
+  function work(what: Press): boolean {
+    const reason = press(what);
+    tell(reason);
+    return reason === undefined;
+  }
+
   const side = make(root, 'div', 'side');
-  const panel = make(side, 'div', 'alarms');
+  const alarmPage = make(side, 'div', 'page');
+  const panel = make(alarmPage, 'div', 'alarms');
   const tiles = [...RED_ALARMS, ...AMBER_ALARMS].map((alarm) => {
     const tile = make(panel, 'div', `alarm ${RED_ALARMS.includes(alarm) ? 'red' : 'amber'}`);
     make(tile, 'span', '', ALARM_TEXT[alarm]);
@@ -146,12 +172,32 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, acknowledge
     return { alarm, tile };
   });
   onPress(make(panel, 'button', 'press', 'Acknowledge'), acknowledge);
-  const bottom = make(side, 'div', 'bottom');
-  const town = make(bottom, 'div', 'panel town');
+  const town = make(alarmPage, 'div', 'panel town');
   make(town, 'span', 'label', 'To the town');
   const townPower = make(town, 'b', 'value', DEAD);
   const sent = make(town, 'span', 'label', '');
-  onPress(make(bottom, 'button', 'press', 'Leave board'), leave);
+
+  const controlPage = make(side, 'div', 'page');
+  const showControls = createControls(controlPage, work);
+  const machinePage = make(side, 'div', 'page');
+  const machines = createMachines(machinePage, work, () => tell(undefined));
+
+  const tabs = make(side, 'div', 'tabs');
+  const pages = ([['Alarms', alarmPage], ['Controls', controlPage], ['Machines', machinePage]] as const).map(([label, page]) => {
+    const tab = make(tabs, 'button', 'press tab', label);
+    onPress(tab, () => turnTo(page));
+    return { tab, page };
+  });
+  const alarmTab = pages[0]!.tab;
+  onPress(make(tabs, 'button', 'press', 'Leave board'), leave);
+  function turnTo(to: HTMLElement): void {
+    machines.cancel();
+    for (const { tab, page } of pages) {
+      page.hidden = page !== to;
+      tab.ariaPressed = String(page === to);
+    }
+  }
+  turnTo(alarmPage);
 
   const row = make(root, 'div', 'gauges');
   const gauges = GAUGES.map(({ label, read }) => {
@@ -170,6 +216,8 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, acknowledge
     },
     close() {
       root.hidden = true;
+      machines.cancel();
+      tell(undefined);
       document.body.classList.remove('atBoard');
       document.body.append(counter);
     },
@@ -198,6 +246,14 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, acknowledge
         tile.classList.toggle('sounding', live && sounding);
         tile.classList.toggle('isFirst', live && first);
       }
+      // The alarms' own button lights with them, for whoever is on another page.
+      const red = alarms.lit.some(({ alarm }) => RED_ALARMS.includes(alarm));
+      alarmTab.classList.toggle('red', red);
+      alarmTab.classList.toggle('amber', !red);
+      alarmTab.classList.toggle('lit', live && alarms.lit.length > 0);
+      alarmTab.classList.toggle('sounding', live && alarms.lit.some(({ sounding }) => sounding));
+      showControls(now);
+      machines.show(now);
     },
   };
 }

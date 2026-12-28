@@ -2,7 +2,7 @@
 // shows load, pressure, drum level and the newest alarm.
 import { type Alarms, newestAlarm, readAlarm, RED_ALARMS } from '../sim/alarms.ts';
 import type { Readings } from '../sim/plant.ts';
-import { ALARM_TEXT, percent } from './alarmText.ts';
+import { ALARM_TEXT, DEAD, percent } from './alarmText.ts';
 import { make, write } from './find.ts';
 
 const READOUTS: { label: string; read: (now: Readings) => number }[] = [
@@ -19,7 +19,7 @@ export function createHandheld(root: HTMLElement): (now: Readings, alarms: Alarm
   });
   const newest = make(root, 'div', 'alarm');
   return (now, alarms) => {
-    for (const { read, value } of readouts) write(value, now.gaugesLive ? percent(read(now)) : '--');
+    for (const { read, value } of readouts) write(value, now.gaugesLive ? percent(read(now)) : DEAD);
     const alarm = now.gaugesLive ? newestAlarm(alarms) : undefined;
     write(newest, !now.gaugesLive ? 'No signal' : alarm ? ALARM_TEXT[alarm] : 'No alarms');
     const red = alarm !== undefined && RED_ALARMS.includes(alarm);

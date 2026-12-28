@@ -7,6 +7,7 @@ import { preview } from 'vite';
 import player from '../src/data/player.json' with { type: 'json' };
 import { ALARM_TEXT } from '../src/ui/alarmText.ts';
 import { STATION } from '../src/world/layout.ts';
+import { workBoard } from './shot-board.ts';
 
 mkdirSync('shots', { recursive: true });
 const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
@@ -133,7 +134,7 @@ try {
     }
     errors.push(`${what}: ${name} reads ${await gauge(name)}%`);
   }
-  await press('Read board');
+  await press('Use board');
   await reader.waitForTimeout(500);
   if (!(await reader.locator('#board').isVisible())) errors.push('The board did not open');
   if (await reader.locator('#handheld').isVisible()) errors.push('The handheld covers the board');
@@ -170,6 +171,10 @@ try {
   await reader.screenshot({ path: 'shots/handheld.png' });
   console.log('Read the board, saw the drum swell and shrink, tripped the turbine and acknowledged it.');
   await reader.close();
+
+  const operator = await open(844, 390);
+  await workBoard(operator, errors);
+  await operator.close();
 
   // Push the left thumb straight up, well past the edge of the stick.
   const runner = await open(844, 390);
@@ -353,7 +358,7 @@ try {
   await toggleTestMenu(tester);
   if (!(await tester.locator('#sliders').isVisible())) errors.push('Three taps did not open the test menu');
   // The buttons under the menu still have to work, so step up to the board and back.
-  await tester.getByRole('button', { name: 'Read board', exact: true }).tap();
+  await tester.getByRole('button', { name: 'Use board', exact: true }).tap();
   if (!(await tester.locator('#board').isVisible())) errors.push('The test menu covers the Use button');
   await tester.getByRole('button', { name: 'Leave board', exact: true }).tap();
   await tester.waitForTimeout(3000);
