@@ -672,14 +672,6 @@ def isolation_valve(name, w, h, d, bottom):
         m.box((s * 0.12 - 0.022, cy - 0.035, 0.17), (s * 0.12 + 0.022, cy + 0.035, 0.46), IRON)
     m.box((-0.145, cy - 0.045, 0.44), (0.145, cy + 0.045, 0.49), IRON, bevel=0.01)
     m.tube([(0, cy, 0.24), (0, cy, 0.645)], 0.024, BRIGHT, sides=8)
-    # The wheel to turn, pale like the one in the pump room.
-    r, at = 0.3, 0.555
-    m.tube([(math.cos(a) * r, cy + math.sin(a) * r, at) for a in (2 * math.pi * i / 24 for i in range(25))], 0.021, GRIP, sides=7, caps=False)
-    m.tube([(0, cy, at - 0.045), (0, cy, at + 0.025)], 0.05, GRIP, sides=12)
-    for i in range(5):
-        a = math.pi / 2 + 2 * math.pi * i / 5
-        c, s = math.cos(a), math.sin(a)
-        m.tube([(c * 0.04, cy + s * 0.04, at - 0.012), (c * r, cy + s * r, at)], [0.019, 0.013], GRIP, sides=6, caps=False)
     # What the bend below it rests on.
     m.box((-0.2, 0, z - 0.2), (0.2, 0.03, z + 0.2), STEEL)
     m.tube([(0, 0.03, z), (0, 0.33, z)], 0.075, IRON, sides=12, caps=False)
@@ -846,6 +838,19 @@ def tall_window(name):
     return m
 
 
+def isolation_wheel(name):
+    """The wheel of the steam isolation valve, pale like the one in the pump room. It turns about its own z, so it is made about its middle."""
+    m = Model(name)
+    r = 0.3
+    m.tube([(math.cos(a) * r, math.sin(a) * r, 0) for a in (2 * math.pi * i / 18 for i in range(19))], 0.021, GRIP, sides=7, caps=False)
+    m.tube([(0, 0, -0.045), (0, 0, 0.025)], 0.05, GRIP, sides=12)
+    for i in range(5):
+        a = math.pi / 2 + 2 * math.pi * i / 5
+        c, s = math.cos(a), math.sin(a)
+        m.tube([(c * 0.04, s * 0.04, -0.012), (c * r, s * r, 0)], [0.019, 0.013], GRIP, sides=6, caps=False)
+    return m
+
+
 def lamp(name):
     """A bell-shaped lamp for a high roof."""
     m = Model(name)
@@ -878,6 +883,7 @@ MAKERS = {
 LOOSE = {
     'Hanging lamp': lamp,
     'Coupling': coupling,
+    'Isolation wheel': isolation_wheel,
     'Roof truss': truss,
     'Purlin': purlin,
     'Crane rail': crane_rail,
