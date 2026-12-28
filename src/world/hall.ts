@@ -202,6 +202,8 @@ export interface HallPlan {
   marking?: { away: number; wide: number; color: Tint };
   /** Machines slung from the ceiling: how far in the rods are, and how far from the middle as a part of the length. */
   hangers?: Record<string, { in: number; along: number }>;
+  /** A handwheel on one of its machines' south faces that turns, apart from the hand valve's. */
+  handwheel?: { of: string; model: string; height: number; out: number };
   /** Where the crane's beams run, which hold out the lamps near them on arms, so that none hangs in its way. */
   lampArms?: { beams: number[]; height: number; longest: number };
   /** Grated drains in the floor. */
@@ -227,6 +229,8 @@ export interface Hall {
   room: Room;
   /** The wheel of the hand valve, if the valve is in here. It turns about its own z. */
   wheel: Mesh | undefined;
+  /** The other handwheel its data file names, which turns the same way. */
+  handwheel: Mesh | undefined;
   /** A door leaf in this look, where the leaf stands when shut. */
   door(leaf: Rect & { bottom: number; top: number }): { shape: BufferGeometry; paint: Material };
 }
@@ -697,18 +701,26 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   soot.renderOrder = 1;
   group.add(soot);
 
-  let wheel: Mesh | undefined;
-  if (valveHere) {
-    const { hub, height } = VALVE;
+  /** A wheel that turns, with its axle's end at the spot, facing this way. */
+  function turner(model: string, x: number, height: number, z: number, way: number, shades = true): Mesh {
     // Lit where it will stand, then brought back to its axle to spin.
-    const shape = room.store(mergeGeometries(pieces('Valve wheel').map((p) => plain(p.shape))).rotateY(facing).translate(hub.x, height, hub.z));
-    shape.translate(-hub.x, -height, -hub.z).rotateY(-facing);
-    wheel = new Mesh(shape, paints.paint);
-    casts(wheel);
-    wheel.position.set(hub.x, height, hub.z);
-    wheel.rotation.order = 'YXZ';
-    wheel.rotation.y = facing;
-    group.add(wheel);
+    const shape = room.store(mergeGeometries(pieces(model).map((p) => plain(p.shape))).rotateY(way).translate(x, height, z));
+    shape.translate(-x, -height, -z).rotateY(-way);
+    const mesh = new Mesh(shape, paints.paint);
+    if (shades) casts(mesh);
+    mesh.position.set(x, height, z);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = way;
+    group.add(mesh);
+    return mesh;
+  }
+  const wheel = valveHere ? turner('Valve wheel', VALVE.hub.x, VALVE.height, VALVE.hub.z, facing) : undefined;
+  let handwheel: Mesh | undefined;
+  if (plan.handwheel) {
+    const { of, model: its, height, out } = plan.handwheel;
+    const e = EQUIPMENT.find((m) => m.name === of)!;
+    // It stands close to its own machine, so like other small fittings it throws no shadow worth its cost.
+    handwheel = turner(its, (e.minX + e.maxX) / 2, e.bottom + height, (e.minZ + e.maxZ) / 2 + out, 0, false);
   }
 
   return {
@@ -717,6 +729,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     outside,
     room,
     wheel,
+    handwheel,
     door(leaf) {
       const thick = leaf.maxX - leaf.minX < leaf.maxZ - leaf.minZ ? 'x' : 'z';
       const parts = [block(leaf.minX, leaf.maxX, leaf.bottom, leaf.top, leaf.minZ, leaf.maxZ, finish.doorColor)];

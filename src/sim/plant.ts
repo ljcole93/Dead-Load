@@ -56,6 +56,8 @@ export interface Plant {
   /** How far open each valve is. They take time to travel. */
   steamValve: number;
   feedwaterValve: number;
+  /** The stop valve before the turbine, from 0, shut, to 1. Only its handwheel moves it. */
+  isolationValve: number;
   /** Heat from the fire, and how much of it has reached the water. */
   fire: number;
   heat: number;
@@ -94,6 +96,8 @@ export interface Readings {
   /** How far the safety valves are open. They work by themselves. */
   safetyValves: number;
   feedwaterFlow: number;
+  /** How far open the steam isolation valve is. */
+  isolationValve: number;
   airDemand: number;
   airFlow: number;
   /** Fuel reaching the furnace, which is less than demand if a feeder stops. */
@@ -183,6 +187,7 @@ export function runningPlant(load: number): Plant {
     purgeTicks: 0,
     steamValve: flow,
     feedwaterValve: flow,
+    isolationValve: 1,
     fire: flow,
     heat: flow,
     pressure: 1,
@@ -335,6 +340,9 @@ export const setAir = (p: Plant, to: number): Plant => ({ ...p, airDemand: share
  */
 export const turnFeedwaterValve = (p: Plant, to: number): Plant => ({ ...p, feedwaterValve: feedwaterSetting(to) });
 
+/** Works the steam isolation valve by its handwheel. It stays where it is left. */
+export const turnIsolationValve = (p: Plant, to: number): Plant => ({ ...p, isolationValve: share(to) });
+
 /** Only the backup generator starts in the dark. A feeder also needs a fire to feed. */
 export const startMachine = (p: Plant, machine: Machine): Plant =>
   whyNot(p, machine) ? p : { ...p, running: { ...p.running, [machine]: true } };
@@ -396,7 +404,7 @@ export function closeBreaker(p: Plant): Plant {
 /** Opened under load, it leaves the steam nothing to push against, and the turbine races. */
 export const openBreaker = (p: Plant): Plant => ({ ...p, breakerClosed: false });
 
-const steamFlow = (p: Plant): number => p.steamValve * p.pressure;
+const steamFlow = (p: Plant): number => p.steamValve * p.isolationValve * p.pressure;
 
 /** They open by themselves as pressure climbs, and can pass more than a full fire makes. */
 const safetyValves = (p: Plant): number => share((p.pressure - data.safetyOpensAt) / data.safetyRange);
@@ -456,6 +464,7 @@ export function readPlant(p: Plant): Readings {
     steamFlow: steamFlow(p),
     safetyValves: safetyValves(p),
     feedwaterFlow: feedwaterFlow(p),
+    isolationValve: p.isolationValve,
     airDemand: p.airDemand,
     airFlow: p.air,
     fuelFlow: fuelFlow(p),

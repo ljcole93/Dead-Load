@@ -2,9 +2,22 @@
 // the player can't, or can't yet.
 import data from '../data/board.json' with { type: 'json' };
 import { breakDown } from '../sim/casualties.ts';
-import { type Plant, runningPlant, setLevelControl, setLoad, stopMachine, tripBoiler, tripTurbine } from '../sim/plant.ts';
+import {
+  coldPlant,
+  type Plant,
+  runningPlant,
+  setLevelControl,
+  setLoad,
+  stopMachine,
+  tripBoiler,
+  tripTurbine,
+  turnIsolationValve,
+} from '../sim/plant.ts';
 import { onPress } from './controls.ts';
 import { make } from './find.ts';
+
+/** How a session starts: cold, dark and stopped, with the steam isolation valve shut. */
+export const sessionPlant = (): Plant => turnIsolationValve(coldPlant(), 0);
 
 /** Already running, with the old level controller minding the drum. */
 export const startingPlant = (): Plant => setLevelControl(runningPlant(data.startLoad), true);

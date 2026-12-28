@@ -6,7 +6,17 @@ import data from '../data/jobs.json' with { type: 'json' };
 import night from '../data/night.json' with { type: 'json' };
 import plantData from '../data/plant.json' with { type: 'json' };
 import { EQUIPMENT, fix, whyNotFix } from './casualties.ts';
-import { type Equipment, type Machine, type Plant, startMachine, turnFeedwaterValve, whyNot } from './plant.ts';
+import {
+  closeBreaker,
+  type Equipment,
+  type Machine,
+  type Plant,
+  readPlant,
+  startMachine,
+  turnFeedwaterValve,
+  turnIsolationValve,
+  whyNot,
+} from './plant.ts';
 
 /** What a job does to the plant. */
 interface Task {
@@ -25,9 +35,36 @@ export interface Job extends Task {
   /** The machine or valve it is done at. */
   at: string;
   label: string;
-  /** From start to finish, or from one end of a handwheel to the other. */
+  /** From start to finish, or from one end of a handwheel to the other. 0 is done the moment it is pressed. */
   ticks: number;
 }
+
+/** What someone standing at the generator breaker sees. */
+function breakerWords(p: Plant): string {
+  if (p.breakerClosed) return 'Closed';
+  if (p.turbineTripped) return 'Open. The turbine has tripped';
+  if (p.turbineSpeed < 0.01 && p.isolationValve === 0) return 'Open. No steam: the isolation valve is shut';
+  if (p.turbineSpeed < 0.01 && p.loadDemand === 0) return 'Open. Raise load to spin the turbine';
+  return `Open. Turbine at ${Math.round(p.turbineSpeed * 100)}% speed`;
+}
+
+/**
+ * Where the matching dial's needle stands, in turns from the top. It has nothing
+ * to compare until there is a live supply and the turbine is near its speed, and
+ * until then it rests at the bottom.
+ */
+export function dialNeedle(p: Plant, fromSpeed: number): number {
+  const live = p.breakerClosed || (readPlant(p).stationPowered && p.turbineSpeed >= fromSpeed);
+  return live ? p.outOfStep : 0.5;
+}
+
+/** The breaker is closed in a moment, as it is all in the timing. */
+const connecting: Task = {
+  wanted: (p) => !p.breakerClosed,
+  whyNot: (p) => whyNot(p, 'closeBreaker'),
+  bitByBit: false,
+  act: closeBreaker,
+};
 
 /** The valves with a handwheel that does something, and how far open each can go. */
 const WHEELS = {
@@ -37,9 +74,21 @@ const WHEELS = {
     turn: turnFeedwaterValve,
     // One that works goes straight back to where the board has it.
     takesHold: (p: Plant) => p.broken.feedwaterValve,
+    words: (p: Plant) => {
+      const open = `${Math.round(p.feedwaterValve * 100)}%`;
+      return p.broken.feedwaterValve ? `Stuck at ${open}` : `${open}, set from the board`;
+    },
+  },
+  isolationValve: {
+    most: 1,
+    read: (p: Plant) => p.isolationValve,
+    turn: turnIsolationValve,
+    takesHold: () => true,
+    words: (p: Plant) =>
+      p.isolationValve === 0 ? 'Shut' : p.isolationValve === 1 ? 'Open' : `${Math.round(p.isolationValve * 100)}% open`,
   },
 };
-type Wheel = keyof typeof WHEELS;
+export type Wheel = keyof typeof WHEELS;
 
 const canBreak = (name: string): name is Equipment => (EQUIPMENT as readonly string[]).includes(name);
 
@@ -82,6 +131,8 @@ function task({ does, what }: { does: string; what: string }, ticks: number): Ta
       return turning(what as Wheel, 1, ticks);
     case 'close':
       return turning(what as Wheel, -1, ticks);
+    case 'connect':
+      return connecting;
     default:
       throw new Error(`No job does "${does}"`);
   }
@@ -113,10 +164,15 @@ export const jobsAt = (place: string, p: Plant): Job[] => JOBS.filter((job) => j
 /** How much of a job is behind the player, from 0 to 1. */
 export const workDone = (hands: Hands, job: Job): number => (hands.done[job.id] ?? 0) / job.ticks;
 
-/** If the plant refuses, nothing starts and this has its reason. */
-export function startJob(hands: Hands, p: Plant, job: Job): { hands: Hands; reason: string | undefined } {
+/**
+ * If the plant refuses, nothing starts and this has its reason. A job that takes
+ * no time is done at once, and the plant comes back changed.
+ */
+export function startJob(hands: Hands, p: Plant, job: Job): { hands: Hands; plant: Plant; reason: string | undefined } {
   const reason = job.whyNot(p);
-  return { hands: reason ? hands : { ...hands, busy: job.id }, reason };
+  if (reason) return { hands, plant: p, reason };
+  if (job.ticks === 0) return { hands, plant: job.act(p), reason };
+  return { hands: { ...hands, busy: job.id }, plant: p, reason };
 }
 
 export const letGo = ({ done }: Hands): Hands => ({ done });
@@ -147,18 +203,18 @@ const isWheel = (name: string): name is Wheel => name in WHEELS;
 const whatIsAt = (place: string): string => data.jobs.find((job) => job.at === place)?.what ?? '';
 
 /** The same for the wheel at this place, if there is one, and how far round full flow is. */
-export function wheelAt(place: string, p: Plant): { turn: number; full: number } | undefined {
+export function wheelAt(place: string, p: Plant): { turn: number; full: number | undefined } | undefined {
   const what = whatIsAt(place);
-  return isWheel(what) ? { turn: wheelTurn(what, p), full: 1 / WHEELS[what].most } : undefined;
+  if (!isWheel(what)) return undefined;
+  const { most } = WHEELS[what];
+  // Only a valve with something to spare has a mark for full flow.
+  return { turn: wheelTurn(what, p), full: most > 1 ? 1 / most : undefined };
 }
 
 /** What someone standing there sees, in words for the player. */
 export function lookAt(place: string, p: Plant): string {
   const what = whatIsAt(place);
-  const broken = canBreak(what) && p.broken[what];
-  if (isWheel(what)) {
-    const open = `${Math.round(WHEELS[what].read(p) * 100)}%`;
-    return broken ? `Stuck at ${open}` : `${open}, set from the board`;
-  }
-  return broken ? 'Tripped' : p.running[what as Machine] ? 'Running' : 'Stopped';
+  if (isWheel(what)) return WHEELS[what].words(p);
+  if (what === 'breaker') return breakerWords(p);
+  return canBreak(what) && p.broken[what] ? 'Tripped' : p.running[what as Machine] ? 'Running' : 'Stopped';
 }

@@ -234,12 +234,16 @@ Starting numbers, to be tuned:
 - **Done when:** you can black out the station, find your way and bring the
   lights back.
 
-### 12. Turbine floor
+### 12. Turbine floor (done)
 - Check: phone.
 - The matching dial and the breaker. Sessions now start cold and dark.
 - The steam isolation valve turns by hand and starts a session shut, so opening
   it is part of a cold start. `runningPlant` and `coldPlant` leave it open,
   because the locked tests start there.
+- The breaker closes the moment its button is pressed, as it is all in the
+  timing. The dial's green band is where it is safe.
+- `?running` in the address starts with the plant lit and running, which the
+  screenshot commands use.
 - **Done when:** you can go from cold to powering the town, a badly timed breaker
   trips the turbine, and behavior 48 passes.
 

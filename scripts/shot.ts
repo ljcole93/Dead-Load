@@ -41,7 +41,7 @@ interface State {
 }
 
 // Pictures are taken at full resolution, however slow this screen is.
-async function open(width: number, height: number, query = '?plain&sharp'): Promise<Page> {
+async function open(width: number, height: number, query = '?plain&sharp&running'): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor: 2,
@@ -476,12 +476,12 @@ try {
   await walker.close();
 
   for (const [name, level] of [['ground', 0], ['upper', 4], ['drum', 8]] as const) {
-    const above = await open(844, 390, `?sharp&overhead&level=${level}`);
+    const above = await open(844, 390, `?sharp&running&overhead&level=${level}`);
     await above.screenshot({ path: `shots/overhead-${name}.png` });
     await above.close();
   }
   // Three taps on the frame counter open the test menu.
-  const tester = await open(844, 390, '?plain');
+  const tester = await open(844, 390, '?plain&running');
   if (await tester.locator('#sliders').isVisible()) errors.push('The test menu was open at the start');
   await toggleTestMenu(tester);
   if (!(await tester.locator('#sliders').isVisible())) errors.push('Three taps did not open the test menu');
@@ -528,7 +528,7 @@ try {
   // Everything the new look needs is made ready while it loads. Making it when a
   // door opens would stop the game for a moment.
   for (const [door, at] of [['boiler house', '17.2,7,4,90,0'], ['pump room', '21,16.2,4,0,0'], ['turbine hall', '27.2,26,0,-90,0']]) {
-    const opener = await open(844, 390, `?zombies&at=${at}`);
+    const opener = await open(844, 390, `?running&zombies&at=${at}`);
     await opener.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
     await opener.waitForTimeout(1000);
     const ready = (await state(opener)).prepared;
@@ -542,7 +542,7 @@ try {
   }
 
   // Steam starts and stops with the safety valves, and is made ready beforehand too.
-  const steamer = await open(844, 390, '?at=6.9,8.2,8,138,14');
+  const steamer = await open(844, 390, '?running&at=6.9,8.2,8,138,14');
   const steaming = (some: boolean) =>
     steamer.waitForFunction((want) => (window as unknown as { deadLoad: () => State }).deadLoad().puffs > 0 === want, some, { timeout: 60000, polling: 'raf' });
   await steamer.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
@@ -559,6 +559,25 @@ try {
   await steaming(false);
   console.log(`Tripping the turbine lifted the safety valves, with ${extra} things left to get ready for the steam. It stopped once they shut.`);
   await steamer.close();
+
+  // A session starts cold and dark, with the steam isolation valve shut. Open it
+  // by hand, then try the breaker with nothing to match.
+  const colder = await open(844, 390, '?plain&sharp&at=35,10,4,0,-10');
+  const words = colder.locator('#job .words');
+  const reads = (wanted: RegExp) => words.filter({ hasText: wanted }).waitFor({ timeout: 40000 });
+  await reads(/^Shut$/);
+  await colder.screenshot({ path: 'shots/cold-valve.png' });
+  await colder.getByRole('button', { name: 'Open valve', exact: true }).tap();
+  await reads(/^\d+% open$/);
+  await reads(/^Open$/);
+  if (!(await colder.getByRole('button', { name: 'Close valve', exact: true }).isVisible())) errors.push('An open steam valve could not be shut again');
+  await colder.close();
+  const breaker = await open(844, 390, '?plain&sharp&at=37.5,19.8,4,-90,-6');
+  await breaker.getByRole('button', { name: 'Close breaker', exact: true }).tap();
+  await breaker.locator('#job .words').filter({ hasText: /backup generator/ }).waitFor({ timeout: 10000 });
+  await breaker.screenshot({ path: 'shots/cold-breaker.png' });
+  console.log('Started cold and dark, opened the steam isolation valve by hand and was refused at the breaker.');
+  await breaker.close();
 
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });
