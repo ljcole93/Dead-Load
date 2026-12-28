@@ -2,7 +2,7 @@
 
 Sixteen tasks, one session and one pull request each. Tasks 1 to 7 build the
 plant with no 3D work. Tasks 8 and 9 build the board. Tasks 10 to 16 put the
-work in the player's hands.
+work in the player's hands. Pipes and valves is an extra one, before task 10.
 
 Each task says how it is checked:
 - **Tests alone:** nothing changes in the game, so there is nothing to play.
@@ -32,8 +32,9 @@ Each task says how it is checked:
   milestone 5.
 - **Power sent to the town** is counted and shown. Milestone 5 turns it into
   resources and upgrades.
-- **New equipment:** only a matching dial beside the generator breaker. The
-  owner has approved it. Ask before adding anything else.
+- **New equipment:** a matching dial beside the generator breaker, and what the
+  pipes and valves task lists. The owner has approved both. Ask before adding
+  anything else.
 - **Sound:** a few simple sounds made in code, with no sound files. Milestone 8
   replaces them.
 - **Night length** goes from 4 to 6 minutes in milestone 4, when it is first
@@ -149,10 +150,28 @@ Starting numbers, to be tuned:
 
 ## Part 3: hands-on equipment
 
+### Pipes and valves
+- Check: phone.
+- Starts once the pump room has the new look, and comes before the turbine hall
+  gets it, so that no art is made twice.
+- Pipe runs, as data: feed pumps to the feedwater valve to the boiler, condenser
+  to the tank above the pump room, and cooling water to and from the condenser.
+  They go around doors, walkways and headroom.
+- The feedwater valve moves off its bare wall and onto the pipe it controls.
+- A small pump under the turbine sends water back from the condenser. For show.
+- Show valves, about 27: 8 at the feed pumps, 3 around the feedwater valve, 7 on
+  the boiler, 7 on the turbine and condenser and 2 at the cooling water pumps.
+- They share one simple model, drawn as repeated parts. The boiler house is at
+  its triangle limit when it is busiest, so make room there first.
+- Tests check that every pipe starts and ends at a machine, and that nothing
+  blocks a way through or a machine the player has to reach.
+- **Done when:** you can follow the water by eye from the feed pumps to the
+  boiler, and it still runs at 30 frames a second or better.
+
 ### 10. Pump room
 - Check: phone.
-- The one working valve becomes the feedwater valve. Hands-on jobs become data,
-  so later rooms can reuse them.
+- The one working valve now works the plant's feedwater. Hands-on jobs become
+  data, so later rooms can reuse them.
 - A tripped pump is reset here too, or there is no standby for the next trip.
 - **Done when:** you can start the standby pump and free the stuck valve by
   hand.
@@ -172,14 +191,20 @@ Starting numbers, to be tuned:
 ### 12. Turbine floor
 - Check: phone.
 - The matching dial and the breaker. Sessions now start cold and dark.
-- **Done when:** you can go from cold to powering the town, and a badly timed
-  breaker trips the turbine.
+- The steam isolation valve turns by hand and starts a session shut, so opening
+  it is part of a cold start. `runningPlant` and `coldPlant` leave it open,
+  because the locked tests start there.
+- **Done when:** you can go from cold to powering the town, a badly timed breaker
+  trips the turbine, and behavior 48 passes.
 
 ### 13. Boiler house
 - Check: phone.
 - Stopping a feeder, clearing a chute, resetting a fan, and reading the sight
   glass and drum gauges.
-- **Done when:** you can fix the chute and fan casualties by hand.
+- The boiler drain, a hand valve on the ground floor. Until then, water put into
+  a cold boiler can't be taken out again.
+- **Done when:** you can fix the chute and fan casualties by hand and drain an
+  overfilled drum, and behavior 47 passes.
 
 ### 14. Signs you can see
 - Check: phone.

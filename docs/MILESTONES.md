@@ -14,13 +14,16 @@ the next starts.
    it, and fix it by hand out in the plant.
 4. Siege: one enemy type, fence, doors, one weapon. Done when one night can be
    won or lost, and you want to replay it. If it isn't fun, fix that before
-   adding anything.
+   adding anything. Ask the owner when planning it: a hand valve that blasts
+   steam across a doorway, at the cost of pressure and noise.
 5. Loop: day phase, economy, fuel deliveries, town and plant upgrades, saves.
    Done when three nights play through.
 6. Android shell: the same game installed on a phone as an app. Done when saves
    survive closing it and it runs in airplane mode.
 7. Depth: the rest of the casualties, more enemies, armed guards and other crew,
-   events. Done when 14 nights in a row play well, with no final night.
+   events. Done when 14 nights in a row play well, with no final night. Ask the
+   owner when planning it: a steam stop valve at the boiler, so a steam leak has
+   two valves to choose from, and a hand valve for the steam that cleans tubes.
 8. Polish: tutorial, art, sound, balance, reward ads in test mode. Done when
    someone who has never seen a control room survives night 1 without help.
    Early slice, ahead of milestone 8: a visual test of new art in the boiler

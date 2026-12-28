@@ -25,6 +25,8 @@ so a new entry takes the next free one wherever it sits.
    live supply, held up by the backup generator. Closing the breaker badly out of
    step trips the turbine.
 7. Wear builds faster at high load and after every trip.
+48. Shutting the steam isolation valve cuts the turbine off from the boiler.
+    Output falls to zero and steam pressure climbs.
 
 ## Trips and recovery (milestone 3)
 
@@ -42,6 +44,8 @@ so a new entry takes the next free one wherever it sits.
     A trip can't be reset while its cause is still there. The breaker is the one
     exception: closing it out of step isn't refused (6).
 46. Too much air carries heat up the stack.
+47. Opening the boiler drain lowers drum level quickly, even when the boiler is
+    cold. Left open, it trips the boiler on low level.
 
 ## The old plant and the town (milestone 3)
 
