@@ -24,8 +24,8 @@ the next starts.
 8. Polish: tutorial, art, sound, balance, reward ads in test mode. Done when
    someone who has never seen a control room survives night 1 without help.
    Early slice, ahead of milestone 8: a visual test of new art in the boiler
-   house and the control room, off unless switched on in the test menu. It is not
-   a rollout. Nothing else changes look until the owner has tried it on a phone
-   and chosen.
+   house and the control room, off unless switched on in the test menu. The
+   owner tried it on a phone and chose to keep it. The other rooms follow a plan
+   that the owner approves first.
 9. Release: closed test, fixes, store listing, production access, then live
    ads.
