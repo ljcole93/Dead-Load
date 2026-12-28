@@ -60,23 +60,31 @@ export function createSliders(): Settings {
 export interface LookSwitches {
   readonly newLook: boolean;
   readonly zombies: boolean;
+  readonly crowd: boolean;
   /** Shows what the new look is up to beside its switch. */
   report(state: 'plain' | 'loading' | 'new' | 'failed'): void;
 }
 
 /** The test menu's switches for the new look, and for the zombies standing in it. */
-export function createLookSwitches(newLook: boolean, zombies: boolean): LookSwitches {
+export function createLookSwitches(newLook: boolean, zombies: boolean, crowd: boolean): LookSwitches {
   const look = find<HTMLInputElement>('newLook');
   const dead = find<HTMLInputElement>('zombies');
+  const many = find<HTMLInputElement>('crowd');
   const lookState = find('newLookState');
   look.checked = newLook;
-  dead.checked = zombies;
+  dead.checked = zombies || crowd;
+  many.checked = crowd;
+  look.checked ||= crowd;
   // The zombies are only made for the new look, so asking for them turns it on.
   dead.addEventListener('change', () => {
     if (dead.checked) look.checked = true;
+    else many.checked = false;
+  });
+  many.addEventListener('change', () => {
+    if (many.checked) look.checked = dead.checked = true;
   });
   look.addEventListener('change', () => {
-    if (!look.checked) dead.checked = false;
+    if (!look.checked) dead.checked = many.checked = false;
   });
   const words = { plain: 'Off', loading: 'Loading', new: 'On', failed: 'Failed' };
   return {
@@ -85,6 +93,9 @@ export function createLookSwitches(newLook: boolean, zombies: boolean): LookSwit
     },
     get zombies() {
       return dead.checked;
+    },
+    get crowd() {
+      return many.checked;
     },
     report(state) {
       if (lookState.textContent !== words[state]) lookState.textContent = words[state];

@@ -19,6 +19,7 @@ const SPOTS: Record<string, string> = {
   'drum-gauges': '6.3,15.2,8,55,-14',
   'drum-steam': '7.3,4.8,8,118,-4',
   'boiler-zombies': '11.6,17.2,0,152,2',
+  'zombie-crowd': '10.4,30,0,4,-8',
   'zombie-stoker': '9.95,9.2,0,-160,-12',
   'zombie-fitter': '11.1,19.4,0,157,-10',
   'zombie-ashman': '7,11.3,0,-150,-12',
@@ -64,7 +65,7 @@ const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
 const EMPTY = /^(control|safe|pump|electrical|turbine|steam)-/;
 // In the last two the station has no power, and in the very last its batteries are flat too.
-const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies', dark: '&dark', flat: '&dark=0' };
+const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies', crowd: '&crowd', dark: '&dark', flat: '&dark=0' };
 
 // Counting needs no detail, so it is done small and only the picture is full size.
 const FULL = { width: 844, height: 390 };
@@ -73,7 +74,7 @@ const SMALL = { width: FULL.width / 4, height: Math.round(FULL.height / 4) };
 const asked = process.argv.slice(2);
 const chosen = (all: string[]) => (all.some((a) => asked.includes(a)) ? all.filter((a) => asked.includes(a)) : all);
 const spots = chosen(Object.keys(SPOTS));
-const shots = spots.flatMap((spot) => chosen(Object.keys(LOOKS)).filter((l) => (l !== 'zombies' || !EMPTY.test(spot)) && (l !== 'old' || !steamy(spot))).map((look) => ({ spot, look })));
+const shots = spots.flatMap((spot) => chosen(Object.keys(LOOKS)).filter((l) => (!['zombies', 'crowd'].includes(l) || !EMPTY.test(spot)) && (l !== 'old' || !steamy(spot))).map((look) => ({ spot, look })));
 
 mkdirSync('shots', { recursive: true });
 const server = await preview({ preview: { port: 0 }, logLevel: 'error' });

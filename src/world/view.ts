@@ -95,7 +95,7 @@ export interface View {
    * Switches the new look and its zombies on or off. The new look loads the first
    * time it is asked for, and the plain one stays until it is ready.
    */
-  show(newLook: boolean, zombies: boolean): void;
+  show(newLook: boolean, zombies: boolean, crowd: boolean): void;
   /** What the new look is up to. */
   look(): 'plain' | 'loading' | 'new' | 'failed';
   /** Sets how brightly the lamps burn. */
@@ -679,11 +679,11 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   async function prepare(made: NewLook): Promise<void> {
     const parts = [...made.parts, ...freshLeaves.filter(Boolean)];
     // The lamps must be on for this, as they decide how everything is lit.
-    made.show(true, true);
+    made.show(true, true, true);
     // Where the browser can, this happens alongside the game instead of stopping it.
     const alongside = renderer.extensions.has('KHR_parallel_shader_compile');
     const ready = parts.map((part) => (alongside ? renderer.compileAsync(part, eye, scene) : renderer.compile(part, eye, scene)));
-    made.show(false, false);
+    made.show(false, false, false);
     await Promise.all(ready);
     const textures = new Set<Texture>();
     for (const part of parts) {
@@ -783,7 +783,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       renderer.toneMappingExposure = brightness;
       fog.far = fogFar;
     },
-    show(newLook, zombies) {
+    show(newLook, zombies, crowd) {
       if (overhead) return;
       if (newLook && !fresh) {
         if (state === 'plain') void load();
@@ -791,12 +791,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       }
       // Turned off after failing to load, so that turning it on tries again.
       if (state === 'failed') state = 'plain';
-      const wanted = `${newLook} ${zombies}`;
+      const wanted = `${newLook} ${zombies} ${crowd}`;
       if (!fresh || wanted === shown) return;
       shown = wanted;
       stirred = true;
       state = newLook ? 'new' : 'plain';
-      fresh.show(newLook, zombies);
+      fresh.show(newLook, zombies, crowd);
       for (const thing of plain) thing.visible = !newLook;
       // The new look brings its walls a hair nearer the eye, so its signs come nearer still.
       for (const paint of lettering) paint.polygonOffset = newLook;
