@@ -69,7 +69,7 @@ not a compliance check, and the game doesn't have to follow them.
 | Two exit routes, well apart | Every area has two ways in |
 | Outdoor transformers set apart from the building or behind a firewall | For the equipment task |
 | Emergency pull cord along a conveyor | For the equipment task: a way to stop it and clear a jam |
-| Clear standing room in front of electrical panels | For the equipment task |
+| Clear standing room in front of electrical panels | 2 m between the switchgear and the generator, with a rubber mat |
 | A check valve, then an isolation valve, on each feed pump's outlet | Show valves at the feed pumps |
 | Two drain valves in a row on a boiler | One the player turns, one for show |
 | Green exit signs, plain area signs, red and yellow only on real hazards | For the equipment task |

@@ -10,6 +10,9 @@ interface Machine {
   top: number;
 }
 
+/** The yaw that turns something made facing south to face each way. */
+export const TURN: Record<string, number> = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 };
+
 const short = (metres: number) => String(Math.round(metres * 1000) / 1000);
 
 export const modelName = {

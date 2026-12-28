@@ -3,8 +3,10 @@
 import { Box3, type BufferGeometry, type Frustum, type Material, type Object3D, PMREMGenerator, type Scene, type WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import boilerModels from '../assets/models/boiler-house.glb?url';
+import electricalModels from '../assets/models/electrical-room.glb?url';
 import pumpModels from '../assets/models/pump-room.glb?url';
 import boilerHouse from '../data/boiler-house.json' with { type: 'json' };
+import electricalRoom from '../data/electrical-room.json' with { type: 'json' };
 import pumpRoom from '../data/pump-room.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import { buildControlRoom } from './control-room.ts';
@@ -58,11 +60,12 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))), surroundings(renderer));
   const control = buildControlRoom(lamps);
   const kit = await loadKit();
-  const [boiler, pump] = await Promise.all([
+  const [boiler, pump, electrical] = await Promise.all([
     buildHall('boiler', boilerHouse, boilerModels, kit, lamps),
     buildHall('pump', pumpRoom, pumpModels, kit, lamps),
+    buildHall('electrical', electricalRoom, electricalModels, kit, lamps),
   ]);
-  const halls = { boiler, pump };
+  const halls = { boiler, pump, electrical };
   const dead = await buildZombies(lamps, boiler.room);
   const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside])];
   scene.add(lamps.group, ...parts, dead.group);

@@ -41,9 +41,9 @@ import { nextRandom } from '../sim/rng.ts';
 import { type Rect, topAt } from './collision.ts';
 import { type Lamps, type Room } from './lamps.ts';
 import { STATION } from './layout.ts';
-import { modelName } from './models.ts';
+import { TURN, modelName } from './models.ts';
 import { ductLengths, ductRibs, fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
-import { HALLS, type HallName, doorstep, hallOf, pipeHall, within } from './rooms.ts';
+import { HALLS, type HallName, deckHall, doorstep, hallOf, pipeHall, within } from './rooms.ts';
 import { casts } from './shadows.ts';
 import { SKIN, ahead, skinOver } from './skin.ts';
 import { dials, formwork } from './textures.ts';
@@ -195,7 +195,7 @@ export interface HallPlan {
   finish?: Partial<typeof finishes>;
   /** Paint on the lower part of the walls. */
   band?: { height: number; color: Tint };
-  /** The underside of the roof, on beams. A hall without one is open to the sky. */
+  /** The underside of the roof or the floor above, on beams. A hall without one is open to the sky. */
   ceiling?: { color: Tint; beamMetres: number; beamWide: number; beamDeep: number };
   /** A line painted on the floor round each machine that stands on it. */
   marking?: { away: number; wide: number; color: Tint };
@@ -203,8 +203,12 @@ export interface HallPlan {
   hangers?: Record<string, { in: number; along: number }>;
   /** Grated drains in the floor. */
   drains?: { x: number; z: number; along: string; length: number }[];
-  /** Cable trays along the walls. */
-  trays?: { x: number; z: number; along: string; length: number; height: number }[];
+  /** Cable trays along the walls, or hung from the ceiling. */
+  trays?: { x: number; z: number; along: string; length: number; height: number; hung?: boolean }[];
+  /** What lies on the floor: rubber mats to stand on, and the steel covers of cable trenches. */
+  covers?: { x: number; z: number; w: number; d: number; kind: string }[];
+  /** Models that hang on a wall or from something, and are too shallow to be in the way. */
+  fixtures?: { model: string; x: number; z: number; height: number; faces: string }[];
 }
 
 export interface Hall {
@@ -266,6 +270,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   };
   const dark: BufferGeometry[] = [];
   const { minX, maxX, minZ, maxZ } = area;
+  const roof = area.top;
 
   // The floor, uneven in tone as poured concrete is.
   let seed = 41;
@@ -310,7 +315,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     if (x1 <= x0 || z1 <= z0) continue;
     const split = plan.band && y0 < plan.band.height ? Math.min(plan.band.height, y1) : y0;
     for (const [low, high, tint] of [[y0, split, plan.band?.color ?? finish.wallColor], [split, y1, finish.wallColor]] as const) {
-      if (high <= low) continue;
+      // What is only as thick as the skin itself is the edge of a wall on the floor above.
+      if (high - low <= 2 * SKIN) continue;
       const skin = block(x0, x1, low, high, z0, z1, tint);
       put('wall', true, trimmed(skin, x0 === minX - inset, x1 === maxX + inset, z0 === minZ - inset, z1 === maxZ + inset));
     }
@@ -322,11 +328,11 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     if (z0 > maxZ - 0.1) dark.push(corner([Math.max(minX, x0), z0], [Math.min(maxX, x1), z0], [0, -1], reach, finish.contactDark));
   }
 
-  // The roof from below, on beams across the shorter way.
+  // The roof or the floor above from below, on beams across the shorter way.
   if (plan.ceiling) {
     const { color, beamMetres, beamWide, beamDeep } = plan.ceiling;
-    const under = WALL_HEIGHT - 0.04;
-    put('wall', false, block(minX, maxX, under, WALL_HEIGHT - SKIN, minZ, maxZ, color));
+    const under = roof - 0.04;
+    put('wall', false, block(minX, maxX, under, roof - SKIN, minZ, maxZ, color));
     const across = wide < deep;
     const [from, to] = across ? [minZ, maxZ] : [minX, maxX];
     for (let at = from + beamMetres; at < to - 0.5; at += beamMetres) {
@@ -337,9 +343,9 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   }
 
   // A hall open to the sky shows the edge of the roof next door, over the top of the wall.
-  for (const roof of plan.ceiling ? [] : ROOFS) {
-    if (roof.minX < maxX || roof.minX > maxX + CELL) continue;
-    put('paint', false, block(roof.minX - SKIN, roof.minX + 0.1, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS + SKIN, Math.max(roof.minZ, minZ - CELL), Math.min(roof.maxZ, maxZ + CELL), finish.steelColor));
+  for (const next of plan.ceiling ? [] : ROOFS) {
+    if (next.minX < maxX || next.minX > maxX + CELL) continue;
+    put('paint', false, block(next.minX - SKIN, next.minX + 0.1, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS + SKIN, Math.max(next.minZ, minZ - CELL), Math.min(next.maxZ, maxZ + CELL), finish.steelColor));
   }
 
   // Steel sills in the doorways, over whatever floor is on the other side.
@@ -375,11 +381,25 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       const spot = (a: number) => new Vector3(lengthways ? x + a : x + c, tray.height + 0.01 + radius, lengthways ? z + c : z + a);
       put('paint', false, bar(spot(0.02), spot(long - 0.02), radius, [0.035, 0.037, 0.04]));
     }
-    for (let a = 0.6; a < long; a += 1.8) put('paint', false, piece(a - 0.02, a + 0.02, -0.18, 0.18, -0.04, 0, finish.steelColor, false));
+    for (let a = 0.6; a < long; a += 1.8) {
+      put('paint', false, piece(a - 0.02, a + 0.02, -0.18, 0.18, -0.04, 0, finish.steelColor, false));
+      if (!tray.hung) continue;
+      for (const c of [-0.165, 0.165]) {
+        const foot = new Vector3(lengthways ? x + a : x + c, tray.height - 0.04, lengthways ? z + c : z + a);
+        put('paint', false, bar(foot, foot.clone().setY(roof), 0.008, finish.railColor, 5, false));
+      }
+    }
+  }
+
+  for (const cover of plan.covers ?? []) {
+    const [x0, z0] = [cover.x * CELL, cover.z * CELL];
+    const [x1, z1] = [x0 + cover.w * CELL, z0 + cover.d * CELL];
+    const steel = cover.kind === 'steel';
+    put(steel ? 'plate' : 'paint', false, without(block(x0, x1, 0, 0.012, z0, z1, steel ? finish.deckColor : [0.035, 0.037, 0.036], false), 3));
   }
 
   // Decks: plate on beams, with a deep edge.
-  for (const deck of DECKS.filter(mine)) {
+  for (const deck of DECKS.filter((d) => deckHall(d) === name)) {
     const top = deck.top ?? 0;
     const thin = 0.03;
     put('plate', true, block(deck.minX, deck.maxX, top - thin, top, deck.minZ, deck.maxZ, finish.deckColor));
@@ -563,7 +583,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       for (const s of [-1, 1]) {
         for (const x of [e.minX + sling.in, e.maxX - sling.in]) {
           const z = mid[1] + s * sling.along * (e.maxZ - e.minZ);
-          put('paint', true, bar(new Vector3(x, e.bottom - 0.03, z), new Vector3(x, WALL_HEIGHT, z), 0.022, finish.railColor));
+          put('paint', true, bar(new Vector3(x, e.bottom - 0.03, z), new Vector3(x, roof, z), 0.022, finish.railColor));
           put('paint', false, block(x - 0.05, x + 0.05, e.bottom - 0.02, e.bottom, z - 0.05, z + 0.05, finish.railColor, false));
         }
       }
@@ -588,8 +608,11 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     stand('Hanging lamp', lamp.x, lamp.y, lamp.z, 0, false);
     const above = DECKS.filter((d) => lamp.x > d.minX && lamp.x < d.maxX && lamp.z > d.minZ && lamp.z < d.maxZ).map((d) => (d.top ?? 0) - DECK_THICKNESS);
     const top = Math.min(...above.filter((y) => y > lamp.y), WALL_HEIGHT);
-    put('paint', false, bar(new Vector3(lamp.x, lamp.y + 0.45, lamp.z), new Vector3(lamp.x, top, lamp.z), 0.012, finish.steelColor));
+    // One made for a low ceiling is hung straight from it.
+    if (top > lamp.y + 0.45) put('paint', false, bar(new Vector3(lamp.x, lamp.y + 0.45, lamp.z), new Vector3(lamp.x, top, lamp.z), 0.012, finish.steelColor));
   }
+
+  for (const f of plan.fixtures ?? []) stand(f.model, f.x * CELL, f.height, f.z * CELL, TURN[f.faces]);
 
   // The valves that are only for show, and then the one to turn. All are made on an upright pipe, facing east.
   for (const v of [...pipes, ...ducts].flatMap((pipe) => pipe.valves)) place(pipeData.fittings.kinds[v.kind].model, fitted(v, v.along!, v.faces, v.size), false, kit.fittings);

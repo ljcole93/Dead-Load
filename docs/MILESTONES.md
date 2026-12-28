@@ -31,7 +31,7 @@ the next starts.
    owner tried it on a phone and chose to keep it. The other rooms follow in an
    order the owner approved, each one ahead of the task that needs it:
    1. Pump room and its walkway (done).
-   2. Electrical room, before lights out.
+   2. Electrical room, before lights out (done).
    3. Turbine hall and turbine floor. The new look is then on from the start.
    4. The yards, the fence and the outside walls, before milestone 4. The night
       gets darker and 20 zombies are tried at once. Then the old look goes.

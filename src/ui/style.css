@@ -246,8 +246,9 @@ body {
   min-width: 58px;
 }
 
+/* Wide enough for the longest alarm on two lines. */
 #handheld .alarm {
-  width: 122px;
+  width: 150px;
 }
 
 /* An alarm window: dark until its alarm comes on, and flashing until someone
@@ -478,6 +479,16 @@ body.atBoard #testPlant {
 @media (max-width: 760px) {
   #board {
     grid-template-columns: minmax(0, 1fr) 280px;
+  }
+
+  .alarms .alarm {
+    padding: 2px 5px;
+    font-size: 0.75rem;
+  }
+
+  .alarms .first {
+    padding: 2px 4px;
+    font-size: 0.75rem;
   }
 
   .gauge {

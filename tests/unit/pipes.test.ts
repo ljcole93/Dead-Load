@@ -214,6 +214,15 @@ test('the condenser’s relief valve and the air pump both blow out of doors', (
   expect(outside(runs.find((p) => joins(p, p.points[0]!).includes('Air removal pump') && p.points.at(-1)!.y > 11)!)).toBe(true);
 });
 
+test('the backup generator’s exhaust goes out through the wall and up past the roof', () => {
+  const reached = [...piped('Backup generator', 'smoke')].filter((name) => name.startsWith('pipe'));
+  const ends = reached.map((name) => runs[Number(name.slice(5))]!.points.at(-1)!);
+  const top = ends.find((end) => end.y >= 11)!;
+  expect(top).toBeDefined();
+  expect(SOLIDS.some((s) => s.kind === 'wall' && top.x > s.minX && top.x < s.maxX && top.z > s.minZ && top.z < s.maxZ)).toBe(false);
+  expect(top.z).toBeGreaterThan(Math.max(...SOLIDS.filter((s) => s.kind === 'wall').map((s) => s.maxZ)));
+});
+
 test('no pipe runs through another, a duct or a machine that it doesn’t join', () => {
   type Span = readonly [number, number];
   type Space = readonly [Span, Span, Span];

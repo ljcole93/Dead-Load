@@ -135,9 +135,10 @@ and warning amber are used only for alarms and warnings.
 Art is original or CC0, with no real brands. Textures are muted, so that lamps,
 alarms and warnings stand out. Names and sound stay original.
 
-The control room, the boiler house and the pump room have this look. It starts
-off, and the hidden test menu switches it on. The owner has tried it on the phone
-and chosen it. The rest of the station follows room by room.
+The control room, the boiler house, the pump room and the electrical room have
+this look. It starts off, and the hidden test menu switches it on. The owner has
+tried it on the phone and chosen it. The rest of the station follows room by
+room.
 
 A room in this look has up to three real-time lamps with shadows, which move to
 wherever the player is. All other light is worked out once and kept in the
