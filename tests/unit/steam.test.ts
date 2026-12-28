@@ -36,12 +36,16 @@ test('a breakdown makes no steam by itself', () => {
   for (const equipment of EQUIPMENT) expect(steamFrom(breakDown(running(), equipment)), equipment).toBe(0);
 });
 
-test('it comes out of both safety valves, in the boiler house', () => {
+test('it blows up out of the pipe from every safety valve, over the roof of the boiler house', () => {
   const valves = STATION.EQUIPMENT.filter((e) => e.name === 'Safety valves');
-  expect(OUTLETS).toHaveLength(2);
-  OUTLETS.forEach(({ x, y, z }, i) => {
+  expect(valves).toHaveLength(3);
+  expect(OUTLETS).toHaveLength(valves.length);
+  OUTLETS.forEach(({ at, aim, room }, i) => {
     const valve = valves[i]!;
-    expect(x >= valve.minX && x <= valve.maxX && y >= valve.bottom && y <= valve.top && z >= valve.minZ && z <= valve.maxZ).toBe(true);
-    expect(hallAt(x, y, z)).toBe('boiler');
+    expect(Math.hypot(at.x - (valve.minX + valve.maxX) / 2, at.z - (valve.minZ + valve.maxZ) / 2)).toBeLessThan(1);
+    expect(at.y).toBeGreaterThan(STATION.WALL_HEIGHT);
+    expect(aim.y).toBeCloseTo(1);
+    expect(room).toBe('boiler');
+    expect(hallAt(at.x, 0.1, at.z)).toBe('boiler');
   });
 });

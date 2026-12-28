@@ -4,7 +4,7 @@ import type { Door } from './doors.ts';
 import { STATION } from './layout.ts';
 import { CONTROL_ROOM, ENCLOSED, HALLS, type HallName, hallAt, within } from './rooms.ts';
 
-/** A room with walls round it, or everywhere else, which is taken as one. */
+/** A room with walls round it, or 'open' for the yards all round them. */
 export type Place = HallName | 'control' | 'open' | (string & {});
 
 function placeAt(x: number, y: number, z: number, margin = 0): Place | undefined {
@@ -27,7 +27,7 @@ export function inSight(at: { x: number; y: number; z: number }, doors: readonly
   const start = placeAt(at.x, at.y + 0.1, at.z) ?? placeAt(at.x, at.y + 0.1, at.z, 0.6) ?? 'open';
   const seen = new Set<Place>([start]);
   // The control room's windows look into the turbine hall.
-  const links = [['control', 'open'] as const, ...SIDES.filter((_, i) => (doors[i]?.amount ?? 0) > 0)];
+  const links = [['control', 'Turbine hall'] as const, ...SIDES.filter((_, i) => (doors[i]?.amount ?? 0) > 0)];
   for (const place of seen) {
     for (const [a, b] of links) {
       if (a === place) seen.add(b);
@@ -37,13 +37,20 @@ export function inSight(at: { x: number; y: number; z: number }, doors: readonly
   return seen;
 }
 
-type Corner = { x: number; z: number };
+type Corner = { x: number; y: number; z: number };
+type Bounds = { min: Corner; max: Corner };
+
+/** The room not yet dressed that something is wholly inside, if any. It is only drawn while that room is in sight. */
+export const shutIn = ({ min, max }: Bounds): Place | undefined =>
+  ENCLOSED.find(({ box }) => within(box, min.x, min.y, min.z, 0.1) && within(box, max.x, max.y, max.z, 0.1))?.name;
 
 /** True for something left from the plain look that could be in view, given the rooms that are. */
-export function couldShow(seen: ReadonlySet<Place>, box: { min: Corner; max: Corner }, sign: boolean): boolean {
+export function couldShow(seen: ReadonlySet<Place>, box: Bounds, sign: boolean): boolean {
+  const room = shutIn(box);
+  if (room) return seen.has(room);
   if ([...seen].some((place) => !(place in HALLS))) return true;
-  // The boiler house has no roof, so the tops of things in the yard show over its walls.
-  if (seen.has('boiler') && box.min.x < HALLS.boiler.maxX - 0.01) return true;
+  // The boiler house has no roof, so whatever is taller than its walls shows over them.
+  if (seen.has('boiler') && box.min.x < HALLS.boiler.maxX - 0.01 && box.max.y > STATION.WALL_HEIGHT) return true;
   // Halls draw everything of their own but the signs.
   if (!sign) return false;
   return [...seen].some((place) => {

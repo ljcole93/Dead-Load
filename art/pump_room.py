@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from boiler_house import safety_valve
 from parts import DARK, EAST, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, dial, flange, make_room
 from shapes import Model
 
@@ -110,9 +111,10 @@ def deaerator(name, w, h, d, bottom):
         m.tube([(0, cy, s * (body + 0.42 * math.sin(a))) for a in steps], [r * math.cos(a) for a in steps], LAGGING, sides=26)
         flange(m, (0, cy, s * (body + 0.38)), way, 0.29, STEEL, bolts=12, thick=0.05, sides=18)
         m.tube([(0, cy + 0.15, s * (body + 0.44)), (0, cy + 0.04, s * (body + 0.48)), (0, cy - 0.08, s * (body + 0.44))], 0.013, DARK, sides=5)
-    for i in range(9):
-        dz = -body + 0.02 + i * (2 * body - 0.09) / 8
-        m.tube([(0, cy, dz), (0, cy, dz + 0.05)], r + 0.012, WORN, sides=26, caps=False)
+    # Bands between the points where its shading is kept, or they would black those out.
+    for i in range(8):
+        dz = -body + (i + 0.5) * (2 * body) / 8
+        m.tube([(0, cy, dz - 0.025), (0, cy, dz + 0.025)], r + 0.012, WORN, sides=26, caps=False)
     # What it hangs in. The rods up to the roof are made by the game.
     for s in (-1, 1):
         dz = s * 0.29 * d
@@ -190,7 +192,7 @@ def lamp(name):
     return m
 
 
-MAKERS = {'Feed pump A': feed_pump, 'Feed pump B': feed_pump, 'Deaerator': deaerator}
+MAKERS = {'Feed pump A': feed_pump, 'Feed pump B': feed_pump, 'Deaerator': deaerator, 'Relief valve': safety_valve}
 
 if __name__ == '__main__':
     make_room('Pump room', MAKERS, 'pump-room.glb', {'Hanging lamp': lamp, 'Valve': valve, 'Valve wheel': valve_wheel})

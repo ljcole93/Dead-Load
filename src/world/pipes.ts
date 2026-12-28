@@ -1,5 +1,5 @@
 // What both looks share when they draw pipes and the valves on them.
-import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
 import pipes from '../data/pipes.json' with { type: 'json' };
 
 interface Spot {
@@ -14,7 +14,7 @@ export function fitted(at: Spot, along: Spot, faces: Spot, size = 1): Matrix4 {
   return new Matrix4().makeBasis(front, up, front.clone().cross(up)).scale(new Vector3(size, size, size)).setPosition(at.x, at.y, at.z);
 }
 
-/** The color of a pipe, by what is inside it. */
+/** The color of a pipe or duct, by what is inside it. */
 export const pipeColor = (carries: string): Color => new Color(pipes.colors[carries as keyof typeof pipes.colors] ?? pipes.colors.air);
 
 /** Enough sides to look round, and no more. */
@@ -68,5 +68,64 @@ export function pipeLengths(points: readonly Spot[], radius: number, sides: numb
     shape.setAttribute('normal', new Float32BufferAttribute(normal, 3));
     shape.setAttribute('uv', new Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
     return shape.setIndex(index);
+  });
+}
+
+interface Duct {
+  points: readonly Spot[];
+  /** The four edges at each point. */
+  rings: readonly (readonly Spot[])[];
+}
+
+/** The way each straight length of a duct runs, and the edges at its two ends. */
+function ductLegs({ points, rings }: Duct) {
+  const spots = (list: readonly Spot[]) => list.map((p) => new Vector3(p.x, p.y, p.z));
+  const middles = spots(points);
+  return middles.slice(1).map((to, i) => ({ from: middles[i]!, way: to.clone().sub(middles[i]!).normalize(), near: spots(rings[i]!), far: spots(rings[i + 1]!) }));
+}
+
+/** A square duct. Each length is a shape of its own, cut across every so many metres for the light. */
+export function ductLengths(duct: Duct, metres: number): BufferGeometry[] {
+  return ductLegs(duct).map(({ from, way, near, far }) => {
+    const cuts = Math.max(1, Math.round(near[0]!.distanceTo(far[0]!) / metres));
+    const position: number[] = [];
+    const normal: number[] = [];
+    const index: number[] = [];
+    near.forEach((a, k) => {
+      const [b, c, d] = [near[(k + 1) % 4]!, far[(k + 1) % 4]!, far[k]!];
+      const out = a.clone().add(b).multiplyScalar(0.5).sub(from);
+      out.addScaledVector(way, -out.dot(way)).normalize();
+      const outward = b.clone().sub(a).cross(d.clone().sub(a)).dot(out) > 0;
+      const first = position.length / 3;
+      for (let i = 0; i <= cuts; i++) {
+        for (const at of [a.clone().lerp(d, i / cuts), b.clone().lerp(c, i / cuts)]) {
+          position.push(at.x, at.y, at.z);
+          normal.push(out.x, out.y, out.z);
+        }
+        if (i === cuts) continue;
+        const [p, q, r, s] = [0, 1, 3, 2].map((n) => first + i * 2 + n) as [number, number, number, number];
+        index.push(...(outward ? [p, q, r, p, r, s] : [p, r, q, p, s, r]));
+      }
+    });
+    const shape = new BufferGeometry();
+    shape.setAttribute('position', new Float32BufferAttribute(position, 3));
+    shape.setAttribute('normal', new Float32BufferAttribute(normal, 3));
+    shape.setAttribute('uv', new Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
+    return shape.setIndex(index);
+  });
+}
+
+/** The ribs that stiffen a duct: one at each end of a straight length, and more between them. */
+export function ductRibs(duct: Duct, every: number, proud: number, thick: number): BufferGeometry[] {
+  return ductLegs(duct).flatMap(({ from, way, near, far }) => {
+    const along = (at: Vector3) => at.clone().sub(from).dot(way);
+    const [begin, end] = [Math.max(...near.map(along)) + thick, Math.min(...far.map(along)) - thick];
+    if (end <= begin) return [];
+    const wide = (axis: 'x' | 'y' | 'z') => (Math.abs(way[axis]) > 0.5 ? thick : 2 * (Math.max(...near.map((e) => Math.abs(e[axis] - from[axis]))) + proud));
+    const between = Math.max(1, Math.round((end - begin) / every));
+    return Array.from({ length: between + 1 }, (_, i) => {
+      const at = from.clone().addScaledVector(way, begin + ((end - begin) * i) / between);
+      return new BoxGeometry(wide('x'), wide('y'), wide('z')).translate(at.x, at.y, at.z);
+    });
   });
 }

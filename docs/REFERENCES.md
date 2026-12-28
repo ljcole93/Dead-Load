@@ -83,3 +83,27 @@ never catch on the player.
 - Fire protection: https://www.power-eng.com/operations-maintenance/designing-for-plant-fire-protection/
 - Feed pump piping: https://www.plantservices.com/equipment/fluid-handling/article/11309091/practical-considerations-for-modern-bfw-pumps
 - Boiler drain valves: https://www.revisor.mn.gov/rules/5225.4900/version/2014-01-18T07:26:13-06:00
+
+## Pipes and valves
+Public US military manuals with piping diagrams of small steam plants. Only the
+order of things is borrowed. No drawing is traced, and no size, pressure or
+temperature is used.
+
+| Idea | How the game uses it |
+| --- | --- |
+| A stop valve where steam leaves each boiler | After the superheater, on the drum platform |
+| No valve between a boiler and its safety valve, or on the way out | Three safety valves with open pipes to the sky, and a test that keeps it so |
+| A superheater has its own safety valve near its outlet | The third one |
+| Boiler drains at the lowest water, two valves in a row | One at each end of the boiler |
+| Hot drain water flashes to steam in a tank with a vent | The blowdown tank |
+| A steady blowdown from the drum, set by hand on a dial | One shutoff and one metering valve |
+| A gauge glass can be shut off top and bottom, and drained | The sight glass and the level gauges |
+| A check valve and a shutoff next to the boiler on every pipe into it | Feedwater and chemicals |
+| A feed pump sends some water back to the tank, through an automatic valve and a limiter just before it | Both feed pumps |
+| Smoke is cleaned before it reaches the exhaust fan | The dust collector |
+
+They are part of the Whole Building Design Guide, https://www.wbdg.org:
+- TM 5-650, Central Boiler Plants
+- TM 5-811-6, Electric Power Plant Design
+- MIL-HDBK-1003/6, Central Heating Plants
+- MIL-HDBK-1003/7, Steam Power Plants, Fossil Fueled
