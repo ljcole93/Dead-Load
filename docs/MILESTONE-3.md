@@ -189,17 +189,23 @@ Starting numbers, to be tuned:
 - **Done when:** you can follow steam, water, air and smoke by eye on the boiler
   side, and it still runs at 30 frames a second or better.
 
-### Missing pipes, turbine side
+### Missing pipes, turbine side (done)
 - Check: phone.
-- The other 14, before the turbine hall gets the new look. Also for show.
+- The other 14, before the turbine hall gets the new look. Also for show, so the
+  new machines there are plain shapes until then.
 - Steam: a bleed from the turbine to the tank above the pump room, a main steam
   drain, a small warm-up pipe around the steam isolation valve, a trip valve and a
   speed valve at the turbine, and sealing steam to its ends.
 - Condenser: a relief valve, a second pump back to the tank, a return pipe,
   make-up water with its own tank and pump, and an outlet for the air pump.
+- The valves that hold the level in the tank above the pump room are by the door
+  to it, at hand height.
 - Cooling water: one-way valves on the pumps, warm water let out well away from
   where it is taken in, and a branch to the oil cooler and the generator.
 - Oil: one-way valves on the pumps, a cooler, and pipes to every bearing and back.
+- New machines: make-up water tank and pump, a second condensate pump, and an oil
+  cooler, with a basin in the gate yard where the warm water comes out. New
+  valves: 24, and a relief valve and a steam trap.
 - **Done when:** every pipe on the turbine side starts and ends somewhere that
   makes sense, and it still runs at 30 frames a second or better.
 
