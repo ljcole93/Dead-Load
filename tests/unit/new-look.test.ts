@@ -31,7 +31,7 @@ function read(file: string): Gltf {
 const halls = [
   { name: 'boiler', plan: house, models: read('boiler-house.glb'), machines: 14 },
   { name: 'pump', plan: pump, models: read('pump-room.glb'), machines: 3 },
-  { name: 'electrical', plan: electrical, models: read('electrical-room.glb'), machines: 3 },
+  { name: 'electrical', plan: electrical, models: read('electrical-room.glb'), machines: 7 },
 ] as const;
 
 /** The space a model takes up, from its middle. */
@@ -82,6 +82,34 @@ test('what hangs on the electrical room’s walls has its back to one, clear of 
       expect(door, f.model).toBeUndefined();
     }
   }
+});
+
+test('the names on the electrical room’s cabinets are of things the station has', () => {
+  const { dials, signs, words } = electrical.plates;
+  // One picture holds them all, and has room for four gauges and four signs.
+  expect(dials.length).toBeLessThanOrEqual(4);
+  expect(signs.length).toBeLessThanOrEqual(4);
+  expect(new Set(words).size).toBe(words.length);
+  const machines = [...STATION.EQUIPMENT.map((e) => e.name), ...electrical.fixtures.map((f) => f.model)];
+  const named = words.filter((word) => /(pump|fan|feeder|conveyor|hopper|collector|crane|transformer|generator|breaker|charger|panel|switch)( [AB])?$/i.test(word));
+  expect(named.length).toBeGreaterThan(20);
+  // Part of the motor cabinets, and the fan beside its louvre.
+  const within = { 'Main switch': 'Motor cabinets', 'Room fan': 'Fan and louvre', 'Chemical pump': 'Chemical tank and pump' } as Record<string, string>;
+  for (const word of named) expect(machines, word).toContain(within[word] ?? word);
+});
+
+test('the electrical room has an extinguisher by each door and an eye wash near the batteries', () => {
+  const { CELL, DOORS, EQUIPMENT } = STATION;
+  const placed = (model: string) => electrical.fixtures.filter((f) => f.model === model).map((f) => ({ x: f.x * CELL, z: f.z * CELL }));
+  const away = (at: { x: number; z: number }, r: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
+    Math.hypot(Math.max(0, r.minX - at.x, at.x - r.maxX), Math.max(0, r.minZ - at.z, at.z - r.maxZ));
+  const doors = DOORS.filter((d) => doorstep(d, HALLS.electrical));
+  expect(doors.length).toBe(2);
+  for (const d of doors) expect(Math.min(...placed('Fire extinguisher').map((at) => away(at, d)))).toBeLessThan(1.5);
+  const batteries = EQUIPMENT.find((e) => e.name === 'Batteries')!;
+  expect(Math.min(...placed('Eye wash').map((at) => away(at, batteries)))).toBeLessThan(2);
+  // The gas they give off goes out right above them.
+  expect(Math.min(...placed('Fan and louvre').map((at) => away(at, batteries)))).toBeLessThan(0.1);
 });
 
 test('the valve wheel is no wider than the space the map gives the valve', () => {

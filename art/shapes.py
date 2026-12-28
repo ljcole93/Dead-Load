@@ -70,6 +70,23 @@ class Model:
             self.face([v.co.copy() for v in f.verts], tint, material)
         bm.free()
 
+    def flat(self, at, way, wide, tall, tint, material='paint', uvs=None):
+        """One upright rectangle seen from the front, about its middle."""
+        at, way = Vector(at), Vector(way)
+        across, up = Vector((way.z, 0, -way.x)) * (wide / 2), Vector((0, tall / 2, 0))
+        self.face([at - across - up, at + across - up, at + across + up, at - across + up], tint, material, uvs=uvs)
+
+    def panel(self, at, way, wide, tall, thick, tint, edge=0.006):
+        """A door or a cover on something upright, its edges sloped to catch the light. at is the middle of its back."""
+        at, way = Vector(at), Vector(way)
+        right = Vector((way.z, 0, -way.x))
+        ring = lambda w, h, out: [at + way * out + right * (sx * w / 2) + Vector((0, sy * h / 2, 0)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        back, front = ring(wide, tall, 0), ring(wide - 2 * edge, tall - 2 * edge, thick)
+        self.face(front, tint)
+        for i in range(4):
+            j = (i + 1) % 4
+            self.face([back[i], back[j], front[j], front[i]], tint)
+
     def tube(self, points, radius, tint, material='paint', sides=8, caps=True):
         """A round pipe through a list of points, mitred at the bends."""
         points = [Vector(p) for p in points]

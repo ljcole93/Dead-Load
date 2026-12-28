@@ -46,7 +46,7 @@ import { ductLengths, ductRibs, fitted, pipeColor, pipeLengths, pipeSides } from
 import { HALLS, type HallName, deckHall, doorstep, hallOf, pipeHall, within } from './rooms.ts';
 import { casts } from './shadows.ts';
 import { SKIN, ahead, skinOver } from './skin.ts';
-import { dials, formwork } from './textures.ts';
+import { type PlateList, dials, formwork, plates, wornPaint } from './textures.ts';
 
 const { CELL, DECK_THICKNESS, DECKS, DOORS, DUCTS, EQUIPMENT, LAMPS, PIPES, ROOFS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
 type Tint = readonly number[];
@@ -203,6 +203,10 @@ export interface HallPlan {
   hangers?: Record<string, { in: number; along: number }>;
   /** Grated drains in the floor. */
   drains?: { x: number; z: number; along: string; length: number }[];
+  /** The gauge faces, signs and names on its machines, if they aren't the usual gauges. */
+  plates?: PlateList;
+  /** Steel whose paint shows its years: how many metres of it before the marks repeat. */
+  wornPaintMetres?: number;
   /** Cable trays along the walls, or hung from the ceiling. */
   trays?: { x: number; z: number; along: string; length: number; height: number; hung?: boolean }[];
   /** What lies on the floor: rubber mats to stand on, and the steel covers of cable trenches. */
@@ -255,8 +259,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       room,
       { average: new Color(1, 1, 1), keep: finish.plateKeep },
     ),
-    paint: lamps.paint(new MeshStandardMaterial({ roughness: 0.6, metalness: 0.15, vertexColors: true }), room),
-    dial: lamps.paint(new MeshLambertMaterial({ map: kit.dial, vertexColors: true }), room),
+    paint: lamps.paint(new MeshStandardMaterial({ map: plan.wornPaintMetres ? wornPaint(plan.wornPaintMetres) : null, roughness: 0.6, metalness: 0.15, vertexColors: true }), room),
+    dial: lamps.paint(new MeshLambertMaterial({ map: plan.plates ? plates(plan.plates) : kit.dial, vertexColors: true }), room),
     glow: lamps.glow(0xfff0d6),
   };
   (paints.floor as MeshLambertMaterial).color = over(concreteAverage);

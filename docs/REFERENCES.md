@@ -111,8 +111,25 @@ temperature is used.
 | Warm water is let out well away from where cold water is taken in | A basin at the far end of the gate yard |
 | Oil is cooled on its way to the bearings and drains back by itself | A cooler, and wide return pipes with no valve |
 
+## Electrical room
+From the same kind of manuals, and with the same limits.
+
+| Idea | How the game uses it |
+| --- | --- |
+| Motor cabinets stand back to back in the open, with their cables from a tray above | One row on the east side, with a walkway all round |
+| The transformer for a plant's own machines is joined to the end of its switchgear | At the north end |
+| Two chargers for the batteries, and a panel that shares out what they hold | On the south wall, beside the batteries |
+| Battery gas goes straight out of doors | A fan and a louvre above them |
+| Something to rinse eyes with near the batteries | Beside them |
+| A backup generator has a small tank of its own, with a gauge, a vent, a way to fill it, and pipes to and from the engine | In the corner, over a tray. It is filled from outside |
+| Clear floor in front of the switchgear, to pull a breaker out | A spare one waits on its truck |
+
+## Manuals
 They are part of the Whole Building Design Guide, https://www.wbdg.org:
 - TM 5-650, Central Boiler Plants
 - TM 5-811-6, Electric Power Plant Design
 - MIL-HDBK-1003/6, Central Heating Plants
 - MIL-HDBK-1003/7, Steam Power Plants, Fossil Fueled
+- UFC 3-520-05, Stationary and Mission Batteries
+- UFC 3-540-01, Engine-Driven Generator Systems for Prime and Standby Power Applications
+- UFGS 26 32 15, Engine-Generator Set Stationary

@@ -18,10 +18,15 @@ function joins(pipe: (typeof runs)[number], end: Spot): string[] {
   return [...machines, ...runs.filter((other) => other !== pipe && wayAt(other.points, end)).map((other) => `pipe ${runs.indexOf(other)}`)];
 }
 
+const walls = SOLIDS.filter((s) => s.kind === 'wall');
+/** Past the outside walls of the building. */
+const outdoors = (at: Spot) => at.x < Math.min(...walls.map((w) => w.minX)) || at.x > Math.max(...walls.map((w) => w.maxX)) || at.z < Math.min(...walls.map((w) => w.minZ)) || at.z > Math.max(...walls.map((w) => w.maxZ));
+
 test('both ends of every pipe go into a machine, another pipe, the ground or the open air', () => {
   for (const pipe of runs) {
     for (const end of [pipe.points[0]!, pipe.points.at(-1)!]) {
-      const vents = end.y >= 11;
+      // Over the roof, or well above anybody's head outside.
+      const vents = end.y >= 11 || (outdoors(end) && end.y > 3.6);
       const met = end.y <= 0 || vents || joins(pipe, end).length > 0;
       expect(met, `${pipe.carries} pipe at ${end.x}, ${end.y}, ${end.z}`).toBe(true);
     }
@@ -219,8 +224,20 @@ test('the backup generator’s exhaust goes out through the wall and up past the
   const ends = reached.map((name) => runs[Number(name.slice(5))]!.points.at(-1)!);
   const top = ends.find((end) => end.y >= 11)!;
   expect(top).toBeDefined();
-  expect(SOLIDS.some((s) => s.kind === 'wall' && top.x > s.minX && top.x < s.maxX && top.z > s.minZ && top.z < s.maxZ)).toBe(false);
-  expect(top.z).toBeGreaterThan(Math.max(...SOLIDS.filter((s) => s.kind === 'wall').map((s) => s.maxZ)));
+  expect(outdoors(top)).toBe(true);
+});
+
+test('the backup generator’s fuel comes from its tank through a valve, and what it doesn’t burn goes back', () => {
+  const lines = between('Fuel day tank', 'Backup generator');
+  expect(lines.map((p) => p.valves.length).sort()).toEqual([0, 1]);
+  // The tank is filled from outside, and breathes there with nothing to shut it.
+  const reached = [...piped('Fuel day tank', 'oil')];
+  expect(reached).toEqual(expect.arrayContaining(['Backup generator', 'Fuel fill box']));
+  expect(reached).not.toContain('Lube oil tank');
+  const pipes = reached.filter((name) => name.startsWith('pipe')).map((name) => runs[Number(name.slice(5))]!);
+  expect(pipes.filter((p) => outdoors(p.points.at(-1)!) && p.points.at(-1)!.y > 3.6).length).toBe(1);
+  // The valve to the engine is the only one there is.
+  expect(pipes.flatMap((p) => p.valves).length).toBe(1);
 });
 
 test('no pipe runs through another, a duct or a machine that it doesn’t join', () => {
