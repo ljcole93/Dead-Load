@@ -208,7 +208,7 @@ Starting numbers, to be tuned:
 
 ### 14. Signs you can see
 - Check: phone.
-- Safety valve steam, stack smoke, turning shafts and shaking machines. The
+- Safety valve steam (built, in the new look), stack smoke, turning shafts and shaking machines. The
   town's lights come on along the horizon as you send power.
 - **Done when:** you can tell what is wrong by looking, and it still runs at 30
   frames a second or better.

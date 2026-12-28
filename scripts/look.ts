@@ -1,5 +1,6 @@
 // Photographs the same spots in the plain look and the new one, and counts the
 // drawing work in each. Name spots or looks after the command to do only those.
+// Steam is only in the new look, once the turbine trips and the safety valves lift.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
@@ -22,9 +23,13 @@ const SPOTS: Record<string, string> = {
   'boiler-drain': '10.8,5.4,0,122,-8',
   'pump-machines': '24.2,10.6,0,-38,-16',
   'pump-walkway': '17,7.2,4,-60,-12',
+  'steam-platform': '6.9,8.2,8,138,14',
+  'steam-stair': '14,4,4,125,26',
+  'steam-yard': '-15,2,0,-114,26',
 };
+const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
-const EMPTY = /^(control|safe|pump)-/;
+const EMPTY = /^(control|safe|pump|steam)-/;
 const LOOKS: Record<string, string> = { old: '', new: '&new', zombies: '&new&zombies' };
 
 // Counting needs no detail, so it is done small and only the picture is full size.
@@ -34,7 +39,7 @@ const SMALL = { width: FULL.width / 4, height: Math.round(FULL.height / 4) };
 const asked = process.argv.slice(2);
 const chosen = (all: string[]) => (all.some((a) => asked.includes(a)) ? all.filter((a) => asked.includes(a)) : all);
 const spots = chosen(Object.keys(SPOTS));
-const shots = spots.flatMap((spot) => chosen(Object.keys(LOOKS)).filter((l) => l !== 'zombies' || !EMPTY.test(spot)).map((look) => ({ spot, look })));
+const shots = spots.flatMap((spot) => chosen(Object.keys(LOOKS)).filter((l) => (l !== 'zombies' || !EMPTY.test(spot)) && (l !== 'old' || !steamy(spot))).map((look) => ({ spot, look })));
 
 mkdirSync('shots', { recursive: true });
 const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
@@ -49,6 +54,7 @@ interface State {
   calls: number;
   triangles: number;
   look: string;
+  puffs: number;
 }
 
 async function photograph({ spot, look }: (typeof shots)[number]): Promise<void> {
@@ -58,18 +64,39 @@ async function photograph({ spot, look }: (typeof shots)[number]): Promise<void>
     // The browser remarks on being slowed down by the pictures themselves.
     if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('ReadPixels')) errors.push(`${spot} ${look}: ${m.text()}`);
   });
+  // This machine draws a few frames a second, which would leave gaps in the
+  // steam. So each frame counts as a thirtieth of a second, the slowest a phone
+  // should run, and the frame counter is hidden, as it would be wrong.
+  if (steamy(spot)) {
+    await page.addInitScript(() => {
+      const draw = window.requestAnimationFrame.bind(window);
+      let frames = 0;
+      draw(function count() {
+        frames++;
+        draw(count);
+      });
+      window.requestAnimationFrame = (next) => draw(() => next((frames * 1000) / 30));
+      performance.now = () => (frames * 1000) / 30;
+    });
+  }
   await page.goto(`${url}?sharp&at=${SPOTS[spot]}${LOOKS[look]}`);
   await page.waitForFunction((want) => (window as unknown as { deadLoad?: () => State }).deadLoad?.().look === want, look === 'old' ? 'plain' : 'new', { timeout: 60000 });
+  if (steamy(spot)) {
+    await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#testPlant button')].find((b) => b.textContent === 'Trip turbine')!.click());
+    await page.addStyleTag({ content: '#fps { visibility: hidden; }' });
+    // Enough for it to have risen all the way.
+    await page.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().puffs > 200, undefined, { timeout: 120000, polling: 'raf' });
+  }
   await page.waitForTimeout(700);
   // Shadows of moving things are redrawn on some frames only, so watch a few.
   const most = await page.evaluate(
     () =>
-      new Promise<{ calls: number; triangles: number }>((done) => {
-        const best = { calls: 0, triangles: 0 };
+      new Promise<{ calls: number; triangles: number; puffs: number }>((done) => {
+        const best = { calls: 0, triangles: 0, puffs: 0 };
         let frames = 0;
         const watch = (): void => {
           const now = (window as unknown as { deadLoad: () => State }).deadLoad();
-          if (now.triangles > best.triangles) Object.assign(best, { calls: now.calls, triangles: now.triangles });
+          if (now.triangles > best.triangles) Object.assign(best, { calls: now.calls, triangles: now.triangles, puffs: now.puffs });
           if (++frames < 12) requestAnimationFrame(watch);
           else done(best);
         };
@@ -79,7 +106,7 @@ async function photograph({ spot, look }: (typeof shots)[number]): Promise<void>
   await page.setViewportSize(FULL);
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
   await page.screenshot({ path: `shots/look-${spot}-${look}.png` });
-  rows.set(`${spot} ${look}`, `${spot.padEnd(16)} ${look.padEnd(8)} ${String(most.calls).padStart(4)} draw calls ${String(most.triangles).padStart(7)} triangles`);
+  rows.set(`${spot} ${look}`, `${spot.padEnd(16)} ${look.padEnd(8)} ${String(most.calls).padStart(4)} draw calls ${String(most.triangles).padStart(7)} triangles${steamy(spot) ? `, ${most.puffs} puffs` : ''}`);
   await page.close();
 }
 

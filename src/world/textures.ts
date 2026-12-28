@@ -237,3 +237,23 @@ export const formwork = (metres: number) => {
   map.repeat.set(1 / metres, 1 / metres);
   return map;
 };
+
+/** Four soft puffs of steam, each a heap of smaller ones that thins out toward its edge. */
+export const puffs = () =>
+  canvas(256, 256, (pen) => {
+    const next = random(71);
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = [64 + (i % 2) * 128, 64 + Math.floor(i / 2) * 128];
+      for (let j = 0; j < 60; j++) {
+        const [turn, out] = [next() * Math.PI * 2, next() ** 0.7];
+        const r = 8 + (1 - out) * 22 + next() * 8;
+        const [px, py] = [x + Math.cos(turn) * out * (58 - r), y + Math.sin(turn) * out * (58 - r)];
+        const wisp = pen.createRadialGradient(px, py, 0, px, py, r);
+        const tone = 205 + Math.round(next() * 50);
+        wisp.addColorStop(0, `rgba(${tone},${tone},${tone},${0.1 + next() * 0.14})`);
+        wisp.addColorStop(1, `rgba(${tone},${tone},${tone},0)`);
+        pen.fillStyle = wisp;
+        pen.fillRect(px - r, py - r, r * 2, r * 2);
+      }
+    }
+  });
