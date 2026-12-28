@@ -1,13 +1,18 @@
 // Everything the new look adds to the plain station. It is only loaded when the
 // test menu asks for it, so the plain look costs nothing extra.
-import type { BufferGeometry, Material, Object3D, Scene } from 'three';
-import { buildBoilerHouse } from './boiler-house.ts';
+import type { Box3, BufferGeometry, Material, Object3D, Scene } from 'three';
+import boilerModels from '../assets/models/boiler-house.glb?url';
+import pumpModels from '../assets/models/pump-room.glb?url';
+import boilerHouse from '../data/boiler-house.json' with { type: 'json' };
+import pumpRoom from '../data/pump-room.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import { buildControlRoom } from './control-room.ts';
 import type { Door, Doorway } from './doors.ts';
+import { buildHall, loadKit } from './hall.ts';
 import { createLamps } from './lamps.ts';
 import { STATION } from './layout.ts';
-import { BOILER_HOUSE, doorRoom, within } from './rooms.ts';
+import { doorRoom } from './rooms.ts';
+import { type Place, couldShow, inSight } from './sight.ts';
 import type { Walker } from './walker.ts';
 import { buildZombies } from './zombies.ts';
 
@@ -17,50 +22,60 @@ export interface NewLook {
   show(on: boolean, zombies: boolean): void;
   /** stirred is true while something that casts a shadow, such as a door, is moving. */
   update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
+  /** Turns the hand valve's wheel to an angle. */
+  turnWheel(angle: number): void;
   /** The leaf of a door in one of its rooms, where it stands when shut. */
   door(door: Doorway): { shape: BufferGeometry; paint: Material } | undefined;
-  /** True while the player is shut in the boiler house, from where nothing east of it can be seen. */
-  shutIn(walker: Walker, doors: readonly Door[]): boolean;
+  /** True if something left from the plain look could be in view from where the player stands. */
+  couldShow(box: Box3, sign: boolean): boolean;
   /** How brightly the lamps burn: 1 as normal, 0 for a blackout. */
   power(level: number): void;
 }
 
 export async function createNewLook(scene: Scene, occluders: readonly Rect[]): Promise<NewLook> {
-  const lamps = createLamps(occluders);
+  // A round tank slung up among the lamps would only black out its own underside,
+  // as the stored light takes it for a box. The real-time lamps still shade it.
+  const slung = STATION.EQUIPMENT.filter((e) => e.name in pumpRoom.hangers);
+  const holds = (e: (typeof slung)[number], r: Rect) => r.minX >= e.minX && r.maxX <= e.maxX && r.minZ >= e.minZ && r.maxZ <= e.maxZ && (r.bottom ?? 0) >= e.bottom;
+  const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))));
   const control = buildControlRoom(lamps);
-  const boiler = await buildBoilerHouse(lamps);
+  const kit = await loadKit();
+  const [boiler, pump] = await Promise.all([
+    buildHall('boiler', boilerHouse, boilerModels, kit, lamps),
+    buildHall('pump', pumpRoom, pumpModels, kit, lamps),
+  ]);
+  const halls = { boiler, pump };
   const dead = await buildZombies(lamps, boiler.room);
-  const groups = [lamps.group, control.group, boiler.group, boiler.outside];
-  scene.add(...groups, dead.group);
-  const doorsWhere = (test: (door: Doorway) => boolean) => STATION.DOORS.flatMap((door, i) => (test(door) ? [i] : []));
-  const boilerDoors = doorsWhere((d) => doorRoom(d) === 'boiler');
-  const eastDoors = doorsWhere((d) => doorRoom(d) === 'boiler' && d.minX > (BOILER_HOUSE.minX + BOILER_HOUSE.maxX) / 2);
-  const controlDoors = doorsWhere((d) => doorRoom(d) === 'control');
-  // The boiler house has no windows, so with its doors shut it can't be seen from
-  // outside, nor the rest of the station from inside.
-  const inside = (walker: Walker) => within(BOILER_HOUSE, walker.x, walker.y, walker.z, 0.5);
-  const ajar = (which: readonly number[], doors: readonly Door[]) => which.some((i) => (doors[i]?.amount ?? 0) > 0);
+  const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside])];
+  scene.add(lamps.group, ...parts, dead.group);
+  const wheel = Object.values(halls).find((hall) => hall.wheel)?.wheel;
   let walking = false;
+  let seen: ReadonlySet<Place> = new Set();
   return {
-    parts: [control.group, boiler.group, boiler.outside, dead.group],
+    parts: [...parts, dead.group],
     show(on, zombies) {
-      for (const group of groups) group.visible = on;
+      for (const group of [lamps.group, ...parts]) group.visible = on;
       walking = on && zombies;
       dead.group.visible = walking;
     },
     update(walker, seconds, doors, stirred) {
-      boiler.group.visible = inside(walker) || ajar(boilerDoors, doors);
+      seen = inSight(walker, doors);
+      control.group.visible = seen.has('control');
+      for (const [name, hall] of Object.entries(halls)) hall.group.visible = seen.has(name);
       dead.group.visible = walking && boiler.group.visible;
-      // It has windows, but none that face this way.
-      control.group.visible = !inside(walker) || (ajar(eastDoors, doors) && ajar(controlDoors, doors));
       if (walking) dead.move(seconds);
-      lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking ? dead.spots : [], stirred);
+      const among = lamps.serving(boiler.room);
+      dead.shade(among);
+      lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred);
+    },
+    turnWheel(angle) {
+      if (wheel) wheel.rotation.z = angle;
     },
     door(door) {
       const room = doorRoom(door);
-      return room === 'control' ? control.door(door) : room === 'boiler' ? boiler.door(door) : undefined;
+      return room === 'control' ? control.door(door) : room && halls[room].door(door);
     },
-    shutIn: (walker, doors) => inside(walker) && !ajar(eastDoors, doors),
+    couldShow: (box, sign) => couldShow(seen, box, sign),
     power(level) {
       lamps.power.value = level;
     },
