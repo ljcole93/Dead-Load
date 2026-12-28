@@ -3,12 +3,14 @@ import { Color, ShaderChunk, SpotLight } from 'three';
 import { expect, test } from 'vitest';
 import house from '../../src/data/boiler-house.json' with { type: 'json' };
 import look from '../../src/data/look.json' with { type: 'json' };
+import pump from '../../src/data/pump-room.json' with { type: 'json' };
 import { inTheWay } from '../../src/world/collision.ts';
 import { createLamps, skipUnlit } from '../../src/world/lamps.ts';
-import { STATION } from '../../src/world/layout.ts';
+import { STATION, VALVE_WIDTH } from '../../src/world/layout.ts';
 import { lightParts } from '../../src/world/light.ts';
 import { modelName } from '../../src/world/models.ts';
-import { BOILER_HOUSE, doorRoom, redrawn, within } from '../../src/world/rooms.ts';
+import { CONTROL_ROOM, HALLS, doorRoom, doorstep, hallOf, within } from '../../src/world/rooms.ts';
+import { couldShow, inSight } from '../../src/world/sight.ts';
 
 interface Gltf {
   nodes: { name: string; mesh: number; children?: number[] }[];
@@ -23,27 +25,41 @@ function read(file: string): Gltf {
   return JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as Gltf;
 }
 
-const models = read('boiler-house.glb');
-const machines = STATION.EQUIPMENT.filter((e) => redrawn(e));
+const halls = [
+  { name: 'boiler', plan: house, models: read('boiler-house.glb'), machines: 14 },
+  { name: 'pump', plan: pump, models: read('pump-room.glb'), machines: 3 },
+] as const;
 
-test('every boiler house machine has a model that fits the box it stands in', () => {
-  expect(machines.length).toBeGreaterThan(10);
-  for (const e of machines) {
-    const node = models.nodes.find((n) => n.name === modelName.of(e));
-    expect(node, modelName.of(e)).toBeDefined();
+/** The space a model takes up, from its middle. */
+function extent(models: Gltf, name: string): { min: number[]; max: number[] } {
+  const node = models.nodes.find((n) => n.name === name);
+  expect(node, name).toBeDefined();
+  const parts = models.meshes[node!.mesh]!.primitives.map((part) => models.accessors[part.attributes.POSITION]!);
+  return { min: [0, 1, 2].map((axis) => Math.min(...parts.map((p) => p.min[axis]!))), max: [0, 1, 2].map((axis) => Math.max(...parts.map((p) => p.max[axis]!))) };
+}
+
+test.each(halls)('every machine in the $name hall has a model that fits the box it stands in', ({ name, models, machines }) => {
+  const own = STATION.EQUIPMENT.filter((e) => hallOf(e) === name);
+  expect(own.length).toBeGreaterThanOrEqual(machines);
+  for (const e of own) {
+    const { min, max } = extent(models, modelName.of(e));
     const size = [(e.maxX - e.minX) / 2, e.top - e.bottom, (e.maxZ - e.minZ) / 2];
-    for (const part of models.meshes[node!.mesh]!.primitives) {
-      const { min, max } = models.accessors[part.attributes.POSITION]!;
-      for (const axis of [0, 1, 2]) {
-        expect(max[axis]!, node!.name).toBeLessThan(size[axis]! + 0.003);
-        expect(min[axis]!, node!.name).toBeGreaterThan((axis === 1 ? 0 : -size[axis]!) - 0.003);
-      }
+    for (const axis of [0, 1, 2]) {
+      expect(max[axis]!, e.name).toBeLessThan(size[axis]! + 0.003);
+      expect(min[axis]!, e.name).toBeGreaterThan((axis === 1 ? 0 : -size[axis]!) - 0.003);
     }
   }
 });
 
-test('every key lamp in the boiler house is one of the lamps on the map', () => {
-  for (const zone of house.zones) {
+test('the valve wheel is no wider than the space the map gives the valve', () => {
+  const { min, max } = extent(halls[1].models, 'Valve wheel');
+  for (const axis of [0, 1]) expect(Math.max(max[axis]!, -min[axis]!)).toBeLessThanOrEqual(VALVE_WIDTH / 2);
+});
+
+test.each(halls)('every key lamp in the $name hall is one of the lamps on the map', ({ plan }) => {
+  // The light that is kept in the surfaces has room for two zones.
+  expect(plan.zones.length).toBeLessThanOrEqual(2);
+  for (const zone of plan.zones) {
     expect(zone.lamps.length).toBeLessThanOrEqual(look.lamps);
     for (const l of zone.lamps) {
       const near = STATION.LAMPS.some((m) => Math.hypot(m.x - l.x * STATION.CELL, m.y - l.y, m.z - l.z * STATION.CELL) < 0.01);
@@ -68,7 +84,7 @@ test('the zombies stand clear of everything and have the animation they play', (
   expect(house.zombies.length).toBeLessThanOrEqual(5);
   for (const z of house.zombies) {
     const [x, south] = [z.x * STATION.CELL, z.z * STATION.CELL];
-    expect(within(BOILER_HOUSE, x, z.height + 0.1, south), z.model).toBe(true);
+    expect(within(HALLS.boiler, x, z.height + 0.1, south), z.model).toBe(true);
     const near = STATION.SOLIDS.filter((s) => {
       const away = Math.hypot(Math.max(0, s.minX - x, x - s.maxX), Math.max(0, s.minZ - south, south - s.maxZ));
       return away < 0.3 && inTheWay(s, x, south, z.height);
@@ -79,10 +95,72 @@ test('the zombies stand clear of everything and have the animation they play', (
   }
 });
 
-test('both dressed rooms have doors, and each belongs to one of them', () => {
+test('the drains in the pump room floor keep clear of the borders painted round its machines', () => {
+  const reach = pump.marking.away;
+  for (const drain of pump.drains) {
+    const [w, d] = drain.along === 'x' ? [drain.length, 0.3] : [0.3, drain.length];
+    const at = drain.along === 'x' ? { x: drain.x, z: drain.z - d / 2 } : { x: drain.x - w / 2, z: drain.z };
+    for (const e of STATION.EQUIPMENT.filter((m) => hallOf(m) === 'pump' && m.bottom === 0)) {
+      const apart = at.x > e.maxX + reach || at.x + w < e.minX - reach || at.z > e.maxZ + reach || at.z + d < e.minZ - reach;
+      expect(apart, e.name).toBe(true);
+    }
+  }
+});
+
+test('every dressed room has doors, and each belongs to one of them', () => {
   const rooms = STATION.DOORS.map(doorRoom);
   expect(rooms.filter((r) => r === 'boiler').length).toBe(3);
+  expect(rooms.filter((r) => r === 'pump').length).toBe(2);
   expect(rooms.filter((r) => r === 'control').length).toBeGreaterThan(0);
+});
+
+test('every doorway of a dressed room has a sill that reaches from the room to the leaf', () => {
+  for (const [room, count] of [[HALLS.boiler, 3], [HALLS.pump, 5], [CONTROL_ROOM, 2]] as const) {
+    const sills = STATION.DOORS.flatMap((d) => {
+      const sill = doorstep(d, room);
+      return sill ? [{ sill, d }] : [];
+    });
+    expect(sills.length).toBe(count);
+    for (const { sill, d } of sills) {
+      // Half the wall one way and the whole doorway the other.
+      expect((sill.maxX - sill.minX) * (sill.maxZ - sill.minZ)).toBeCloseTo((STATION.CELL / 2) * Math.max(d.maxX - d.minX, d.maxZ - d.minZ));
+      expect(sill.bottom).toBe(d.bottom);
+    }
+  }
+});
+
+test('only rooms past an open door can be seen', () => {
+  const middle = (hall: 'boiler' | 'pump') => ({ x: (HALLS[hall].minX + HALLS[hall].maxX) / 2, y: 0, z: 10 * STATION.CELL });
+  /** What can be seen from a place with some of the doors open. */
+  const seen = (at: { x: number; y: number; z: number }, open: (i: number) => boolean) =>
+    [...inSight(at, STATION.DOORS.map((_, i) => ({ open: open(i), amount: open(i) ? 0.1 : 0 })))].sort();
+  expect(seen(middle('pump'), () => false)).toEqual(['pump']);
+  expect(seen(middle('boiler'), () => false)).toEqual(['boiler']);
+  // Just inside the pump room, on its walkway to the control room.
+  const upstairs = STATION.DOORS.findIndex((d) => doorRoom(d) === 'control' && d.minZ < 15 * STATION.CELL);
+  expect(seen(middle('pump'), (i) => i === upstairs)).toEqual(['control', 'open', 'pump']);
+  // The windows of the control room are always there.
+  const { START } = STATION;
+  expect(seen(START, () => false)).toEqual(['control', 'open']);
+  // The doors between the boiler house and the pump room show neither to somebody shut out of both.
+  const shared = STATION.DOORS.map((d) => doorRoom(d) === 'boiler' && Math.abs(d.minX - HALLS.pump.minX) < STATION.CELL);
+  expect(shared.filter(Boolean).length).toBe(2);
+  expect(seen(START, (i) => shared[i]!)).toEqual(['control', 'open']);
+  expect(seen(middle('pump'), (i) => shared[i]!)).toEqual(['boiler', 'pump']);
+  expect(seen(middle('pump'), () => true)).toEqual(expect.arrayContaining(['boiler', 'control', 'open', 'pump']));
+});
+
+test('shut in the pump room, nothing of the plain look is drawn but its signs', () => {
+  const box = (x: number) => ({ min: { x, z: 5 }, max: { x: x + 1, z: 6 } });
+  const [inside, away, yard] = [box(20), box(40), box(-8)];
+  const pumpOnly = new Set(['pump']);
+  expect(couldShow(pumpOnly, inside, false)).toBe(false);
+  expect(couldShow(pumpOnly, inside, true)).toBe(true);
+  expect(couldShow(pumpOnly, away, true)).toBe(false);
+  // The boiler house has no roof to hide the yard, and a room not yet dressed needs it all.
+  expect(couldShow(new Set(['boiler']), yard, false)).toBe(true);
+  expect(couldShow(new Set(['boiler']), away, false)).toBe(false);
+  expect(couldShow(new Set(['pump', 'open']), away, false)).toBe(true);
 });
 
 test('lamps are skipped where they can’t reach, whatever version of Three.js is in use', () => {

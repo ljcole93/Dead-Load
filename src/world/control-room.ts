@@ -20,10 +20,10 @@ import room from '../data/control-room.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import type { Lamps, Room } from './lamps.ts';
 import { STATION } from './layout.ts';
-import { CONTROL_ROOM } from './rooms.ts';
+import { CONTROL_ROOM, doorstep } from './rooms.ts';
 import { annunciator, ceilingTiles, chart, clockFace, dials, floorTiles, paintedSteel, wallPaint } from './textures.ts';
 
-const { CELL, DECKS, DECK_THICKNESS, EQUIPMENT, SOLIDS, WALL_HEIGHT } = STATION;
+const { CELL, DECKS, DECK_THICKNESS, DOORS, EQUIPMENT, SOLIDS, WALL_HEIGHT } = STATION;
 const floor = room.floor;
 const ceiling = floor + room.ceiling;
 const area = CONTROL_ROOM;
@@ -123,6 +123,10 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
       Math.min(area.maxZ, deck.maxZ),
     );
     if (skin) add(paint.floor, lay(skin, 2, 2));
+  }
+  for (const door of DOORS) {
+    const step = doorstep(door, area);
+    if (step) add(paint.dark, box(step.minX, step.maxX, step.bottom, step.top, step.minZ, step.maxZ));
   }
   const [wide, deep] = [area.maxX - area.minX, area.maxZ - area.minZ];
   const top = new PlaneGeometry(wide, deep).rotateX(Math.PI / 2).translate(area.minX + wide / 2, ceiling, area.minZ + deep / 2);
@@ -247,7 +251,7 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
     group.add(mesh);
     if (of !== paint.ceiling) shadows.push(mesh.geometry);
   }
-  group.add(lamps.cast(shadows));
+  group.add(lamps.cast(shadows, lit));
 
   // Light panels in the ceiling.
   const panel = (x: number, z: number) => new PlaneGeometry(1.2, 0.6).rotateX(Math.PI / 2).translate(x, ceiling - 0.012, z);

@@ -345,17 +345,19 @@ try {
 
   // Everything the new look needs is made ready while it loads. Making it when a
   // door opens would stop the game for a moment.
-  const opener = await open(844, 390, '?new&zombies&at=17.2,7,4,90,0');
-  await opener.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
-  await opener.waitForTimeout(1000);
-  const ready = (await state(opener)).prepared;
-  await opener.getByRole('button', { name: 'Open door', exact: true }).tap();
-  await opener.waitForTimeout(2000);
-  const late = (await state(opener)).prepared - ready;
-  if (late !== 0) errors.push(`Opening the boiler house door had to get ${late} more things ready`);
-  if (!(await opener.getByRole('button', { name: 'Shut door', exact: true }).isVisible())) errors.push('The boiler house door did not open');
-  console.log(`Opened the boiler house door in the new look, with ${late} things left to get ready.`);
-  await opener.close();
+  for (const [door, at] of [['boiler house', '17.2,7,4,90,0'], ['pump room', '21,16.2,4,0,0']]) {
+    const opener = await open(844, 390, `?new&zombies&at=${at}`);
+    await opener.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
+    await opener.waitForTimeout(1000);
+    const ready = (await state(opener)).prepared;
+    await opener.getByRole('button', { name: 'Open door', exact: true }).tap();
+    await opener.waitForTimeout(2000);
+    const late = (await state(opener)).prepared - ready;
+    if (late !== 0) errors.push(`Opening the ${door} door had to get ${late} more things ready`);
+    if (!(await opener.getByRole('button', { name: 'Shut door', exact: true }).isVisible())) errors.push(`The ${door} door did not open`);
+    console.log(`Opened the ${door} door in the new look, with ${late} things left to get ready.`);
+    await opener.close();
+  }
 
   const upright = await open(390, 844);
   await upright.screenshot({ path: 'shots/portrait.png' });

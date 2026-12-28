@@ -13,7 +13,13 @@ const SPOTS: Record<string, string> = {
   'drum-platform': '6.9,23.6,8,14,-6',
   'boiler-zombies': '11.6,17.2,0,152,2',
   'control-room': '24.5,23.5,4,-90,-6',
+  'pump-room': '17.2,2.6,0,-125,6',
+  'pump-valve': '18.6,11.6,0,63,-8',
+  'pump-machines': '24.2,10.6,0,-38,-16',
+  'pump-walkway': '17,7.2,4,-60,-12',
 };
+// No zombies can be seen from these.
+const EMPTY = /^(control|pump)-/;
 const LOOKS: Record<string, string> = { old: '', new: '&new', zombies: '&new&zombies' };
 
 // Counting needs no detail, so it is done small and only the picture is full size.
@@ -23,7 +29,7 @@ const SMALL = { width: FULL.width / 4, height: Math.round(FULL.height / 4) };
 const asked = process.argv.slice(2);
 const chosen = (all: string[]) => (all.some((a) => asked.includes(a)) ? all.filter((a) => asked.includes(a)) : all);
 const spots = chosen(Object.keys(SPOTS));
-const shots = spots.flatMap((spot) => chosen(Object.keys(LOOKS)).filter((l) => l !== 'zombies' || spot !== 'control-room').map((look) => ({ spot, look })));
+const shots = spots.flatMap((spot) => chosen(Object.keys(LOOKS)).filter((l) => l !== 'zombies' || !EMPTY.test(spot)).map((look) => ({ spot, look })));
 
 mkdirSync('shots', { recursive: true });
 const server = await preview({ preview: { port: 0 }, logLevel: 'error' });

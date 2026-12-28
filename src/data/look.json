@@ -15,5 +15,7 @@
   "contactOnDirect": 0.45,
   "leastCaster": 0.012,
   "casterBlock": { "long": 6, "tall": 4 },
-  "anisotropy": 2
+  "anisotropy": 2,
+  "sillMetres": 0.012,
+  "enclosed": [{ "area": "Electrical room", "top": 3.8 }]
 }

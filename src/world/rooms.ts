@@ -1,7 +1,9 @@
 // Which parts of the station the new look dresses. The rest keeps the plain look.
 import boilerHouse from '../data/boiler-house.json' with { type: 'json' };
 import controlRoom from '../data/control-room.json' with { type: 'json' };
+import look from '../data/look.json' with { type: 'json' };
 import map from '../data/map.json' with { type: 'json' };
+import pumpRoom from '../data/pump-room.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import { STATION } from './layout.ts';
 
@@ -20,34 +22,58 @@ function box({ x, z, w, d }: { x: number; z: number; w: number; d: number }, bot
   return { minX: x * CELL, maxX: (x + w) * CELL, minZ: z * CELL, maxZ: (z + d) * CELL, bottom, top };
 }
 
-const house = map.areas.find((a) => a.name === boilerHouse.area);
-if (!house) throw new Error(`No area called ${boilerHouse.area}`);
+/** A named area on the map, from the ground to its ceiling. */
+function hall(name: string, top = STATION.WALL_HEIGHT): Box {
+  const area = map.areas.find((a) => a.name === name);
+  if (!area) throw new Error(`No area called ${name}`);
+  return box(area, 0, top);
+}
 
-export const BOILER_HOUSE = box(house, 0, STATION.WALL_HEIGHT);
+/** The big rooms, which are all built the same way. */
+export const HALLS = {
+  boiler: hall(boilerHouse.area),
+  pump: hall(pumpRoom.area),
+};
+export type HallName = keyof typeof HALLS;
+const NAMES = Object.keys(HALLS) as HallName[];
 export const CONTROL_ROOM = box(controlRoom.area, controlRoom.floor, controlRoom.floor + controlRoom.ceiling);
+/** Rooms that aren't dressed yet, but are shut in by walls and doors. */
+export const ENCLOSED = look.enclosed.map((e) => ({ name: e.area, box: hall(e.area, e.top) }));
 
 /** True for a point in the box, or as far outside it as the margin. */
 export const within = (b: Box, x: number, y: number, z: number, margin = 0) =>
   x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin && y > b.bottom - margin && y < b.top + margin;
 
-/** True for something whose middle is in the room. */
-const holds = (b: Box, r: Rect) => within(b, (r.minX + r.maxX) / 2, b.bottom + 0.1, (r.minZ + r.maxZ) / 2);
+/** The hall a point is in, or near enough to if there is a margin. */
+export const hallAt = (x: number, y: number, z: number, margin = 0): HallName | undefined => NAMES.find((n) => within(HALLS[n], x, y, z, margin));
+
+/** The hall that something has its middle in. */
+export const hallOf = (r: Rect): HallName | undefined => hallAt((r.minX + r.maxX) / 2, 0.1, (r.minZ + r.maxZ) / 2);
+
+/** The hall that draws a pipe from end to end: the first that any of it passes through. */
+export const pipeHall = (pipe: { points: readonly { x: number; y: number; z: number }[] }): HallName | undefined =>
+  NAMES.find((n) => pipe.points.some((p) => within(HALLS[n], p.x, p.y, p.z)));
 
 /** True for a machine, deck, stair or rail that the new look draws its own version of. */
-export const redrawn = (r: Rect, name?: string) =>
-  holds(BOILER_HOUSE, r) || (name !== undefined && controlRoom.replaces.includes(name));
+export const redrawn = (r: Rect, name?: string) => hallOf(r) !== undefined || (name !== undefined && controlRoom.replaces.includes(name));
 
 /** True for a lamp that hangs in a dressed room. */
-export const roomLamp = (at: { x: number; y: number; z: number }) =>
-  within(CONTROL_ROOM, at.x, at.y, at.z) || within(BOILER_HOUSE, at.x, at.y, at.z);
+export const roomLamp = (at: { x: number; y: number; z: number }) => within(CONTROL_ROOM, at.x, at.y, at.z) || hallAt(at.x, at.y, at.z) !== undefined;
 
-/** Pipes that pass over the boiler house are drawn again from end to end. */
-export const redrawnPipe = (pipe: { points: readonly { x: number; y: number; z: number }[] }) =>
-  pipe.points.some((p) => within(BOILER_HOUSE, p.x, p.y, p.z));
-
-/** Which room a door belongs to, if either. */
-export function doorRoom(door: Rect & { bottom: number }): 'control' | 'boiler' | undefined {
+/** Which dressed room a door belongs to, if any. One between two belongs to the first. */
+export function doorRoom(door: Rect & { bottom: number }): 'control' | HallName | undefined {
   const [x, z] = [(door.minX + door.maxX) / 2, (door.minZ + door.maxZ) / 2];
   if (within(CONTROL_ROOM, x, door.bottom + 0.1, z, 0.6)) return 'control';
-  return within(BOILER_HOUSE, x, door.bottom + 0.1, z, 0.6) ? 'boiler' : undefined;
+  return hallAt(x, door.bottom + 0.1, z, 0.6);
+}
+
+/** The steel sill in a doorway, from a room as far as the leaf. With the door shut that is all the floor there is to see. */
+export function doorstep(door: Rect & { bottom: number }, room: Box): Box | undefined {
+  const [x, z] = [(door.minX + door.maxX) / 2, (door.minZ + door.maxZ) / 2];
+  // One inside the room, such as the safe room's, has the room's own floor under it.
+  if (!within(room, x, door.bottom + 0.1, z, 0.6) || within(room, x, door.bottom + 0.1, z)) return undefined;
+  const { minX, maxX, minZ, maxZ, bottom } = door;
+  const top = bottom + look.sillMetres;
+  if (maxX - minX < maxZ - minZ) return { minX: Math.min(x, room.maxX), maxX: Math.max(x, room.minX), minZ, maxZ, bottom, top };
+  return { minX, maxX, minZ: Math.min(z, room.maxZ), maxZ: Math.max(z, room.minZ), bottom, top };
 }

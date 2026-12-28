@@ -45,7 +45,7 @@ import type { Door } from './doors.ts';
 import { STATION, VALVE_DEPTH, VALVE_WIDTH } from './layout.ts';
 import { lighting, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
-import { BOILER_HOUSE, doorRoom, redrawn, redrawnPipe, roomLamp, within } from './rooms.ts';
+import { HALLS, doorRoom, hallAt, pipeHall, redrawn, roomLamp } from './rooms.ts';
 import { casts } from './shadows.ts';
 import type { Walker } from './walker.ts';
 
@@ -96,14 +96,14 @@ export interface View {
 /**
  * Lines on the floor between cells, which make movement easy to judge. They are
  * drawn one cell at a time because long lines that ran past the camera went
- * missing in the test browser. Those in the boiler house are kept apart, as the
- * new look hides them.
+ * missing in the test browser. Those in the halls are kept apart, as the new
+ * look hides them.
  */
 function floorLines(inside: boolean): BufferGeometry {
   const points: number[] = [];
   const add = (...line: [number, number, number, number, number, number]) => {
     const [ax, , az, bx, , bz] = line;
-    if (within(BOILER_HOUSE, (ax + bx) / 2, 0.1, (az + bz) / 2, 0.01) === inside) points.push(...line);
+    if ((hallAt((ax + bx) / 2, 0.1, (az + bz) / 2, 0.01) !== undefined) === inside) points.push(...line);
   };
   const y = 0.005;
   for (let x = BOUNDS.minX; x <= BOUNDS.maxX; x += CELL) {
@@ -113,6 +113,18 @@ function floorLines(inside: boolean): BufferGeometry {
     for (let x = BOUNDS.minX; x < BOUNDS.maxX; x += CELL) add(x, y, z, x + CELL, y, z);
   }
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3));
+}
+
+/** What is left of a rectangle round a hole in it. */
+function round(r: Rect, hole: Rect): Rect[] {
+  const minZ = Math.max(r.minZ, Math.min(r.maxZ, hole.minZ));
+  const maxZ = Math.max(r.minZ, Math.min(r.maxZ, hole.maxZ));
+  const minX = Math.max(r.minX, Math.min(r.maxX, hole.minX));
+  const maxX = Math.max(r.minX, Math.min(r.maxX, hole.maxX));
+  if (minX === maxX || minZ === maxZ) return [r];
+  return [{ ...r, maxX: minX }, { ...r, minX: maxX }, { minX, maxX, minZ: r.minZ, maxZ: minZ }, { minX, maxX, minZ: maxZ, maxZ: r.maxZ }].filter(
+    (part) => part.maxX > part.minX && part.maxZ > part.minZ,
+  );
 }
 
 /** How many pieces to cut a length into, so that light can vary along it. */
@@ -297,6 +309,7 @@ function signs(
       const colors = Array.from({ length: board.getAttribute('position').count }, () => [r!, g!, b!]).flat();
       return board.setAttribute('color', new Float32BufferAttribute(colors, 3));
     });
+    Object.assign(paint, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     return new Mesh(mergeGeometries(boards), paint);
   });
 }
@@ -383,6 +396,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   /** What the new look hides, because it draws its own. */
   const plain: Object3D[] = [];
   const PLAIN = 'plain ';
+  /** Signs, which both looks share. */
+  const posted: Object3D[] = [];
   function keep(kind: string, outline: boolean, hides: boolean, ...shapes: BufferGeometry[]): void {
     for (const shape of shapes) {
       const at = (hides ? PLAIN : '') + patch(shape);
@@ -422,15 +437,15 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     const flat = new PlaneGeometry(side.maxX - side.minX, side.maxZ - side.minZ).rotateX(-Math.PI / 2);
     add(flat.translate((side.minX + side.maxX) / 2, -0.02, (side.minZ + side.maxZ) / 2), GROUND);
   }
-  // Concrete under the buildings.
+  // Concrete under the buildings. The floors of the halls are kept apart from
+  // what is round them, as the new look hides them.
   for (const floor of CONCRETE) {
-    // The boiler house floor is kept apart from what is round it.
-    const b = BOILER_HOUSE;
-    paint({ ...floor, maxX: b.minX }, 0, FLOOR);
-    paint({ ...floor, minX: b.maxX }, 0, FLOOR);
-    paint({ minX: b.minX, maxX: b.maxX, minZ: floor.minZ, maxZ: b.minZ }, 0, FLOOR);
-    paint({ minX: b.minX, maxX: b.maxX, minZ: b.maxZ, maxZ: floor.maxZ }, 0, FLOOR);
-    paint(b, 0, FLOOR, true);
+    let rest: Rect[] = [floor];
+    for (const hall of Object.values(HALLS)) {
+      rest = rest.flatMap((part) => round(part, hall));
+      paint(hall, 0, FLOOR, true);
+    }
+    for (const part of rest) paint(part, 0, FLOOR);
   }
   scene.add(new LineSegments(floorLines(false), edge));
   const hiddenLines = new LineSegments(floorLines(true), edge);
@@ -456,7 +471,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   }
   if (!overhead) {
     // Square runs are belts, not pipes.
-    for (const pipe of PIPES) keep(pipe.sides > 4 ? 'pipe' : 'steel', false, redrawnPipe(pipe), ...pipework(pipe));
+    for (const pipe of PIPES) keep(pipe.sides > 4 ? 'pipe' : 'steel', false, pipeHall(pipe) !== undefined, ...pipework(pipe));
     keep(
       'fence',
       false,
@@ -469,6 +484,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     for (const sign of signs(shade)) {
       lettering.push(sign.material as MeshBasicMaterial);
       scene.add(sign);
+      posted.push(sign);
     }
   }
   const uprights = { rail: [] as Post[], roomRail: [] as Post[], fence: [] as Post[], gate: [] as Post[], rod: [] as Post[], roomRod: [] as Post[] };
@@ -543,9 +559,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   let power = 1;
   let stirred = false;
   const freshLeaves: Mesh[] = [];
-  // Plain things east of the boiler house, left out while the new look can tell
-  // that they're out of sight.
-  const east: Object3D[] = [];
+  // Plain things that stay in the new look, left out while they can't be seen.
+  const stays: { thing: Object3D; box: Box3; sign: boolean }[] = [];
   let doorsBefore = '';
   /** Loaded, but not yet drawn for the first time. */
   let arrived: NewLook | undefined;
@@ -610,10 +625,10 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         freshLeaves[i] = mesh;
         scene.add(mesh);
       });
-      const box = new Box3();
+      stays.length = 0;
       for (const thing of old) {
         if (plain.includes(thing) || leaves.includes(thing as Mesh)) continue;
-        if (box.setFromObject(thing).min.x >= BOILER_HOUSE.maxX - 0.01) east.push(thing);
+        stays.push({ thing, box: new Box3().setFromObject(thing), sign: posted.includes(thing) });
       }
       await prepare(made);
       arrived = made;
@@ -624,24 +639,21 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   }
 
   // The valve: a pipe up the wall, a short stem and the wheel on the end of it.
-  const { at, out, height } = VALVE;
-  const behind = VALVE_DEPTH / 2 - 0.1;
+  const { at, out, height, hub } = VALVE;
   const pipeHeight = Math.min(cut, WALL_HEIGHT);
   const pipe = new CylinderGeometry(0.1, 0.1, pipeHeight, 10);
-  pipe.translate(at.x - out.x * behind, pipeHeight / 2, at.z - out.z * behind);
-  add(pipe, COLORS['pipe']!);
+  pipe.translate(VALVE.pipe.x, pipeHeight / 2, VALVE.pipe.z);
   const stem = new CylinderGeometry(0.04, 0.04, VALVE_DEPTH - 0.1, 8).rotateX(Math.PI / 2);
   stem.rotateY(Math.atan2(out.x, out.z)).translate(at.x, height, at.z);
-  add(stem, COLORS['pipe']!);
   // The wheel is lit where it will stand, then brought back to its axle to spin.
-  const hub = new Vector3(at.x + out.x * (behind + 0.05), height, at.z + out.z * (behind + 0.05));
   const facing = Math.atan2(out.x, out.z);
-  const rim = handwheel().rotateY(facing).translate(hub.x, hub.y, hub.z);
+  const rim = handwheel().rotateY(facing).translate(hub.x, height, hub.z);
   const wheel = add(rim, COLORS['wheel']!);
-  rim.translate(-hub.x, -hub.y, -hub.z).rotateY(-facing);
-  wheel.position.copy(hub);
+  rim.translate(-hub.x, -height, -hub.z).rotateY(-facing);
+  wheel.position.set(hub.x, height, hub.z);
   wheel.rotation.order = 'YXZ';
   wheel.rotation.y = facing;
+  plain.push(add(pipe, COLORS['pipe']!), add(stem, COLORS['pipe']!), wheel);
 
   const eye = new PerspectiveCamera(player.fieldOfView.start, 1, 0.1, sky.distance + 20);
   eye.rotation.order = 'YXZ';
@@ -681,6 +693,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       state = newLook ? 'new' : 'plain';
       fresh.show(newLook, zombies);
       for (const thing of plain) thing.visible = !newLook;
+      // The new look brings its walls a hair nearer the eye, so its signs come nearer still.
+      for (const paint of lettering) paint.polygonOffset = newLook;
       freshLeaves.forEach((leaf, i) => {
         leaf.visible = newLook;
         leaves[i]!.visible = !newLook;
@@ -697,7 +711,9 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         [fresh, arrived] = [arrived, undefined];
       }
       // Anticlockwise to open, as seen from in front.
-      wheel.rotation.z = valveOpen * valve.wheelTurns * Math.PI * 2;
+      const angle = valveOpen * valve.wheelTurns * Math.PI * 2;
+      if (angle !== wheel.rotation.z) stirred = true;
+      wheel.rotation.z = angle;
       DOORS.forEach((doorway, i) => {
         const amount = doors[i]?.amount ?? 0;
         leaves[i]?.position.set(doorway.slide.x * amount, 0, doorway.slide.z * amount);
@@ -705,12 +721,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       });
       if (state === 'new') {
         const doorsNow = doors.map((d) => d.amount).join();
+        fresh!.turnWheel(angle);
         fresh!.update(walker, seconds, doors, stirred || doorsNow !== doorsBefore);
         doorsBefore = doorsNow;
         stirred = false;
       }
-      const unseen = state === 'new' && fresh!.shutIn(walker, doors);
-      for (const thing of east) thing.visible = !unseen;
+      for (const { thing, box, sign } of stays) thing.visible = state !== 'new' || fresh!.couldShow(box, sign);
       if (overhead) return renderer.render(scene, top);
       if (eye.fov !== fieldOfView) {
         eye.fov = fieldOfView;
