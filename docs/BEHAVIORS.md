@@ -118,3 +118,9 @@ it watches, so some come after milestone 3.
     to be.
 41. The backup generator can't carry everything. Power given to lights and the
     fence slows a restart (milestone 4).
+49. A powered fence holds the dead back. Without power, they pull it down
+    (milestone 4).
+50. A shut door holds the dead for a while, then gives way. It can be put back by
+    hand (milestone 4).
+51. The dead go to the loudest thing they hear, and chase the player on sight
+    (milestone 4).

@@ -14,8 +14,7 @@ the next starts.
    it, and fix it by hand out in the plant.
 4. Siege: one enemy type, fence, doors, one weapon. Done when one night can be
    won or lost, and you want to replay it. If it isn't fun, fix that before
-   adding anything. Ask the owner when planning it: a hand valve that blasts
-   steam across a doorway, at the cost of pressure and noise.
+   adding anything. Planned in docs/MILESTONE-4.md.
 5. Loop: day phase, economy, fuel deliveries, town and plant upgrades, saves.
    Done when three nights play through.
 6. Android shell: the same game installed on a phone as an app. Done when saves
