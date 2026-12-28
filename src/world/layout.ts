@@ -1,10 +1,11 @@
 // Turns the grid data into solids to bump into and floors to stand on.
 import map from '../data/map.json' with { type: 'json' };
+import pipes from '../data/pipes.json' with { type: 'json' };
 import type { Ramp, Rect } from './collision.ts';
 import type { Doorway } from './doors.ts';
 
 export interface Block extends Rect {
-  kind: 'wall' | 'fence' | 'box' | 'pillar' | 'stair' | 'rail' | 'valve' | 'equipment';
+  kind: 'wall' | 'fence' | 'box' | 'pillar' | 'stair' | 'rail' | 'valve' | 'pipe' | 'equipment';
   /** The floor a stair or its rail starts from. Left out, the ground. */
   base?: number;
 }
@@ -51,12 +52,35 @@ export interface MapData {
    * `shape` is only how it is drawn: left out, a box.
    */
   equipment?: (Cells & { name: string; bottom: number; h: number; shape?: string; high?: boolean })[];
-  /** Pipes and belts, drawn only. Points are x, height, z. */
-  pipes?: { radius: number; sides?: number; points: number[][] }[];
+  /**
+   * Pipes and belts. Points are x, height, z. A belt has four sides. The valves
+   * are only for show: each stands on its pipe with its wheel, or a check valve's
+   * cover, facing one way.
+   */
+  pipes?: { radius: number; sides?: number; carries?: string; points: number[][]; valves?: { at: number[]; faces: string; check?: boolean }[] }[];
   /** Where light comes from. x and z are cells, y metres up. */
   lamps?: { x: number; z: number; y: number }[];
   /** Words on a wall, or on a post standing at the height `post`. x and z are cells, y metres up. */
   signs?: { text: string; x: number; z: number; y: number; faces: string; exit?: boolean; post?: number }[];
+}
+
+interface Spot {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Which way a run of pipe is going where it passes through a point, or nothing if it doesn't. */
+export function wayAt(points: readonly Spot[], at: Spot): Spot | undefined {
+  for (const [i, to] of points.slice(1).entries()) {
+    const from = points[i]!;
+    const [x, y, z] = [to.x - from.x, to.y - from.y, to.z - from.z];
+    const long = Math.hypot(x, y, z);
+    const part = ((at.x - from.x) * x + (at.y - from.y) * y + (at.z - from.z) * z) / long ** 2;
+    if (part < 0 || part > 1) continue;
+    if (Math.hypot(from.x + x * part - at.x, from.y + y * part - at.y, from.z + z * part - at.z) < 0.01) return { x: x / long, y: y / long, z: z / long };
+  }
+  return undefined;
 }
 
 const FACES = { north: { x: 0, z: -1 }, south: { x: 0, z: 1 }, east: { x: 1, z: 0 }, west: { x: -1, z: 0 } };
@@ -110,6 +134,47 @@ export function buildLayout(map: MapData) {
     };
   });
 
+  const PIPES = (map.pipes ?? []).map((p) => {
+    const points = p.points.map(([x, y, z]) => ({ x: x! * CELL, y: y!, z: z! * CELL }));
+    return {
+      radius: p.radius,
+      belt: p.sides === 4,
+      carries: p.carries ?? '',
+      points,
+      valves: (p.valves ?? []).map((v) => {
+        const at = { x: v.at[0]! * CELL, y: v.at[1]!, z: v.at[2]! * CELL };
+        const faces = v.faces === 'up' ? { x: 0, y: 1, z: 0 } : { ...FACES[v.faces as keyof typeof FACES], y: 0 };
+        // A valve grows with its pipe, down to the smallest that can still be seen.
+        const size = Math.max(p.radius, pipes.valve.smallest) / pipes.valve.pipe;
+        return { ...at, along: wayAt(points, at), faces, check: v.check ?? false, size };
+      }),
+    };
+  });
+
+  /** Straight lengths of pipe and the valves on them. Belts and sloping pipes are only drawn. */
+  const PIPEWORK: Block[] = PIPES.filter((p) => !p.belt).flatMap((p) => [
+    ...p.points.slice(1).flatMap((to, i): Block[] => {
+      const from = p.points[i]!;
+      if ([to.x - from.x, to.y - from.y, to.z - from.z].filter((d) => Math.abs(d) > 1e-6).length > 1) return [];
+      const [x, y, z] = [[from.x, to.x], [from.y, to.y], [from.z, to.z]] as const;
+      const r = p.radius;
+      return [{ kind: 'pipe', minX: Math.min(...x) - r, maxX: Math.max(...x) + r, minZ: Math.min(...z) - r, maxZ: Math.max(...z) + r, bottom: Math.min(...y) - r, top: Math.max(...y) + r }];
+    }),
+    ...p.valves.map((v): Block => {
+      const { half, wide, out, cover, rim } = pipes.valve;
+      const reach = (axis: 'x' | 'y' | 'z') => {
+        const [on, toward] = [Math.abs(v.along?.[axis] ?? 0), v.faces[axis]];
+        const front = v.check ? cover : out;
+        // The body lies along the pipe, and the wheel stands in front of it.
+        const body = on * half + (1 - on) * wide;
+        const side = Math.max(body, v.check || toward ? 0 : rim);
+        return [v[axis] - v.size * (toward < 0 ? front : side), v[axis] + v.size * (toward > 0 ? front : side)] as const;
+      };
+      const [x, y, z] = [reach('x'), reach('y'), reach('z')];
+      return { kind: 'pipe', minX: x[0], maxX: x[1], minZ: z[0], maxZ: z[1], bottom: y[0], top: y[1] };
+    }),
+  ]);
+
   /** The valve stands on one side of its cell, with its wheel facing the other. */
   const VALVE = (() => {
     const { x, z, faces, height } = map.valve;
@@ -118,6 +183,7 @@ export function buildLayout(map: MapData) {
     const at = { x: middle.x - (out.x * (CELL - VALVE_DEPTH)) / 2, z: middle.z - (out.z * (CELL - VALVE_DEPTH)) / 2 };
     const half = { x: (out.x ? VALVE_DEPTH : VALVE_WIDTH) / 2, z: (out.z ? VALVE_DEPTH : VALVE_WIDTH) / 2 };
     const behind = VALVE_DEPTH / 2 - 0.1;
+    const pipe = { x: at.x - out.x * behind, z: at.z - out.z * behind };
     return {
       minX: at.x - half.x,
       maxX: at.x + half.x,
@@ -127,8 +193,9 @@ export function buildLayout(map: MapData) {
       height,
       out,
       at,
-      /** The middle of the pipe behind the valve, and of the wheel in front. */
-      pipe: { x: at.x - out.x * behind, z: at.z - out.z * behind },
+      /** The middle of the pipe behind the valve and which way it runs, and the middle of the wheel in front. */
+      pipe,
+      along: PIPES.map((p) => wayAt(p.points, { ...pipe, y: height })).find(Boolean) ?? { x: 0, y: 1, z: 0 },
       hub: { x: at.x + out.x * (behind + 0.05), z: at.z + out.z * (behind + 0.05) },
     };
   })();
@@ -195,6 +262,7 @@ export function buildLayout(map: MapData) {
     ...stairRails,
     { ...VALVE, kind: 'valve' as const },
     ...EQUIPMENT.map((e) => ({ ...e, kind: 'equipment' as const })),
+    ...PIPEWORK,
     ...map.railings.map((r) => ({
       ...strip(r.x, r.z, r.along as 'x' | 'z', r.length),
       kind: 'rail' as const,
@@ -202,12 +270,6 @@ export function buildLayout(map: MapData) {
       top: r.height + map.railHeight,
     })),
   ];
-
-  const PIPES = (map.pipes ?? []).map((p) => ({
-    radius: p.radius,
-    sides: p.sides ?? 8,
-    points: p.points.map(([x, y, z]) => ({ x: x! * CELL, y: y!, z: z! * CELL })),
-  }));
 
   const SIGNS = (map.signs ?? []).map((s) => ({
     text: s.text,

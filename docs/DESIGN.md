@@ -69,6 +69,12 @@ milestone 5.
 - A handheld shows load, pressure, drum level and the newest alarm anywhere.
 - Equipment has hands-on controls: turn a valve, start a pump, throw a breaker,
   clear a jam, read a gauge. Each takes a few seconds and ties up your hands.
+- The plant has as many valves as a real one would, but the player can turn only
+  a few. A valve gets a Use button only if turning it moves a gauge within
+  seconds and leaving it wrong costs something. Those wheels are pale. The rest
+  are for show, dark and chained.
+- Every pipe runs from one machine to another, so the player can learn the plant
+  by following them.
 - The generator is connected by hand, at the breaker on the turbine floor.
 - Pushing the move stick past its edge sprints, mostly forward only. Stamina
   limits it and comes back when you ease off. You can't sprint while working on
@@ -141,7 +147,10 @@ where things meet are worked out once too. The limit is about 100 draw calls and
 
 Every room and character is made ready while the look loads. Doing it when
 something first comes into view stops the game for a moment. A room behind shut
-doors is not drawn at all.
+doors is not drawn at all, and nor is most of what is off the screen.
+
+A pipe is painted by what it carries, the same in every room: steam, water,
+cooling water, oil or air. All are muted.
 
 ## Architecture
 - TypeScript, Vite and Three.js. No physics engine: the player and enemies are

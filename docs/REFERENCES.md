@@ -70,6 +70,8 @@ not a compliance check, and the game doesn't have to follow them.
 | Outdoor transformers set apart from the building or behind a firewall | For the equipment task |
 | Emergency pull cord along a conveyor | For the equipment task: a way to stop it and clear a jam |
 | Clear standing room in front of electrical panels | For the equipment task |
+| A check valve, then an isolation valve, on each feed pump's outlet | Show valves at the feed pumps |
+| Two drain valves in a row on a boiler | One the player turns, one for show |
 | Green exit signs, plain area signs, red and yellow only on real hazards | For the equipment task |
 
 Exit doors in a real plant often swing. The game's doors keep sliding, so they
@@ -79,3 +81,5 @@ never catch on the player.
 - Stairs: https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.25
 - Outdoor plants: https://ufgscriteria.tpub.com/3_540_04/3_540_040089.htm
 - Fire protection: https://www.power-eng.com/operations-maintenance/designing-for-plant-fire-protection/
+- Feed pump piping: https://www.plantservices.com/equipment/fluid-handling/article/11309091/practical-considerations-for-modern-bfw-pumps
+- Boiler drain valves: https://www.revisor.mn.gov/rules/5225.4900/version/2014-01-18T07:26:13-06:00

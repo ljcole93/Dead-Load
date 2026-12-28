@@ -267,9 +267,10 @@ try {
   await goTo(26, 4);
 
   // Start the valve, look away, walk off partway, come back and finish.
-  await goTo(19, 10.5);
-  await goTo(17.5, 10.5);
-  await face(16, 10.5);
+  const { at } = STATION.VALVE;
+  await goTo(19, at.z);
+  await goTo(17.5, at.z);
+  await face(16, at.z);
   if ((await use.textContent()) !== 'Open valve') throw new Error('No Open valve button');
   await walker.screenshot({ path: 'shots/valve.png' });
   await use.tap();
@@ -284,8 +285,8 @@ try {
   const left = (await state(walker)).valve;
   await walker.waitForTimeout(1000);
   if ((await state(walker)).valve !== left) errors.push('The valve kept turning after walking away');
-  await goTo(17.5, 10.5);
-  await face(16, 10.5);
+  await goTo(17.5, at.z);
+  await face(16, at.z);
   await use.tap();
   await walker.waitForFunction('window.deadLoad().valve === 1', undefined, { timeout: 30000 });
   await walker.waitForTimeout(300);
@@ -294,7 +295,7 @@ try {
   console.log(`Left the valve ${Math.round(left * 100)}% open, came back and opened it fully.`);
 
   // Out of the turbine hall's east door to the gate, and look up at the sky.
-  await visit('gate yard', 0, [26, 4], [30, 4], [30, 8], [43, 8], [43, 15], [48, 15], [62, 15]);
+  await visit('gate yard', 0, [26, 4], [30, 4], [43, 4], [43, 15], [48, 15], [62, 15]);
   await picture('gate', 72, 15);
   await send('touchStart', [430, 300]);
   await send('touchMove', [430, 160]);
