@@ -1,6 +1,8 @@
 // Opens the built game on a phone-sized screen, walks and looks with two
 // thumbs at once, and saves pictures. Fails if the page reports an error, the
-// thumbs do nothing or the player gets through a wall.
+// thumbs do nothing or the player gets through a wall. Most of it is done in the
+// plain look, as a computer without a graphics chip draws the new one too slowly
+// to walk about in. `npm run look` takes the pictures of the new look.
 import { mkdirSync } from 'node:fs';
 import { type Page, chromium } from 'playwright-core';
 import { preview } from 'vite';
@@ -37,7 +39,7 @@ interface State {
 }
 
 // Pictures are taken at full resolution, however slow this screen is.
-async function open(width: number, height: number, query = '?sharp'): Promise<Page> {
+async function open(width: number, height: number, query = '?plain&sharp'): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor: 2,
@@ -431,7 +433,7 @@ try {
     await above.close();
   }
   // Three taps on the frame counter open the test menu.
-  const tester = await open(844, 390, '');
+  const tester = await open(844, 390, '?plain');
   if (await tester.locator('#sliders').isVisible()) errors.push('The test menu was open at the start');
   await toggleTestMenu(tester);
   if (!(await tester.locator('#sliders').isVisible())) errors.push('Three taps did not open the test menu');
@@ -442,9 +444,10 @@ try {
   await tester.waitForTimeout(3000);
   await tester.screenshot({ path: 'shots/test-menu.png' });
   console.log(`Test menu: ${await tester.locator('#stats').textContent()}`);
-  // The new look and the zombies start off. Asking for zombies turns both on.
+  // Both looks can be switched while playing. Asking for zombies turns the new one on.
   const [look, zombies] = [tester.locator('#newLook'), tester.locator('#zombies')];
-  if ((await look.isChecked()) || (await zombies.isChecked())) errors.push('The new look was on at the start');
+  if ((await look.isChecked()) || (await zombies.isChecked())) errors.push('?plain did not start in the plain look');
+  if (await tester.locator('#loading').isVisible()) errors.push('The loading screen covered the plain look');
   await zombies.check();
   if (!(await look.isChecked())) errors.push('Asking for zombies did not turn on the new look');
   await tester.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
@@ -456,10 +459,28 @@ try {
   if (await zombies.isChecked()) errors.push('The zombies stayed on in the plain look');
   await tester.close();
 
+  // The game starts in the new look, without its zombies, behind a loading screen.
+  // The night waits until that is gone.
+  const starter = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  starter.on('pageerror', (e) => errors.push(e.message));
+  await starter.goto(url);
+  await starter.waitForFunction('window.deadLoad');
+  const cover = starter.locator('#loading');
+  if (!(await cover.isVisible())) errors.push('There was no loading screen');
+  if ((await state(starter)).look !== 'loading') errors.push('The new look was not loading at the start');
+  await starter.screenshot({ path: 'shots/loading.png' });
+  await cover.waitFor({ state: 'hidden', timeout: 60000 });
+  if ((await state(starter)).look !== 'new') errors.push('The loading screen went before the new look was ready');
+  if (await starter.locator('#zombies').isChecked()) errors.push('The zombies were on at the start');
+  await starter.waitForTimeout(1000);
+  await starter.screenshot({ path: 'shots/start.png' });
+  console.log('Started behind the loading screen, then in the new look.');
+  await starter.close();
+
   // Everything the new look needs is made ready while it loads. Making it when a
   // door opens would stop the game for a moment.
-  for (const [door, at] of [['boiler house', '17.2,7,4,90,0'], ['pump room', '21,16.2,4,0,0']]) {
-    const opener = await open(844, 390, `?new&zombies&at=${at}`);
+  for (const [door, at] of [['boiler house', '17.2,7,4,90,0'], ['pump room', '21,16.2,4,0,0'], ['turbine hall', '27.2,26,0,-90,0']]) {
+    const opener = await open(844, 390, `?zombies&at=${at}`);
     await opener.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });
     await opener.waitForTimeout(1000);
     const ready = (await state(opener)).prepared;
@@ -473,7 +494,7 @@ try {
   }
 
   // Steam starts and stops with the safety valves, and is made ready beforehand too.
-  const steamer = await open(844, 390, '?new&at=6.9,8.2,8,138,14');
+  const steamer = await open(844, 390, '?at=6.9,8.2,8,138,14');
   const steaming = (some: boolean) =>
     steamer.waitForFunction((want) => (window as unknown as { deadLoad: () => State }).deadLoad().puffs > 0 === want, some, { timeout: 60000, polling: 'raf' });
   await steamer.waitForFunction(() => (window as unknown as { deadLoad: () => State }).deadLoad().look === 'new', undefined, { timeout: 60000 });

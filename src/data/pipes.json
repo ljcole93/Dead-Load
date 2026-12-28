@@ -1,5 +1,5 @@
 {
-  "about": "How pipes, ducts and the fittings on them are drawn. Colors tell the player what is inside, the same in both looks. No red or amber, which are only for alarms. The fittings are the models from art/fittings.py, in metres on a pipe of the radius `pipe`, and grow with the pipe. A damper stays the size it is. From its middle, a fitting reaches `half` each way along the pipe, `wide` to its sides and `out` in front, where its wheel, cover or lever is `rim` across from the middle.",
+  "about": "How pipes, ducts and the fittings on them are drawn. Colors tell the player what is inside, the same in both looks. No red or amber, which are only for alarms. The fittings are the models from art/fittings.py, in metres on a pipe of the radius `pipe`, and grow with the pipe. A damper stays the size it is. One `bigFrom` times its own size or more is the finer `big` model, if its kind has one. From its middle, a fitting reaches `half` each way along the pipe, `wide` to its sides and `out` in front, where its wheel, cover or lever is `rim` across from the middle.",
   "colors": {
     "steam": "#a5a59d",
     "water": "#63766e",
@@ -12,10 +12,11 @@
   "fittings": {
     "pipe": 0.07,
     "smallest": 0.055,
+    "bigFrom": 2,
     "kinds": {
-      "gate": { "model": "Gate valve", "half": 0.175, "wide": 0.125, "out": 0.3, "rim": 0.145 },
+      "gate": { "model": "Gate valve", "big": "Big gate valve", "half": 0.175, "wide": 0.125, "out": 0.3, "rim": 0.145 },
       "check": { "model": "Check valve", "half": 0.175, "wide": 0.125, "out": 0.16, "rim": 0.1 },
-      "automatic": { "model": "Automatic valve", "half": 0.175, "wide": 0.125, "out": 0.42, "rim": 0.155 },
+      "automatic": { "model": "Automatic valve", "big": "Big automatic valve", "half": 0.175, "wide": 0.125, "out": 0.42, "rim": 0.155 },
       "metering": { "model": "Metering valve", "half": 0.15, "wide": 0.11, "out": 0.27, "rim": 0.1 },
       "cock": { "model": "Cock", "half": 0.1, "wide": 0.075, "out": 0.15, "rim": 0.15 },
       "limiter": { "model": "Flow limiter", "half": 0.045, "wide": 0.14, "out": 0.2, "rim": 0.03 },

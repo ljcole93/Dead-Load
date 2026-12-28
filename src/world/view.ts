@@ -49,8 +49,8 @@ import { lighting, shadowBox } from './light.ts';
 import type { NewLook } from './new-look.ts';
 import { ductLengths, fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { HALLS, deckHall, doorRoom, hallAt, pipeHall, redrawn, roomLamp } from './rooms.ts';
-import { shutIn } from './sight.ts';
 import { casts } from './shadows.ts';
+import type { Left } from './sight.ts';
 import type { Walker } from './walker.ts';
 
 const COLORS: Record<string, number> = { wall: 0x6f757a, pillar: 0x8d9397, box: 0xa7abae, deck: 0x7b8185, stair: 0x8a9094, rail: 0xc2c6c8, door: 0x5d7885, roof: 0x53585c, fence: 0x8c9296, gate: 0xb0a58c, wheel: 0xd5d9db, chained: 0x3f4447, equipment: 0x9a9fa3, steel: 0x7e868c };
@@ -415,13 +415,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   // calls down and still leave out what is behind the camera.
   const still = new Map<string, BufferGeometry[]>();
   const outlines = new Map<string, BufferGeometry[]>();
-  function patch(shape: BufferGeometry): string {
+  function patch(shape: BufferGeometry, size = light.chunkMetres): string {
     shape.computeBoundingBox();
     const { min, max } = shape.boundingBox!;
-    // What stands over the walls is kept apart, as it can be seen from more places, and so is
-    // what is shut in by them, as it can be seen from fewer.
-    const kept = max.y > WALL_HEIGHT ? 'tall ' : `${shutIn({ min, max }) ?? ''} `;
-    return `${kept}${Math.floor((min.x + max.x) / 2 / light.chunkMetres)},${Math.floor((min.z + max.z) / 2 / light.chunkMetres)}`;
+    // What stands over the walls is kept apart, as it can be seen from more places.
+    const kept = max.y > WALL_HEIGHT ? 'tall ' : '';
+    return `${kept}${Math.floor((min.x + max.x) / 2 / size)},${Math.floor((min.z + max.z) / 2 / size)}`;
   }
   const into = (patches: Map<string, BufferGeometry[]>, at: string, shape: BufferGeometry) => {
     const list = patches.get(at);
@@ -431,11 +430,15 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   /** What the new look hides, because it draws its own. */
   const plain: Object3D[] = [];
   const PLAIN = 'plain ';
+  /** Walls and roofs, which the new look covers on the inside but not yet on the outside. */
+  const shell: Object3D[] = [];
+  const SHELL = 'shell ';
   /** Signs, which both looks share. */
   const posted: Object3D[] = [];
   function keep(kind: string | Color, outline: boolean, hides: boolean, ...shapes: BufferGeometry[]): void {
     for (const shape of shapes) {
-      const at = (hides ? PLAIN : '') + patch(shape);
+      // The walls and roofs show from afar together, so they go in bigger pieces.
+      const at = hides ? PLAIN + patch(shape) : kind === 'wall' || kind === 'roof' ? SHELL + patch(shape, light.chunkMetres * 3) : patch(shape);
       if (outline) into(outlines, at, new EdgesGeometry(shape));
       into(still, at, bake(shape, typeof kind === 'string' ? (COLORS[kind] ?? COLORS['box']!) : kind));
     }
@@ -492,7 +495,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     const bottom = block.bottom ?? 0;
     // The wall over a doorway would hide the way through.
     if (overhead && bottom >= level + 2) continue;
-    keep(block.kind, true, false, slab(block, bottom, Math.min(cut, block.top ?? WALL_HEIGHT)));
+    keep(block.kind, true, block.kind === 'pillar' && redrawn(block), slab(block, bottom, Math.min(cut, block.top ?? WALL_HEIGHT)));
   }
   for (const deck of DECKS) {
     const top = deck.top ?? 0;
@@ -523,15 +526,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     }
   }
   if (!overhead) {
-    keep(
-      'fence',
-      false,
-      false,
-      ...SIGNS.flatMap(({ x, y, z, out, post }) =>
-        // Just behind the board, so it doesn't cross the words.
-        post === undefined ? [] : [slab({ minX: x - out.x * 0.04 - 0.04, maxX: x - out.x * 0.04 + 0.04, minZ: z - out.z * 0.04 - 0.04, maxZ: z - out.z * 0.04 + 0.04 }, post, y)],
-      ),
-    );
+    for (const { x, y, z, out, post } of SIGNS) {
+      if (post === undefined) continue;
+      // Just behind the board, so it doesn't cross the words.
+      const [mx, mz] = [x - out.x * 0.04, z - out.z * 0.04];
+      keep('fence', false, hallAt(x, post + 0.1, z) !== undefined, slab({ minX: mx - 0.04, maxX: mx + 0.04, minZ: mz - 0.04, maxZ: mz + 0.04 }, post, y));
+    }
     for (const sign of signs(shade)) {
       lettering.push(sign.material as MeshBasicMaterial);
       scene.add(sign);
@@ -549,11 +549,13 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
     const mesh = new Mesh(mergeGeometries(shapes), solid);
     scene.add(mesh);
     if (at.startsWith(PLAIN)) plain.push(mesh);
+    if (at.startsWith(SHELL)) shell.push(mesh);
   }
   for (const [at, shapes] of outlines) {
     const lines = new LineSegments(mergeGeometries(shapes), edge);
     scene.add(lines);
     if (at.startsWith(PLAIN)) plain.push(lines);
+    if (at.startsWith(SHELL)) shell.push(lines);
   }
 
   // Lamps indoors hang on a rod from whatever is over them.
@@ -613,7 +615,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   let shadowed = 0;
   const freshLeaves: Mesh[] = [];
   // Plain things that stay in the new look, left out while they can't be seen.
-  const stays: { thing: Object3D; box: Box3; sign: boolean }[] = [];
+  const stays: { thing: Object3D; box: Box3; kind: Left }[] = [];
   let doorsBefore = '';
   /** Loaded, but not yet drawn for the first time. */
   let arrived: NewLook | undefined;
@@ -681,7 +683,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       stays.length = 0;
       for (const thing of old) {
         if (plain.includes(thing) || leaves.includes(thing as Mesh)) continue;
-        stays.push({ thing, box: new Box3().setFromObject(thing), sign: posted.includes(thing) });
+        stays.push({ thing, box: new Box3().setFromObject(thing), kind: posted.includes(thing) ? 'sign' : shell.includes(thing) ? 'shell' : 'rest' });
       }
       await prepare(made);
       arrived = made;
@@ -782,7 +784,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         doorsBefore = doorsNow;
         stirred = false;
       }
-      for (const { thing, box, sign } of stays) thing.visible = state !== 'new' || fresh!.couldShow(box, sign);
+      for (const { thing, box, kind } of stays) thing.visible = state !== 'new' || fresh!.couldShow(box, kind);
       if (overhead) return renderer.render(scene, top);
       if (eye.fov !== fieldOfView) {
         eye.fov = fieldOfView;

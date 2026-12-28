@@ -34,6 +34,9 @@ function blocks(box: Rect, a: Point, b: Point): boolean {
   return true;
 }
 
+const holds = (box: Rect, at: Point): boolean =>
+  at.x > box.minX && at.x < box.maxX && at.z > box.minZ && at.z < box.maxZ && at.y > (box.bottom ?? 0) && at.y < (box.top ?? Infinity);
+
 /**
  * The boxes a machine casts its shadow with. A round one gets the box that fits
  * inside it, or it would stand in its own light, and a heap casts none. Light
@@ -69,8 +72,10 @@ export interface LightParts {
 /**
  * Returns a function giving the light on a surface at a point, facing the way of
  * its normal. The parts are apart so that the lamps can go out on their own.
+ * With within, a box that the point is inside of doesn't shade it: that is for
+ * machines, which don't fill all of the box they stand in.
  */
-export function lightParts(lamps: readonly Point[], occluders: readonly Rect[]): (at: Point, normal: Point) => LightParts {
+export function lightParts(lamps: readonly Point[], occluders: readonly Rect[]): (at: Point, normal: Point, within?: boolean) => LightParts {
   const { moon, lamp } = light;
   const reach = lamp.reach;
   // Each lamp only checks what is near enough to stand in its way.
@@ -83,7 +88,7 @@ export function lightParts(lamps: readonly Point[], occluders: readonly Rect[]):
     ),
   }));
 
-  return (at, normal) => {
+  return (at, normal, within = false) => {
     const sky = normal.y > 0.5 ? moon.up : normal.y < -0.5 ? moon.down : moon.side + moon.lean * (normal.x + 0.5 * normal.z);
     // Just off the surface, so it doesn't stand in its own light.
     const from = { x: at.x + normal.x * 0.05, y: at.y + normal.y * 0.05, z: at.z + normal.z * 0.05 };
@@ -98,7 +103,7 @@ export function lightParts(lamps: readonly Point[], occluders: readonly Rect[]):
       // Surfaces edge on to a lamp still catch a little of it.
       const facing = away === 0 ? 1 : (x * normal.x + y * normal.y + z * normal.z) / away;
       const angle = Math.max(0, (facing + lamp.wrap) / (1 + lamp.wrap));
-      if (angle === 0 || near.some((o) => blocks(o, from, source))) continue;
+      if (angle === 0 || near.some((o) => blocks(o, from, source) && !(within && holds(o, from)))) continue;
       const part = lamp.strength * angle * (1 - away / reach) ** 1.5;
       glow += part;
       if (away === 0) continue;

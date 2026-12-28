@@ -200,13 +200,14 @@ body {
 .use {
   min-width: 132px;
   min-height: 60px;
-  padding: 0 20px;
+  padding: 0 16px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 6px;
   color: inherit;
   font: inherit;
   font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
   touch-action: none;
 }
 
@@ -713,6 +714,58 @@ body.overhead #use,
 body.overhead #handheld,
 body.overhead #rotate {
   display: none;
+}
+
+/* Covers the picture until the station is ready. */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  background: #14181b;
+  color: var(--dim);
+}
+
+#loading[hidden] {
+  display: none;
+}
+
+#loading strong {
+  color: var(--text);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+#loading .track {
+  width: 12rem;
+  height: 3px;
+  overflow: hidden;
+  background: #232b2f;
+}
+
+#loading .track div {
+  width: 30%;
+  height: 100%;
+  background: var(--line);
+  animation: loading 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes loading {
+  to {
+    transform: translateX(233%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #loading .track div {
+    width: 100%;
+    animation: none;
+  }
 }
 
 #rotate {

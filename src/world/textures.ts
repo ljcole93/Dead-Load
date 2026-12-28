@@ -111,7 +111,25 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     pen.font = 'bold 22px sans-serif';
-    for (let t = 0; t <= 40; t++) {
+    // One to match two speeds by has no numbers: the needle goes round while they differ, and stands at the top when they are in step.
+    if (unit === 'Match') {
+      pen.lineWidth = 5;
+      for (const way of [-1, 1]) {
+        pen.fillText(way < 0 ? 'SLOW' : 'FAST', x + way * 52, 70);
+        const [from, to] = [-Math.PI / 2 + way * 0.34, -Math.PI / 2 + way * 0.95];
+        pen.beginPath();
+        pen.arc(x, 128, 92, from, to, way < 0);
+        pen.stroke();
+        const [hx, hy] = [x + Math.cos(to) * 92, 128 + Math.sin(to) * 92];
+        const on = to + (way * Math.PI) / 2;
+        pen.beginPath();
+        pen.moveTo(hx + Math.cos(on) * 16, hy + Math.sin(on) * 16);
+        pen.lineTo(hx + Math.cos(to) * 11, hy + Math.sin(to) * 11);
+        pen.lineTo(hx - Math.cos(to) * 11, hy - Math.sin(to) * 11);
+        pen.fill();
+      }
+      pen.fillRect(x - 5, 8, 10, 24);
+    } else for (let t = 0; t <= 40; t++) {
       const a = Math.PI * (0.75 + (t / 40) * 1.5);
       const long = t % 5 === 0;
       pen.lineWidth = long ? 5 : 2;
@@ -121,7 +139,7 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
       pen.stroke();
       if (t % 10 === 0) pen.fillText(String(t * 5), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
     }
-    pen.fillText(unit, x, 180);
+    if (unit !== 'Match') pen.fillText(unit, x, 180);
     const needle = Math.PI * (0.75 + reading * 1.5);
     pen.lineWidth = 6;
     pen.beginPath();
