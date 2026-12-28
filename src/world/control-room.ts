@@ -23,7 +23,7 @@ import { emergencyLamp, lightFrom } from './emergency.ts';
 import { STATION } from './layout.ts';
 import { TURN } from './models.ts';
 import { CONTROL_ROOM, doorstep, within } from './rooms.ts';
-import { SKIN, ahead, skinOver } from './skin.ts';
+import { SKIN, ahead, reach, skinOver, trimmed } from './skin.ts';
 import { annunciator, ceilingTiles, chart, clockFace, dials, floorTiles, paintedSteel, wallPaint } from './textures.ts';
 
 const { CELL, DECKS, DECK_THICKNESS, DOORS, EMERGENCY_LAMPS, EQUIPMENT, SOLIDS } = STATION;
@@ -49,14 +49,18 @@ function bottomless(shape: BoxGeometry): BoxGeometry {
   return shape;
 }
 
-/** Lays a texture by where each corner is, so it runs on across separate boxes. */
-function lay(shape: BufferGeometry, across: number, up: number, from = 0): BufferGeometry {
+/**
+ * Lays a texture by where each corner is, so it runs on across separate boxes.
+ * With turnedIn, the paint of a wall goes on round the edges of its openings:
+ * a windowsill is the color that the wall has at that height.
+ */
+function lay(shape: BufferGeometry, across: number, up: number, from = 0, turnedIn = false): BufferGeometry {
   const at = shape.getAttribute('position');
   const normal = shape.getAttribute('normal');
   const uv = shape.getAttribute('uv');
   for (let i = 0; i < at.count; i++) {
     const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-    if (Math.abs(normal.getY(i)) > 0.5) uv.setXY(i, x / across, z / across);
+    if (Math.abs(normal.getY(i)) > 0.5) uv.setXY(i, turnedIn ? (x + z) / across : x / across, turnedIn ? (y - from) / up : z / across);
     else uv.setXY(i, (Math.abs(normal.getX(i)) > 0.5 ? z : x) / across, (y - from) / up);
   }
   return shape;
@@ -109,15 +113,17 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
     shapes.set(of, list);
   };
 
-  // Walls: the part of each wall that shows inside the room, so that doorways
-  // and windows stay open.
+  // Walls: the part of each wall that shows inside the room, and halfway into
+  // its doorways and windows.
+  const near = reach(area);
   for (const wall of SOLIDS.filter((s) => s.kind === 'wall' || s.kind === 'box')) {
-    const over = skinOver(wall, area);
-    const skin = box(over.minX, over.maxX, over.bottom, over.top, over.minZ, over.maxZ);
-    if (!skin) continue;
+    const over = skinOver(wall, near);
+    const whole = box(over.minX, over.maxX, over.bottom, over.top, over.minZ, over.maxZ);
+    if (!whole) continue;
+    const skin = trimmed(whole, near);
     // The roof of the safe room is a ceiling from below, so tiles go there in place of paint.
     if (wall.kind === 'box') add(paint.ceiling, lay(box(over.minX, over.maxX, over.bottom, over.bottom + SKIN / 2, over.minZ, over.maxZ)!, 1.2, 1.2));
-    add(paint.wall, lay(wall.kind === 'box' ? bottomless(skin) : skin, 2, room.ceiling, floor));
+    add(paint.wall, lay(wall.kind === 'box' ? bottomless(skin) : skin, 2, room.ceiling, floor, true));
   }
   for (const deck of DECKS.filter((d) => d.top === floor)) {
     const skin = box(

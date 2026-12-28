@@ -5,7 +5,8 @@
 # Needs Blender's own Python package (pip install bpy==5.3.1). The game never
 # runs this. Every design is invented. Each fitting is made round an upright pipe
 # with its wheel to the east, to the sizes in src/data/pipes.json, and the game
-# turns and grows it to suit the pipe. There are many, so each has few faces.
+# turns and grows it to suit the pipe. There are many, so each has few faces. The
+# kinds with a second model get that one on the biggest pipes, where corners show.
 import json
 import math
 import os
@@ -13,7 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from parts import DARK, MOTOR, PIPE, ROOT, STEEL, WORN, save
+from parts import DARK, EAST, MOTOR, PIPE, ROOT, STEEL, UP, WORN, save
 from shapes import Model, triangles
 
 with open(os.path.join(ROOT, 'src/data/pipes.json')) as f:
@@ -27,6 +28,17 @@ def body(m, size, fat):
     for s in (-1, 1):
         low, high = sorted((s * half, s * (half - 0.03)))
         m.tube([(0, low, 0), (0, high, 0)], size['wide'], STEEL, sides=8)
+
+
+def big_body(m, size, fat):
+    """The same for a big pipe: rounder, and bolted to it."""
+    half, wide = size['half'], size['wide']
+    m.tube([(0, y, 0) for y in (-half + 0.02, -0.095, -0.05, 0.05, 0.095, half - 0.02)], [0.078, 0.08, fat, fat, 0.08, 0.078], PIPE, sides=18, caps=False)
+    for s in (-1, 1):
+        low, high = sorted((s * half, s * (half - 0.028)))
+        m.tube([(0, low, 0), (0, high, 0)], wide, STEEL, sides=20)
+        way = (0, -s, 0)
+        m.bolts((0, s * (half - 0.028), 0), way, wide - 0.018, 10, DARK, size=0.009)
 
 
 def ring(m, x, r, thick, parts=10):
@@ -52,6 +64,33 @@ def gate_valve(name, size):
     return m
 
 
+def big_gate_valve(name, size):
+    """A gate valve for a big pipe. Its screw stands out through the wheel, which shows from afar that it is open."""
+    m = Model(name)
+    big_body(m, size, 0.108)
+    out, r = size['out'], size['rim'] - 0.01
+    m.tube([(0.07, 0, 0), (0.105, 0, 0), (0.125, 0, 0)], [0.082, 0.072, 0.072], PIPE, sides=16, caps=False)
+    for x in (0.12, 0.14):
+        m.tube([(x, 0, 0), (x + 0.018, 0, 0)], 0.09, STEEL, sides=18)
+    m.bolts((0.158, 0, 0), EAST, 0.077, 8, DARK, size=0.008)
+    m.tube([(0.156, 0, 0), (0.175, 0, 0), (0.18, 0, 0)], [0.032, 0.03, 0.02], WORN, sides=10)
+    for s in (-1, 1):
+        m.box((0.156, s * 0.045 - 0.009, -0.016), (0.25, s * 0.045 + 0.009, 0.016), PIPE, skip='east west')
+    m.box((0.24, -0.056, -0.018), (0.255, 0.056, 0.018), PIPE)
+    m.tube([(0.17, 0, 0), (out, 0, 0)], 0.01, STEEL, sides=8)
+    x, parts = 0.268, 22
+    rim = [(x, math.cos(a) * r, math.sin(a) * r) for a in (2 * math.pi * i / parts for i in range(parts + 1))]
+    m.tube(rim, 0.009, DARK, 'trim', sides=6, caps=False)
+    m.tube([(x - 0.012, 0, 0), (x + 0.01, 0, 0)], 0.022, DARK, sides=10)
+    for i in range(5):
+        a = 2 * math.pi * (i + 0.5) / 5
+        m.tube([(x, math.cos(a) * 0.015, math.sin(a) * 0.015), (x, math.cos(a) * r, math.sin(a) * r)], 0.006, DARK, 'trim', sides=5, caps=False)
+    # The chain and its padlock.
+    m.tube([rim[9], (0.215, -0.125, 0.03), (0.19, -0.058, 0.0)], 0.005, WORN, 'trim', sides=4, caps=False)
+    m.box((0.208, -0.15, 0.02), (0.222, -0.122, 0.042), WORN, 'trim')
+    return m
+
+
 def check_valve(name, size):
     """Lets water through one way only. It works by itself, so it has a cover and no wheel."""
     m = Model(name)
@@ -72,6 +111,31 @@ def automatic_valve(name, size):
         m.box((0.15, s * 0.055 - 0.011, -0.022), (0.33, s * 0.055 + 0.011, 0.022), STEEL, skip='east west')
     m.tube([(0.32, 0, 0), (0.365, 0, 0), (0.385, 0, 0), (0.41, 0, 0), (out, 0, 0)], [0.06, r - 0.012, r - 0.012, 0.09, 0.03], MOTOR, sides=12)
     m.tube([(0.367, 0, 0), (0.383, 0, 0)], r, STEEL, sides=12)
+    return m
+
+
+def big_automatic_valve(name, size):
+    """The same for a big pipe, with a pointer on its stem that shows how far it is open."""
+    m = Model(name)
+    big_body(m, size, 0.112)
+    out, r = size['out'], size['rim']
+    m.tube([(0.07, 0, 0), (0.11, 0, 0), (0.13, 0, 0)], [0.08, 0.066, 0.066], PIPE, sides=16, caps=False)
+    m.tube([(0.128, 0, 0), (0.146, 0, 0)], 0.083, STEEL, sides=18)
+    m.bolts((0.146, 0, 0), EAST, 0.07, 8, DARK, size=0.008)
+    m.tube([(0.146, 0, 0), (0.175, 0, 0), (0.18, 0, 0)], [0.036, 0.032, 0.02], WORN, sides=12)
+    m.tube([(0.17, 0, 0), (0.33, 0, 0)], 0.011, STEEL, sides=8, caps=False)
+    for s in (-1, 1):
+        m.box((0.146, s * 0.05 - 0.008, -0.018), (0.33, s * 0.05 + 0.008, 0.018), PIPE, skip='east west')
+    m.box((0.236, -0.03, 0.0), (0.244, 0.03, 0.022), DARK)
+    m.box((0.2, 0.045, 0.018), (0.29, 0.056, 0.022), (0.6, 0.61, 0.57))
+    m.tube([(x, 0, 0) for x in (0.322, 0.33, 0.35, 0.368)], [0.05, 0.075, r - 0.022, r - 0.012], MOTOR, sides=24)
+    m.tube([(x, 0, 0) for x in (0.382, 0.395, 0.41, out - 0.004)], [r - 0.012, r - 0.03, 0.07, 0.035], MOTOR, sides=24)
+    for x in (0.366, 0.376):
+        m.tube([(x, 0, 0), (x + 0.008, 0, 0)], r, STEEL, sides=24)
+    m.bolts((0.384, 0, 0), EAST, r - 0.007, 12, DARK, size=0.006)
+    m.tube([(out - 0.012, 0, 0), (out, 0, 0)], 0.012, WORN, sides=8)
+    # The air that works it.
+    m.tube([(0.35, 0.085, 0.06), (0.31, 0.085, 0.06), (0.31, 0.085, 0.0), (0.24, 0.065, 0.0)], 0.005, WORN, 'trim', sides=5, caps=False)
     return m
 
 
@@ -148,10 +212,15 @@ def damper(name, size):
 
 MAKERS = {'gate': gate_valve, 'check': check_valve, 'automatic': automatic_valve, 'metering': metering_valve, 'cock': cock, 'limiter': flow_limiter, 'trap': steam_trap, 'damper': damper}
 
+BIG = {'gate': big_gate_valve, 'automatic': big_automatic_valve}
+
 if __name__ == '__main__':
     models = {}
     for kind, size in KINDS.items():
-        m = MAKERS[kind](size['model'], size)
-        models[size['model']] = (m, None, False)
-        print(f'{size["model"]:28} {triangles(m):6} triangles')
+        for key, makers in (('model', MAKERS), ('big', BIG)):
+            if key not in size:
+                continue
+            m = makers[kind](size[key], size)
+            models[size[key]] = (m, None, False)
+            print(f'{size[key]:28} {triangles(m):6} triangles')
     save(models, 'fittings.glb')

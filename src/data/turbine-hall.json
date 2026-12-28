@@ -1,0 +1,104 @@
+{
+  "about": "The turbine hall and the turbine floor in the new look. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points. A fixture is part of the building: x and z are the middle of its back, height is its foot, and it faces away from the wall. A lamp that is within reach of one of the crane's beams is held out from it on an arm, clear of the crane. Plates holds all that is written on the machines: gauge faces with how far round each needle is, signs, and names. After changing Plates, run art/turbine_hall.py again, as the models know each one by its place in the list.",
+  "area": "Turbine hall",
+  "zones": [
+    {
+      "name": "ground",
+      "bottom": 0,
+      "top": 3.2,
+      "lamps": [
+        { "x": 37, "z": 9, "y": 3.4, "aim": [36.6, 0.6, 8.2] },
+        { "x": 43, "z": 12, "y": 7, "aim": [41, 0.5, 12.5] },
+        { "x": 37, "z": 20, "y": 3.4, "aim": [37, 0.5, 19.2] }
+      ]
+    },
+    {
+      "name": "turbine floor",
+      "bottom": 3.2,
+      "top": 11,
+      "lamps": [
+        { "x": 37, "z": 14, "y": 9, "aim": [36.8, 4.6, 13.6] },
+        { "x": 32, "z": 12, "y": 7, "aim": [36, 4.6, 11] },
+        { "x": 32, "z": 23, "y": 7, "aim": [35, 4.4, 20] }
+      ]
+    }
+  ],
+  "boxCasters": {},
+  "finish": { "wallColor": [0.35, 0.345, 0.32], "floorColor": [0.185, 0.185, 0.175], "deckColor": [0.15, 0.16, 0.158], "steelColor": [0.13, 0.15, 0.155] },
+  "band": { "height": 1.7, "color": [0.15, 0.19, 0.18] },
+  "ceiling": { "color": [0.15, 0.15, 0.145] },
+  "marking": { "away": 0.3, "wide": 0.07, "color": [0.4, 0.41, 0.38] },
+  "wornPaintMetres": 1.7,
+  "plates": {
+    "dials": [{ "unit": "V", "reading": 0.62 }, { "unit": "%", "reading": 0.66 }, { "unit": "°C", "reading": 0.36 }, { "unit": "Match", "reading": 0.46 }],
+    "signs": ["Live parts", "No flames"],
+    "words": [
+      "Turbine", "Generator", "Turning gear", "Generator breaker",
+      "Condenser", "Condensate pump", "Air removal pump", "Make-up pump",
+      "Make-up water", "Main oil pump", "Backup oil pump", "Lube oil",
+      "Oil cooler", "Steam isolation valve", "Lifts 10 t"
+    ]
+  },
+  "lampArms": { "beams": [30.88, 44.12], "height": 8.7, "longest": 2.2 },
+  "drains": [
+    { "x": 34.7, "z": 6.75, "along": "x", "length": 3.6 },
+    { "x": 41.5, "z": 4.1, "along": "x", "length": 3 },
+    { "x": 40.4, "z": 16.4, "along": "z", "length": 5 }
+  ],
+  "trays": [
+    { "x": 29.22, "z": 15.2, "along": "z", "length": 14.6, "height": 3.36 },
+    { "x": 29.4, "z": 18.86, "along": "x", "length": 8.2, "height": 3.45, "hung": true }
+  ],
+  "fixtures": [
+    { "model": "Coupling", "x": 37, "z": 14, "height": 4, "faces": "south" },
+    { "model": "Roof truss", "x": 37, "z": 1.25, "height": 9.92, "faces": "south" },
+    { "model": "Roof truss", "x": 37, "z": 6.75, "height": 9.92, "faces": "south" },
+    { "model": "Roof truss", "x": 37, "z": 12.25, "height": 9.92, "faces": "south" },
+    { "model": "Roof truss", "x": 37, "z": 17.75, "height": 9.92, "faces": "south" },
+    { "model": "Roof truss", "x": 37, "z": 23.25, "height": 9.92, "faces": "south" },
+    { "model": "Roof truss", "x": 37, "z": 28.75, "height": 9.92, "faces": "south" },
+    { "model": "Purlin", "x": 31, "z": 7.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 31, "z": 22.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 34, "z": 7.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 34, "z": 22.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 37, "z": 7.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 37, "z": 22.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 40, "z": 7.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 40, "z": 22.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 43, "z": 7.5, "height": 10.8, "faces": "east" },
+    { "model": "Purlin", "x": 43, "z": 22.5, "height": 10.8, "faces": "east" },
+    { "model": "Crane rail", "x": 30.68, "z": 7.5, "height": 8.6, "faces": "east" },
+    { "model": "Crane rail", "x": 30.68, "z": 22.5, "height": 8.6, "faces": "east" },
+    { "model": "Crane rail", "x": 44.32, "z": 7.5, "height": 8.6, "faces": "west" },
+    { "model": "Crane rail", "x": 44.32, "z": 22.5, "height": 8.6, "faces": "west" },
+    { "model": "Long bracket", "x": 29, "z": 1.25, "height": 7, "faces": "east" },
+    { "model": "Long bracket", "x": 29, "z": 6.8, "height": 7, "faces": "east" },
+    { "model": "Long bracket", "x": 29, "z": 12.25, "height": 7, "faces": "east" },
+    { "model": "Long bracket", "x": 29, "z": 17.75, "height": 7, "faces": "east" },
+    { "model": "Long bracket", "x": 29, "z": 23.25, "height": 7, "faces": "east" },
+    { "model": "Long bracket", "x": 29, "z": 28.75, "height": 7, "faces": "east" },
+    { "model": "Column", "x": 45, "z": 1.25, "height": 0, "faces": "west" },
+    { "model": "Short bracket", "x": 45, "z": 1.25, "height": 7.85, "faces": "west" },
+    { "model": "Column", "x": 45, "z": 6.75, "height": 0, "faces": "west" },
+    { "model": "Short bracket", "x": 45, "z": 6.75, "height": 7.85, "faces": "west" },
+    { "model": "Column", "x": 45, "z": 12.25, "height": 0, "faces": "west" },
+    { "model": "Short bracket", "x": 45, "z": 12.25, "height": 7.85, "faces": "west" },
+    { "model": "Column", "x": 45, "z": 17.75, "height": 0, "faces": "west" },
+    { "model": "Short bracket", "x": 45, "z": 17.75, "height": 7.85, "faces": "west" },
+    { "model": "Column", "x": 45, "z": 23.25, "height": 0, "faces": "west" },
+    { "model": "Short bracket", "x": 45, "z": 23.25, "height": 7.85, "faces": "west" },
+    { "model": "Column", "x": 45, "z": 28.75, "height": 0, "faces": "west" },
+    { "model": "Short bracket", "x": 45, "z": 28.75, "height": 7.85, "faces": "west" },
+    { "model": "Tall window", "x": 45, "z": 4, "height": 4.4, "faces": "west" },
+    { "model": "Tall window", "x": 45, "z": 9.5, "height": 4.4, "faces": "west" },
+    { "model": "Tall window", "x": 45, "z": 15, "height": 4.4, "faces": "west" },
+    { "model": "Tall window", "x": 45, "z": 20.5, "height": 4.4, "faces": "west" },
+    { "model": "Tall window", "x": 45, "z": 26, "height": 4.4, "faces": "west" },
+    { "model": "Tall window", "x": 33, "z": 0, "height": 4.4, "faces": "south" },
+    { "model": "Tall window", "x": 37.5, "z": 0, "height": 4.4, "faces": "south" },
+    { "model": "Tall window", "x": 42, "z": 0, "height": 4.4, "faces": "south" },
+    { "model": "Tall window", "x": 33, "z": 30, "height": 4.4, "faces": "north" },
+    { "model": "Tall window", "x": 37.5, "z": 30, "height": 4.4, "faces": "north" },
+    { "model": "Tall window", "x": 42, "z": 30, "height": 4.4, "faces": "north" }
+  ]
+}

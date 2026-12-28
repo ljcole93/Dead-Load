@@ -138,10 +138,9 @@ and warning amber are used only for alarms and warnings.
 Art is original or CC0, with no real brands. Textures are muted, so that lamps,
 alarms and warnings stand out. Names and sound stay original.
 
-The control room, the boiler house, the pump room and the electrical room have
-this look. It starts off, and the hidden test menu switches it on. The owner has
-tried it on the phone and chosen it. The rest of the station follows room by
-room.
+Every room has this look, and the yards and the outside walls follow. It is on
+from the start. Until the yards are done, the hidden test menu still switches
+back to the plain look, and so does `?plain` in the address.
 
 A room in this look has up to three real-time lamps with shadows, which move to
 wherever the player is. All other light is worked out once and kept in the
@@ -150,9 +149,11 @@ lamps can go out, and the emergency lamps shine only in a blackout. Soft dark
 edges where things meet are worked out once too. The limit is about 100 draw calls
 and 100,000 triangles, shadows included.
 
-Every room and character is made ready while the look loads. Doing it when
-something first comes into view stops the game for a moment. A room behind shut
-doors is not drawn at all, and nor is most of what is off the screen.
+Every room and character is made ready behind a loading screen, and the night
+waits for it. Doing it when something first comes into view stops the game for a
+moment. A room behind shut doors is not drawn at all, and nor is most of what is
+off the screen. The control room and the turbine hall see each other through the
+windows, but only while a window is in view.
 
 A pipe or duct is painted by what it carries, the same in every room: steam,
 water, cooling water, oil, air, smoke or chemicals. All are muted.
@@ -163,7 +164,7 @@ valves are lifted. Its settings are in src/data/steam.json.
 ## Architecture
 - TypeScript, Vite and Three.js. No physics engine: the player and enemies are
   simple shapes that collide with walls and boxes.
-- three.quarks draws the steam. It loads with the new look only.
+- three.quarks draws the steam. It is not used in the plain look.
 - Plain DOM for menus, the handheld and touch buttons, over the 3D view.
 - Capacitor wraps the finished web build for Android. GitHub Actions builds it.
 - Everything ships inside the app and works offline, except ads.

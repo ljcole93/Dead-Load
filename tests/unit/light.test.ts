@@ -41,14 +41,14 @@ test('a round machine does not stand in its own light', () => {
   }
 });
 
-test('a machine drawn in detail is lit by emergency lamps, and still shades what is behind it', () => {
+test('a machine drawn in detail is not shaded by its own box, but still shades what is behind it', () => {
   const box = { minX: 2, maxX: 4, minZ: -1, maxZ: 1, bottom: 0, top: 2 };
   const west = { x: -1, y: 0, z: 0 };
   // On a panel set a little way into the space the machine takes up.
   const panel = { x: 2.2, y: 1, z: 0 };
   expect(lightParts([lamp], [box])(panel, west).glow).toBe(0);
-  expect(lightParts([lamp], [box], true)(panel, west).glow).toBe(lightParts([lamp], [])(panel, west).glow);
-  expect(lightParts([lamp], [box], true)({ x: 4.5, y: 0.5, z: 0 }, west).glow).toBe(0);
+  expect(lightParts([lamp], [box])(panel, west, true).glow).toBe(lightParts([lamp], [])(panel, west).glow);
+  expect(lightParts([lamp], [box])({ x: 4.5, y: 0.5, z: 0 }, west, true).glow).toBe(0);
 });
 
 test('every area has a lamp within reach of its floor', () => {

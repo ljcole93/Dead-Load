@@ -1,10 +1,11 @@
-// Which parts of the station the new look dresses. The rest keeps the plain look.
+// Which parts of the station the new look dresses. The yards keep the plain look for now.
 import boilerHouse from '../data/boiler-house.json' with { type: 'json' };
 import controlRoom from '../data/control-room.json' with { type: 'json' };
 import electricalRoom from '../data/electrical-room.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
 import map from '../data/map.json' with { type: 'json' };
 import pumpRoom from '../data/pump-room.json' with { type: 'json' };
+import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import { STATION } from './layout.ts';
 
@@ -35,12 +36,11 @@ export const HALLS = {
   boiler: hall(boilerHouse.area),
   pump: hall(pumpRoom.area),
   electrical: hall(electricalRoom.area, electricalRoom.top),
+  turbine: hall(turbineHall.area),
 };
 export type HallName = keyof typeof HALLS;
 const NAMES = Object.keys(HALLS) as HallName[];
 export const CONTROL_ROOM = box(controlRoom.area, controlRoom.floor, controlRoom.floor + controlRoom.ceiling);
-/** Rooms that aren't dressed yet, but are shut in by walls and doors. */
-export const ENCLOSED = look.enclosed.map((e) => ({ name: e.area, box: hall(e.area, e.top) }));
 
 /** True for a point in the box, or as far outside it as the margin. */
 export const within = (b: Box, x: number, y: number, z: number, margin = 0) =>

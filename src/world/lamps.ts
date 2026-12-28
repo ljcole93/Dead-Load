@@ -42,7 +42,7 @@ export interface Room {
   /** Light from no lamp: the night sky's, or what a room's own walls throw about. */
   ambient: { value: Color };
   /** Stores the light on a shape where it stands, seen from its own normals. */
-  store(shape: BufferGeometry): BufferGeometry;
+  store(shape: BufferGeometry, within?: boolean): BufferGeometry;
 }
 
 export interface Lamps {
@@ -87,7 +87,7 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
   const power = { value: 1 };
   const spare = { value: 0 };
   const spareColor = { value: new Color(...(light.emergency.color as [number, number, number])).multiplyScalar(light.emergency.strength) };
-  const spareLight = lightParts(emergency, occluders, true);
+  const spareLight = lightParts(emergency, occluders);
   const lampColor = { value: new Color(...(light.lamp.color as [number, number, number])) };
   const rooms: Room[] = [];
   const dimmed: { room: Room; ambient: Color; inTheDark: number }[] = [];
@@ -146,7 +146,7 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
         zones,
         live: [{ value: 0 }, { value: 0 }],
         ambient: { value: ambient },
-        store(shape) {
+        store(shape, within) {
           const at = shape.getAttribute('position');
           const normal = shape.getAttribute('normal');
           const stored = new Float32Array(at.count * 4);
@@ -161,12 +161,12 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
             const key = `${Math.round(point.x * 6)},${Math.round(point.y * 6)},${Math.round(point.z * 6)},${Math.round(facing.x * 3)},${Math.round(facing.y * 3)},${Math.round(facing.z * 3)}`;
             let found = known.get(key);
             if (!found) {
-              const base = still(point, facing);
-              const keys = keyed.map((part) => part(point, facing));
+              const base = still(point, facing, within);
+              const keys = keyed.map((part) => part(point, facing, within));
               const all = [base, ...keys];
               const sum = all.reduce((total, p) => total + p.glow, 0) || 1;
               const way = (axis: 'x' | 'y' | 'z') => all.reduce((total, p) => total + p.toward[axis] * p.glow, 0) / sum;
-              found = [ambientAt ? ambientAt(facing) : base.sky, base.glow, keys[0]?.glow ?? 0, keys[1]?.glow ?? 0, way('x'), way('y'), way('z'), spareLight(point, facing).glow];
+              found = [ambientAt ? ambientAt(facing) : base.sky, base.glow, keys[0]?.glow ?? 0, keys[1]?.glow ?? 0, way('x'), way('y'), way('z'), spareLight(point, facing, within).glow];
               known.set(key, found);
             }
             stored.set(found.slice(0, 4), i * 4);
@@ -267,6 +267,11 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
     cast(shapes, room) {
       // In blocks, so that each lamp draws only those it can reach.
       const blocks = new Map<string, number[]>();
+      // What lies just outside the room, such as the sides of its doorways, goes with what is next to it.
+      const boxes = room.zones.map((zone) => zone.box);
+      const row = (at: number, from: number, to: number, size: number) => Math.floor((Math.min(to - 0.01, Math.max(from, at)) - from) / size);
+      const [bottom, top] = [Math.min(...boxes.map((b) => b.bottom)), Math.max(...boxes.map((b) => b.top))];
+      const [north, south] = [Math.min(...boxes.map((b) => b.minZ)), Math.max(...boxes.map((b) => b.maxZ))];
       const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
       const [across, up] = [new Vector3(), new Vector3()];
       for (const shape of shapes) {
@@ -279,7 +284,7 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
           c.fromBufferAttribute(at, corner(i + 2));
           const area = across.subVectors(b, a).cross(up.subVectors(c, a)).length() / 2;
           if (area < look.leastCaster) continue;
-          const key = `${Math.floor((a.y + b.y + c.y) / 3 / look.casterBlock.tall)},${Math.floor((a.z + b.z + c.z) / 3 / look.casterBlock.long)}`;
+          const key = `${row((a.y + b.y + c.y) / 3, bottom, top, look.casterBlock.tall)},${row((a.z + b.z + c.z) / 3, north, south, look.casterBlock.long)}`;
           let block = blocks.get(key);
           if (!block) blocks.set(key, (block = []));
           block.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
@@ -326,6 +331,9 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
       for (const caster of casters) caster.group.visible = now?.room === caster.room;
       if (stirred) for (const lamp of pool) owed.add(lamp);
       sinceMoving += seconds;
+      // Lamps that are out throw no shadows, so those wait until they are back on. Each
+      // is drawn once all the same, so that nothing is left to get ready by then.
+      if (power.value === 0 && pool.every((lamp) => lamp.shadow.map)) return;
       const [next] = owed;
       if (next) {
         owed.delete(next);

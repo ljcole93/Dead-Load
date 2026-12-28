@@ -26,13 +26,14 @@ the next starts.
    two valves to choose from, and a hand valve for the steam that cleans tubes.
 8. Polish: tutorial, art, sound, balance, reward ads in test mode. Done when
    someone who has never seen a control room survives night 1 without help.
-   Early slice, ahead of milestone 8: a visual test of new art in the boiler
-   house and the control room, off unless switched on in the test menu. The
-   owner tried it on a phone and chose to keep it. The other rooms follow in an
-   order the owner approved, each one ahead of the task that needs it:
+   Early slice, ahead of milestone 8: new art, first tried in the boiler house
+   and the control room. The owner tried it on a phone and chose to keep it. The
+   other rooms follow in an order the owner approved, each one ahead of the task
+   that needs it:
    1. Pump room and its walkway (done).
    2. Electrical room, before lights out (done).
-   3. Turbine hall and turbine floor. The new look is then on from the start.
+   3. Turbine hall and turbine floor (done). The new look is now on from the
+      start, behind a loading screen.
    4. The yards, the fence and the outside walls, before milestone 4. The night
       gets darker and 20 zombies are tried at once. Then the old look goes.
 9. Release: closed test, fixes, store listing, production access, then live

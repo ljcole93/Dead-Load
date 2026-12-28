@@ -223,7 +223,7 @@ Starting numbers, to be tuned:
 - Check: phone.
 - Starting the backup generator. Station lamps go dark without power, and a few
   emergency lamps run on the batteries.
-- Both looks go dark, as the turbine hall has only the old one until task 12.
+- Both looks go dark, as the yards have only the old one until milestone 4.
 - Emergency lamps are worked out once, as a third part of the stored light. Don't
   add more real-time lamps. They are on the map as `emergencyLamps`, at the doors
   and stairs, and light the way from the control room to the generator.

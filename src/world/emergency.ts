@@ -10,7 +10,7 @@ type Lamp = (typeof STATION.EMERGENCY_LAMPS)[number];
 /** How far the heads stand out from the wall. */
 const OUT = 0.16;
 const [WIDE, TALL, DEEP] = [0.36, 0.15, 0.08];
-const HEAD = { apart: 0.11, up: 0.13, radius: 0.055, long: 0.08 };
+const HEAD = { apart: 0.11, up: 0.13, radius: 0.055, long: 0.08, sides: 8 };
 // Each head looks down at the floor, and a little to its own side.
 const [DOWN, ASIDE] = [0.6, 0.35];
 
@@ -32,9 +32,9 @@ export function emergencyLamp({ x, y, z, out, post }: Lamp): { body: BufferGeome
   for (const side of [-1, 1]) {
     const head = new Matrix4().makeRotationY(side * ASIDE).multiply(new Matrix4().makeRotationX(DOWN));
     head.setPosition(side * HEAD.apart, HEAD.up, DEEP + 0.01);
-    body.push(new CylinderGeometry(HEAD.radius, HEAD.radius * 0.7, HEAD.long, 12).rotateX(Math.PI / 2).applyMatrix4(head));
+    body.push(new CylinderGeometry(HEAD.radius, HEAD.radius * 0.7, HEAD.long, HEAD.sides).rotateX(Math.PI / 2).applyMatrix4(head));
     body.push(new BoxGeometry(0.025, HEAD.up - TALL / 2, 0.025).translate(side * HEAD.apart, (HEAD.up + TALL / 2) / 2, DEEP / 2));
-    glass.push(new CircleGeometry(HEAD.radius * 0.84, 12).translate(0, 0, HEAD.long / 2 + 0.003).applyMatrix4(head));
+    glass.push(new CircleGeometry(HEAD.radius * 0.84, HEAD.sides).translate(0, 0, HEAD.long / 2 + 0.003).applyMatrix4(head));
   }
   return { body: mergeGeometries(body).applyMatrix4(place), glass: mergeGeometries(glass).applyMatrix4(place) };
 }
