@@ -200,13 +200,14 @@ body {
 .use {
   min-width: 132px;
   min-height: 60px;
-  padding: 0 20px;
+  padding: 0 16px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 6px;
   color: inherit;
   font: inherit;
   font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
   touch-action: none;
 }
 
