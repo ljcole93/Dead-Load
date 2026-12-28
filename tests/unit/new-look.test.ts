@@ -11,6 +11,7 @@ import { lightParts } from '../../src/world/light.ts';
 import { modelName } from '../../src/world/models.ts';
 import { CONTROL_ROOM, HALLS, doorRoom, doorstep, hallOf, within } from '../../src/world/rooms.ts';
 import { couldShow, inSight } from '../../src/world/sight.ts';
+import { skinOver } from '../../src/world/skin.ts';
 
 interface Gltf {
   nodes: { name: string; mesh: number; children?: number[] }[];
@@ -126,6 +127,21 @@ test('every doorway of a dressed room has a sill that reaches from the room to t
       expect((sill.maxX - sill.minX) * (sill.maxZ - sill.minZ)).toBeCloseTo((STATION.CELL / 2) * Math.max(d.maxX - d.minX, d.maxZ - d.minZ));
       expect(sill.bottom).toBe(d.bottom);
     }
+  }
+});
+
+test('no new surface in a dressed room is level with the plain one under it, which would flicker', () => {
+  for (const room of [CONTROL_ROOM, HALLS.boiler, HALLS.pump]) {
+    let covered = 0;
+    for (const solid of STATION.SOLIDS.filter((s) => s.kind === 'wall' || s.kind === 'box')) {
+      const old = { ...solid, bottom: solid.bottom ?? 0, top: solid.top ?? STATION.WALL_HEIGHT };
+      const skin = skinOver(solid, room);
+      if (skin.maxX <= skin.minX || skin.maxZ <= skin.minZ || skin.top <= skin.bottom) continue;
+      covered++;
+      for (const side of ['minX', 'minZ', 'bottom'] as const) expect(skin[side] === room[side] || skin[side] < old[side] - 0.004, `${side} of ${JSON.stringify(old)}`).toBe(true);
+      for (const side of ['maxX', 'maxZ', 'top'] as const) expect(skin[side] === room[side] || skin[side] > old[side] + 0.004, `${side} of ${JSON.stringify(old)}`).toBe(true);
+    }
+    expect(covered).toBeGreaterThan(3);
   }
 });
 

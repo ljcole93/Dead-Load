@@ -41,6 +41,7 @@ import { STATION } from './layout.ts';
 import { modelName } from './models.ts';
 import { HALLS, type HallName, doorstep, hallOf, pipeHall, within } from './rooms.ts';
 import { casts } from './shadows.ts';
+import { SKIN, ahead, skinOver } from './skin.ts';
 import { dials, formwork } from './textures.ts';
 
 const { CELL, DECK_THICKNESS, DECKS, DOORS, EQUIPMENT, LAMPS, PIPES, ROOFS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
@@ -49,10 +50,6 @@ type Paint = 'floor' | 'wall' | 'plate' | 'paint' | 'dial' | 'glow';
 
 // How finely surfaces are cut, so that stored light can vary over them.
 const FINE = 1;
-// New surfaces stand this far proud of the plain walls they cover.
-const SKIN = 0.006;
-/** Brings a surface a hair nearer the eye, so that what it is laid over never shows through it. */
-const ahead = (by: number) => ({ polygonOffset: true, polygonOffsetFactor: -by, polygonOffsetUnits: -by });
 const STEP_RISE = 0.2;
 
 const cut = (metres: number) => Math.max(1, Math.round(metres / FINE));
@@ -290,11 +287,10 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   // Walls: a skin over the part of each that shows in the room, as far into its
   // doorways as the doors.
   const inset = 0.5;
+  const reachable = { ...area, minX: minX - inset, maxX: maxX + inset, minZ: minZ - inset, maxZ: maxZ + inset };
   for (const wall of SOLIDS.filter((s) => s.kind === 'wall')) {
-    const [x0, x1] = [Math.max(minX - inset, wall.minX - SKIN), Math.min(maxX + inset, wall.maxX + SKIN)];
-    const [z0, z1] = [Math.max(minZ - inset, wall.minZ - SKIN), Math.min(maxZ + inset, wall.maxZ + SKIN)];
+    const { minX: x0, maxX: x1, minZ: z0, maxZ: z1, bottom: y0, top: y1 } = skinOver(wall, reachable);
     if (x1 <= x0 || z1 <= z0) continue;
-    const [y0, y1] = [wall.bottom ?? 0, wall.top ?? WALL_HEIGHT];
     const split = plan.band && y0 < plan.band.height ? Math.min(plan.band.height, y1) : y0;
     for (const [low, high, tint] of [[y0, split, plan.band?.color ?? finish.wallColor], [split, y1, finish.wallColor]] as const) {
       if (high <= low) continue;
