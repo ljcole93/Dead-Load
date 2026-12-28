@@ -31,6 +31,8 @@ const SPOTS: Record<string, string> = {
   'boiler-feed': '12.6,14.6,4,48,14',
   'boiler-drain': '11.8,5.8,0,68,2',
   'pump-machines': '24.2,10.6,0,-38,-16',
+  'pump-standby': '24.2,10.2,0,-139,-10',
+  'pump-wheel': '17.9,11.4,0,90,-12',
   'pump-deaerator': '18.6,9.4,4,-84,22',
   'pump-walkway': '17,7.2,4,-60,-12',
   'electrical-room': '24,15.8,0,150,-4',
