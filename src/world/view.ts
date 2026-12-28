@@ -25,10 +25,13 @@ import {
   Points,
   PointsMaterial,
   Scene,
+  SpotLight,
   SRGBColorSpace,
+  Texture,
   TorusGeometry,
   Quaternion,
   Vector3,
+  Vector4,
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -86,7 +89,8 @@ export interface View {
   /** How bright everything lit is, 1 being as made, and how far off the dark closes in. */
   tune(brightness: number, fogFar: number): void;
   resize(width: number, height: number, pixelRatio: number): void;
-  counts(): { calls: number; triangles: number };
+  /** The last picture's work, and how many things the graphics chip has been given so far. */
+  counts(): { calls: number; triangles: number; prepared: number };
 }
 
 /**
@@ -543,6 +547,52 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   // that they're out of sight.
   const east: Object3D[] = [];
   let doorsBefore = '';
+  /** Loaded, but not yet drawn for the first time. */
+  let arrived: NewLook | undefined;
+
+  /**
+   * Gets the graphics chip ready for the new look. Otherwise it would do so the
+   * first time each thing came into view, and the game would stop for a moment
+   * when a door opened.
+   */
+  async function prepare(made: NewLook): Promise<void> {
+    const parts = [...made.parts, ...freshLeaves.filter(Boolean)];
+    // The lamps must be on for this, as they decide how everything is lit.
+    made.show(true, true);
+    // Where the browser can, this happens alongside the game instead of stopping it.
+    const alongside = renderer.extensions.has('KHR_parallel_shader_compile');
+    const ready = parts.map((part) => (alongside ? renderer.compileAsync(part, eye, scene) : renderer.compile(part, eye, scene)));
+    made.show(false, false);
+    await Promise.all(ready);
+    const textures = new Set<Texture>();
+    for (const part of parts) {
+      part.traverse((thing) => {
+        if (!(thing instanceof Mesh)) return;
+        for (const material of [thing.material].flat()) for (const value of Object.values(material)) if (value instanceof Texture) textures.add(value);
+      });
+    }
+    for (const texture of textures) {
+      renderer.initTexture(texture);
+      await new Promise((next) => requestAnimationFrame(next));
+    }
+  }
+
+  /** Draws the whole station into one pixel, which the real picture then covers. */
+  function rehearse(): void {
+    const before: [Object3D, boolean, boolean][] = [];
+    scene.traverse((thing) => before.push([thing, thing.visible, thing.frustumCulled]));
+    for (const [thing] of before) [thing.visible, thing.frustumCulled] = [true, false];
+    const whole = renderer.getViewport(new Vector4());
+    renderer.setViewport(0, 0, 1, 1);
+    // Twice, as shadows are drawn with the number of lamps in the picture before.
+    for (let i = 0; i < 2; i++) {
+      for (const [thing] of before) if (thing instanceof SpotLight) thing.shadow.needsUpdate = true;
+      renderer.render(scene, eye);
+    }
+    renderer.setViewport(whole);
+    for (const [thing, visible, culled] of before) [thing.visible, thing.frustumCulled] = [visible, culled];
+  }
+
   async function load(): Promise<void> {
     state = 'loading';
     try {
@@ -565,8 +615,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         if (plain.includes(thing) || leaves.includes(thing as Mesh)) continue;
         if (box.setFromObject(thing).min.x >= BOILER_HOUSE.maxX - 0.01) east.push(thing);
       }
-      made.show(false, false);
-      fresh = made;
+      await prepare(made);
+      arrived = made;
     } catch (error) {
       console.error(error);
       state = 'failed';
@@ -642,6 +692,10 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       fresh?.power(level);
     },
     draw(walker, fieldOfView, doors, valveOpen, seconds) {
+      if (arrived) {
+        rehearse();
+        [fresh, arrived] = [arrived, undefined];
+      }
       // Anticlockwise to open, as seen from in front.
       wheel.rotation.z = valveOpen * valve.wheelTurns * Math.PI * 2;
       DOORS.forEach((doorway, i) => {
@@ -680,6 +734,10 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       top.left = -top.right;
       top.updateProjectionMatrix();
     },
-    counts: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+    counts: () => ({
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      prepared: (renderer.info.programs?.length ?? 0) + renderer.info.memory.textures + renderer.info.memory.geometries,
+    }),
   };
 }

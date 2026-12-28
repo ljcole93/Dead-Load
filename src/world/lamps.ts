@@ -6,6 +6,7 @@ import {
   Color,
   Float32BufferAttribute,
   Group,
+  Int8BufferAttribute,
   Mesh,
   MeshBasicMaterial,
   type MeshLambertMaterial,
@@ -95,6 +96,10 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
 
   let now: { room: Room; index: number } | undefined;
   let level = 0;
+  /** Lamps whose shadows are out of date. They take turns, one a frame, as doing them together stutters. */
+  const owed = new Set<SpotLight>();
+  /** True after the lamps move, until the shadows from where they stood are gone. */
+  let arriving = false;
   let sinceMoving = 0;
   let turn = 0;
 
@@ -229,7 +234,12 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
       const group = new Group();
       const unseen = new MeshBasicMaterial();
       for (const block of blocks.values()) {
-        const mesh = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(block, 3)), unseen);
+        // The normals are never used. Without them these would need a shader of
+        // their own, apart from the one that doors and zombies share.
+        const shape = new BufferGeometry()
+          .setAttribute('position', new Float32BufferAttribute(block, 3))
+          .setAttribute('normal', new Int8BufferAttribute(new Int8Array(block.length), 3));
+        const mesh = new Mesh(shape, unseen);
         mesh.castShadow = true;
         mesh.layers.set(SHADOWS);
         group.add(mesh);
@@ -242,10 +252,11 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
       const want = here ? now : nearest(at);
       const settled = now !== undefined && want !== undefined && want.room === now.room && want.index === now.index;
       const step = seconds / look.fadeSeconds;
-      if (settled) level = Math.min(1, level + step);
+      if (settled) level = arriving ? 0 : Math.min(1, level + step);
       else if (now && level > 0) level = Math.max(0, level - step);
       else {
         now = want;
+        arriving = true;
         now?.room.zones[now.index]!.lamps.forEach((key, i) => {
           const lamp = pool[i];
           if (!lamp) return;
@@ -253,16 +264,23 @@ export function createLamps(occluders: readonly Rect[]): Lamps {
           lamp.target.position.set(key.aim.x, key.aim.y, key.aim.z);
           lamp.updateMatrixWorld();
           lamp.target.updateMatrixWorld();
-          lamp.shadow.needsUpdate = true;
+          owed.add(lamp);
         });
       }
       for (const room of rooms) room.live.forEach((live, i) => (live.value = now?.room === room && now.index === i ? level : 0));
       for (const lamp of pool) lamp.intensity = look.lampIntensity * power.value;
       for (const { material, color } of glows) material.color.copy(color).multiplyScalar(Math.max(0.02, power.value));
-      if (stirred) for (const lamp of pool) lamp.shadow.needsUpdate = true;
-
-      // Shadows of things that move are caught up on one lamp at a time.
+      if (stirred) for (const lamp of pool) owed.add(lamp);
       sinceMoving += seconds;
+      const [next] = owed;
+      if (next) {
+        owed.delete(next);
+        next.shadow.needsUpdate = true;
+        return;
+      }
+      arriving = false;
+
+      // Shadows of things that always move are caught up on less often.
       if (moving.length > 0 && sinceMoving >= 1 / look.movingShadowsPerSecond) {
         sinceMoving = 0;
         for (let i = 0; i < pool.length; i++) {

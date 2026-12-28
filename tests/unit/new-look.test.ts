@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { ShaderChunk } from 'three';
+import { Color, ShaderChunk, SpotLight } from 'three';
 import { expect, test } from 'vitest';
 import house from '../../src/data/boiler-house.json' with { type: 'json' };
 import look from '../../src/data/look.json' with { type: 'json' };
 import { inTheWay } from '../../src/world/collision.ts';
-import { skipUnlit } from '../../src/world/lamps.ts';
+import { createLamps, skipUnlit } from '../../src/world/lamps.ts';
 import { STATION } from '../../src/world/layout.ts';
 import { lightParts } from '../../src/world/light.ts';
 import { modelName } from '../../src/world/models.ts';
@@ -89,4 +89,52 @@ test('lamps are skipped where they can’t reach, whatever version of Three.js i
   const made = skipUnlit(ShaderChunk.lights_fragment_begin);
   expect(made).toContain('if ( directLight.visible ) RE_Direct( directLight');
   expect(made).toContain('directLight.visible && liveA + liveB > 0.0');
+});
+
+test('lamps take turns to redraw their shadows, and none is forgotten', () => {
+  const lamps = createLamps([]);
+  const aim = { x: 0, y: 0, z: 0 };
+  const zone = (minX: number) => ({
+    box: { minX, maxX: minX + 5, minZ: 0, maxZ: 5, bottom: 0, top: 5 },
+    lamps: Array.from({ length: look.lamps }, (_, i) => ({ x: minX + i, y: 4, z: 1, aim })),
+  });
+  const room = lamps.room([zone(0), zone(20)], [], new Color());
+  const pool = lamps.group.children.filter((thing) => thing instanceof SpotLight);
+  /** Plays one frame and says which lamps would redraw, as drawing the picture then clears them. */
+  const frame = (x: number, stirred = false) => {
+    lamps.follow({ x, y: 1, z: 1 }, 1 / 60, [], stirred);
+    const redrawn = pool.filter((lamp) => lamp.shadow.needsUpdate);
+    for (const lamp of redrawn) lamp.shadow.needsUpdate = false;
+    return redrawn;
+  };
+  const frames = (count: number, x: number, stirred = false) => Array.from({ length: count }, () => frame(x, stirred));
+  const settle = (x: number) => frames(120, x);
+
+  // Walking into another part of the room moves every lamp.
+  settle(1);
+  const moved = settle(21);
+  expect(Math.max(...moved.map((r) => r.length))).toBe(1);
+  expect(new Set(moved.flat()).size).toBe(look.lamps);
+  expect(room.live.map((live) => live.value)).toEqual([0, 1]);
+
+  // A door slides, then stops.
+  const sliding = frames(24, 21, true);
+  expect(Math.max(...sliding.map((r) => r.length))).toBe(1);
+  expect(new Set(sliding.flat()).size).toBe(look.lamps);
+  // The lamp redrawn as the door stopped is up to date. The rest catch up.
+  expect(new Set([sliding.at(-1)!, ...frames(look.lamps - 1, 21)].flat()).size).toBe(look.lamps);
+  expect(settle(21).flat()).toEqual([]);
+});
+
+test('lamps stay dark after moving until their old shadows are gone', () => {
+  const lamps = createLamps([]);
+  const box = { minX: 0, maxX: 5, minZ: 0, maxZ: 5, bottom: 0, top: 5 };
+  const aim = { x: 0, y: 0, z: 0 };
+  const room = lamps.room([{ box, lamps: Array.from({ length: look.lamps }, (_, i) => ({ x: i, y: 4, z: 1, aim })) }], [], new Color());
+  for (let i = 0; i < look.lamps; i++) {
+    lamps.follow({ x: 1, y: 1, z: 1 }, 1 / 60, [], false);
+    expect(room.live[0]!.value).toBe(0);
+  }
+  for (let i = 0; i < 120; i++) lamps.follow({ x: 1, y: 1, z: 1 }, 1 / 60, [], false);
+  expect(room.live[0]!.value).toBe(1);
 });

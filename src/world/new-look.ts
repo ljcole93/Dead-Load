@@ -1,6 +1,6 @@
 // Everything the new look adds to the plain station. It is only loaded when the
 // test menu asks for it, so the plain look costs nothing extra.
-import type { BufferGeometry, Material, Scene } from 'three';
+import type { BufferGeometry, Material, Object3D, Scene } from 'three';
 import { buildBoilerHouse } from './boiler-house.ts';
 import type { Rect } from './collision.ts';
 import { buildControlRoom } from './control-room.ts';
@@ -12,6 +12,8 @@ import type { Walker } from './walker.ts';
 import { buildZombies } from './zombies.ts';
 
 export interface NewLook {
+  /** Everything it draws, apart from the doors. */
+  parts: Object3D[];
   show(on: boolean, zombies: boolean): void;
   /** stirred is true while something that casts a shadow, such as a door, is moving. */
   update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
@@ -40,6 +42,7 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[]): P
   const ajar = (which: readonly number[], doors: readonly Door[]) => which.some((i) => (doors[i]?.amount ?? 0) > 0);
   let walking = false;
   return {
+    parts: [control.group, boiler.group, boiler.outside, dead.group],
     show(on, zombies) {
       for (const group of groups) group.visible = on;
       walking = on && zombies;
