@@ -7,7 +7,8 @@ Android; the web build is for playtests.
 - npm run typecheck
 - npm test (prints failures only)
 - npm run balance (scripted nights, short summary)
-- npm run shot (phone-size screenshot, saved to shots/)
+- npm run shot (plays the whole game on a phone-size screen, about 2 minutes; add
+  `-- <parts>` to do some of it; pictures in shots/)
 - npm run look -- <spots> (draw calls and triangles; add `pictures` to save them)
 
 ## Rules
