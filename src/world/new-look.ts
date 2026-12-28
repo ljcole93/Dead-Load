@@ -14,6 +14,7 @@ import { createLamps } from './lamps.ts';
 import { STATION } from './layout.ts';
 import { doorRoom } from './rooms.ts';
 import { type Place, couldShow, inSight } from './sight.ts';
+import { createSteam } from './steam.ts';
 import type { Walker } from './walker.ts';
 import { buildZombies } from './zombies.ts';
 
@@ -29,6 +30,10 @@ export interface NewLook {
   door(door: Doorway): { shape: BufferGeometry; paint: Material } | undefined;
   /** True if something left from the plain look could be in view from where the player stands. */
   couldShow(box: Box3, sign: boolean): boolean;
+  /** Blows steam from the safety valves, by how far they have lifted: 0 is shut and 1 is wide open. */
+  lift(lifted: number): void;
+  /** How many puffs of steam are in the air. */
+  puffs(): number;
   /** Leaves out the parts of the halls that are off the screen. */
   trim(view: Frustum): void;
   /** How brightly the lamps burn: 1 as normal, 0 for a blackout. */
@@ -61,15 +66,17 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const dead = await buildZombies(lamps, boiler.room);
   const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside])];
   scene.add(lamps.group, ...parts, dead.group);
+  const steam = createSteam(lamps);
+  scene.add(steam.group);
   const wheel = Object.values(halls).find((hall) => hall.wheel)?.wheel;
   // Three.js does this by the ball round each part, which for ones this long is nearly always in view.
   const still = Object.values(halls).flatMap((hall) => hall.still.map((part) => ({ part, box: new Box3().setFromObject(part) })));
   let walking = false;
   let seen: ReadonlySet<Place> = new Set();
   return {
-    parts: [...parts, dead.group],
+    parts: [...parts, dead.group, steam.group],
     show(on, zombies) {
-      for (const group of [lamps.group, ...parts]) group.visible = on;
+      for (const group of [lamps.group, ...parts, steam.group]) group.visible = on;
       walking = on && zombies;
       dead.group.visible = walking;
     },
@@ -79,6 +86,7 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       for (const [name, hall] of Object.entries(halls)) hall.group.visible = seen.has(name);
       dead.group.visible = walking && boiler.group.visible;
       if (walking) dead.move(seconds);
+      steam.update(seconds, seen);
       const among = lamps.serving(boiler.room);
       dead.shade(among);
       lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred);
@@ -90,6 +98,8 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       const room = doorRoom(door);
       return room === 'control' ? control.door(door) : room && halls[room].door(door);
     },
+    lift: (lifted) => steam.lift(lifted),
+    puffs: () => steam.count(),
     couldShow: (box, sign) => couldShow(seen, box, sign),
     trim(view) {
       for (const { part, box } of still) part.visible = view.intersectsBox(box);

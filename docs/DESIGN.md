@@ -152,9 +152,13 @@ doors is not drawn at all, and nor is most of what is off the screen.
 A pipe is painted by what it carries, the same in every room: steam, water,
 cooling water, oil or air. All are muted.
 
+Steam blows from the safety valves for as long as they are lifted. Its settings
+are in src/data/steam.json.
+
 ## Architecture
 - TypeScript, Vite and Three.js. No physics engine: the player and enemies are
   simple shapes that collide with walls and boxes.
+- three.quarks draws the steam. It loads with the new look only.
 - Plain DOM for menus, the handheld and touch buttons, over the 3D view.
 - Capacitor wraps the finished web build for Android. GitHub Actions builds it.
 - Everything ships inside the app and works offline, except ads.

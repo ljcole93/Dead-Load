@@ -89,11 +89,13 @@ export interface View {
   look(): 'plain' | 'loading' | 'new' | 'failed';
   /** How brightly the new look's lamps burn: 1 as normal, 0 for a blackout. */
   power(level: number): void;
+  /** Blows steam from the safety valves in the new look, by how far they have lifted: 0 is shut and 1 is wide open. */
+  lift(lifted: number): void;
   /** How bright everything lit is, 1 being as made, and how far off the dark closes in. */
   tune(brightness: number, fogFar: number): void;
   resize(width: number, height: number, pixelRatio: number): void;
-  /** The last picture's work, and how many things the graphics chip has been given so far. */
-  counts(): { calls: number; triangles: number; prepared: number };
+  /** The last picture's work, how many things the graphics chip has been given so far, and the puffs of steam in the air. */
+  counts(): { calls: number; triangles: number; prepared: number; puffs: number };
 }
 
 /**
@@ -739,6 +741,9 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       power = level;
       fresh?.power(level);
     },
+    lift(lifted) {
+      fresh?.lift(lifted);
+    },
     draw(walker, fieldOfView, doors, valveOpen, seconds) {
       if (arrived) {
         rehearse();
@@ -792,6 +797,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       prepared: (renderer.info.programs?.length ?? 0) + renderer.info.memory.textures + renderer.info.memory.geometries,
+      puffs: state === 'new' ? fresh!.puffs() : 0,
     }),
   };
 }

@@ -1,0 +1,21 @@
+{
+  "about": "Steam at the safety valves in the new look, for as long as the plant says they are lifted. Where it comes from is metres from the middle of the valve's foot: east, up, south. Pairs are the least and the most. The color is linear.",
+  "machine": "Safety valves",
+  "from": [0.3, 0.13, 0],
+  "aim": [0.4, 1, 0],
+  "spreadDegrees": 6,
+  "perSecond": 70,
+  "leastOpen": 0.5,
+  "life": [2, 3.2],
+  "speed": [8.5, 10.5],
+  "slowsTo": 3,
+  "slowing": 0.17,
+  "rise": 1.6,
+  "size": [0.36, 0.5],
+  "grows": 6,
+  "spinDegrees": 35,
+  "color": [0.4, 0.43, 0.46],
+  "opacity": 0.5,
+  "inTheDark": 0.12,
+  "nearFade": [0.4, 1.8]
+}
