@@ -92,7 +92,7 @@ const SPOTS: Record<string, string> = {
 };
 const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
-const EMPTY = /^(control|safe|pump|electrical|turbine|steam|gate|strip|sign)-/;
+const EMPTY = /^(control|safe|pump|electrical|turbine|steam|gate|strip)-/;
 // In the last two the station has no power, and in the very last its batteries are flat too.
 const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies', crowd: '&crowd', dark: '&dark', flat: '&dark=0' };
 const LIMITS = { calls: 100, triangles: 100_000 };
