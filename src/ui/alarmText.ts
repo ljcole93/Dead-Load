@@ -3,6 +3,7 @@ import type { Alarm } from '../sim/alarms.ts';
 
 export const ALARM_TEXT: Record<Alarm, string> = {
   boilerTrip: 'Boiler trip',
+  feedPumpTripped: 'Feed pump tripped',
   turbineTrip: 'Turbine trip',
   stationPowerLost: 'Station power lost',
   drumLevelCritical: 'Drum level critical',

@@ -466,21 +466,37 @@ body {
   min-height: 0;
 }
 
-.alarms .press {
-  min-height: 0;
+/* The town and the button that quiets the alarms share a row, to leave the alarms their room. */
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 6px;
+}
+
+.foot .press {
   font-weight: 600;
 }
 
 .town {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
   align-items: baseline;
-  gap: 8px;
+  column-gap: 8px;
   padding: 0 10px;
 }
 
+.town .label:first-child {
+  grid-column: 1 / -1;
+}
+
 .town .value {
-  flex: 1;
   font-size: 1.25rem;
+}
+
+.town .label:last-child {
+  text-align: right;
+  white-space: nowrap;
 }
 
 .tabs {

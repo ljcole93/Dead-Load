@@ -491,7 +491,8 @@ async function casualty(say: Say): Promise<void> {
   };
   await toggle();
   await stage.play(140);
-  if (await sign.isVisible()) errors.push('Something broke down with random breakdowns off');
+  const quiet = (await page.locator('#handheld').textContent()) ?? '';
+  if (!quiet.includes('No alarms')) errors.push(`Something broke down with random breakdowns off: ${quiet}`);
   await toggle();
   let waited = 0;
   for (; !(await sign.isVisible()); waited += 5) {

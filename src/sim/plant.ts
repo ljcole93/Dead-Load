@@ -102,6 +102,8 @@ export interface Readings {
   isolationValve: number;
   /** How far open the boiler drain is. */
   boilerDrain: number;
+  /** A feed pump that has tripped and hasn't been reset, whether or not the other carries the flow. */
+  feedPumpTripped: Readonly<Record<'feedPumpA' | 'feedPumpB', boolean>>;
   airDemand: number;
   airFlow: number;
   /** Fuel reaching the furnace, which is less than demand if a feeder stops. */
@@ -472,6 +474,7 @@ export function readPlant(p: Plant): Readings {
     steamFlow: steamFlow(p),
     safetyValves: safetyValves(p),
     feedwaterFlow: feedwaterFlow(p),
+    feedPumpTripped: { feedPumpA: p.broken.feedPumpA, feedPumpB: p.broken.feedPumpB },
     isolationValve: p.isolationValve,
     boilerDrain: p.boilerDrain,
     airDemand: p.airDemand,
@@ -545,6 +548,12 @@ const goDark = (p: Plant): Plant => ({ ...p, breakerClosed: false, running: NOTH
 /** Keeps a turn between -0.5 and 0.5. */
 const wrap = (turn: number): number => turn - Math.round(turn);
 
+/** Hard running costs more than it earns: twice the steam is four times the wear. A second feed pump adds to it. */
+function wearRate(p: Plant): number {
+  const both = p.running.feedPumpA && p.running.feedPumpB;
+  return (steamFlow(p) ** 2 * (both ? data.bothPumpsWear : 1)) / data.wearSeconds;
+}
+
 /** Advances the plant by exactly one tick. */
 export function stepPlant(p: Plant): Plant {
   const steam = steamFlow(p) + safetyValves(p) * data.safetyFlow * p.pressure;
@@ -591,8 +600,7 @@ export function stepPlant(p: Plant): Plant {
     turbineSpeed: nextSpeed(p),
     outOfStep: p.breakerClosed ? 0 : wrap(p.outOfStep + (p.turbineSpeed - 1) * data.dialTurnsPerSecond * TICK),
     powerSent: p.powerSent + townPower(p) * TICK,
-    // Hard running costs more than it earns: twice the steam is four times the wear.
-    wear: share(p.wear + (steamFlow(p) ** 2 * TICK) / data.wearSeconds),
+    wear: share(p.wear + wearRate(p) * TICK),
   };
   // The turbine goes first, because losing it can cost the station its power.
   const afterTurbine = !next.turbineTripped && turbineTripCause(next) ? tripTurbine(next) : next;

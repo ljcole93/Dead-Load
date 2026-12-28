@@ -46,5 +46,6 @@
   "batterySeconds": 300,
   "batteryChargeSeconds": 600,
   "wearSeconds": 1800,
+  "bothPumpsWear": 2,
   "tripWear": 0.05
 }

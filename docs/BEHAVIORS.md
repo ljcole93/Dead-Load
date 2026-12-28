@@ -27,6 +27,7 @@ so a new entry takes the next free one wherever it sits.
 7. Wear builds faster at high load and after every trip.
 48. Shutting the steam isolation valve cuts the turbine off from the boiler.
     Output falls to zero and steam pressure climbs.
+53. Wear builds faster while both feed pumps run.
 
 ## Trips and recovery (milestone 3)
 
@@ -66,6 +67,9 @@ so a new entry takes the next free one wherever it sits.
     reset, so the player can work out the cause.
 40. An alarm keeps sounding until it is acknowledged, and stays lit until the
     problem is gone.
+52. Either feed pump tripping raises an amber alarm, even if the other carries
+    on. It stays lit until the pump is reset, and sounds again if the second
+    pump trips too.
 
 Red means act now. Amber means find out why. Each alarm arrives with the system
 it watches, so some come after milestone 3.
@@ -78,6 +82,7 @@ it watches, so some come after milestone 3.
 | Drum level critical | Vacuum poor |
 | Fire | Turbine vibration or oil |
 | Perimeter breached | Water stock low |
+| | Feed pump tripped |
 
 ## Casualties (first four in milestone 3, the rest in milestone 7)
 
