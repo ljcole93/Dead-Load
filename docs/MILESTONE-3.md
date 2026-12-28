@@ -272,11 +272,18 @@ Starting numbers, to be tuned:
 - **Done when:** you can tell what is wrong by looking, and it still runs at 30
   frames a second or better.
 
-### 15. Signs you can hear
+### 15. Signs you can hear (done)
 - Check: phone.
 - Fan hum, pump whine, safety valve roar and an alarm tone, louder as you get
   closer.
 - **Done when:** you can hear a fan stop from the control room.
+- The two fans hum at different pitches and the pumps whine far above them, so
+  losing one fan takes its note away.
+- A wall makes a sound quieter and duller, by one rule: the player is in another
+  room. Shut doors make no difference.
+- The safety valves carry further than the rest. Barely open, they can still be
+  heard.
+- Sound starts on the first touch. The test menu has its volume.
 
 ### 16. The whole shift
 - Check: phone.

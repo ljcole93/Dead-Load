@@ -2,6 +2,7 @@ import './ui/style.css';
 import boardData from './data/board.json' with { type: 'json' };
 import night from './data/night.json' with { type: 'json' };
 import resolution from './data/resolution.json' with { type: 'json' };
+import player from './data/player.json' with { type: 'json' };
 import turbineHall from './data/turbine-hall.json' with { type: 'json' };
 import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
 import { IDLE, type Job, WORKPLACES, dialNeedle, jobNow, jobsAt, letGo, startJob, stepJobs, wheelTurn } from './sim/jobs.ts';
@@ -19,6 +20,7 @@ import { STATION } from './world/layout.ts';
 import { fadeLamps, lampsFor } from './world/light.ts';
 import { reachTo } from './world/reach.ts';
 import { FULL_RESOLUTION, stepResolution } from './world/resolution.ts';
+import { createSound } from './world/sound.ts';
 import { FULL_STAMINA } from './world/stamina.ts';
 import { type Moving, createView } from './world/view.ts';
 import { type Walker, look, move } from './world/walker.ts';
@@ -37,6 +39,7 @@ const PLACES = WORKPLACES.flatMap((name) => workplaces(name).map((at) => ({ name
 const view = createView(canvas, overhead);
 const touch = createTouch(canvas, find('stick'), find('knob'));
 const settings = createSliders();
+const sound = createSound();
 const countFrame = createFrameCounter(find('fps'));
 const showStamina = createStaminaBar(find('stamina'), find('staminaFill'));
 setUpFullScreen(find<HTMLButtonElement>('fullscreen'));
@@ -250,6 +253,7 @@ function frame(now: number): void {
   lamps = fadeLamps(lamps, lampsFor(reading), seconds);
   view.burn(lamps);
   view.lift(reading.safetyValves);
+  sound.update(reading, alarms, { ...walker, y: walker.y + player.eyeHeight }, settings.sound, seconds);
   view.draw(walker, settings.fieldOfView, doors, shown, seconds);
   if (!menu.hidden) {
     const { calls, triangles } = view.counts();
@@ -263,4 +267,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), sound: sound.state(), ...view.counts() }) });
