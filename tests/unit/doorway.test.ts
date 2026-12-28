@@ -1,9 +1,10 @@
-import { BoxGeometry, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { expect, test } from 'vitest';
 import type { Door } from '../../src/world/doors.ts';
 import { cellsOf, IN_WALL, leafSeen, openings, screened, seenThrough } from '../../src/world/doorway.ts';
 import { STATION } from '../../src/world/layout.ts';
 import { CONTROL_ROOM, HALLS, type HallName, within } from '../../src/world/rooms.ts';
+import { TURNING_FROM } from '../../src/world/signs.ts';
 import type { Place } from '../../src/world/sight.ts';
 import { nextRandom } from '../../src/sim/rng.ts';
 
@@ -137,6 +138,21 @@ test('a room’s mesh keeps every triangle, and draws fewer when some can’t be
   const reaching = new BoxGeometry(6, 1, 1).translate(29, 1, 15);
   cellsOf(new Mesh(reaching, new MeshBasicMaterial()), 'turbine').show(() => false);
   expect(reaching.drawRange.count).toBeGreaterThan(0);
+});
+
+test('what turns is always drawn, as it leaves the box it stood in', () => {
+  // Big enough that what can't be seen is left out at once.
+  const floor = new PlaneGeometry(16, 30, 64, 120).rotateX(-Math.PI / 2).translate(37, 0, 15);
+  // The first corner's triangle turns, and the rest only shake.
+  const slots = new Float32Array(floor.getAttribute('position').count).fill(1);
+  slots[0] = TURNING_FROM;
+  floor.setAttribute('motion', new BufferAttribute(slots, 1));
+  const mesh = new Mesh(floor, new MeshBasicMaterial());
+  cellsOf(mesh, 'turbine').show(() => false);
+  expect(floor.drawRange.count).toBeGreaterThan(0);
+  expect(floor.drawRange.count).toBeLessThan(12);
+  const drawn = Array.from({ length: floor.drawRange.count }, (_, i) => floor.index!.getX(i));
+  expect(drawn).toContain(0);
 });
 
 test('a door’s leaf is drawn from a side it can be seen from, and left out otherwise', () => {

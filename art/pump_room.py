@@ -56,12 +56,6 @@ def feed_pump(name, w, h, d, bottom):
     ring = [(-0.5 + math.cos(a) * 0.035, cy + 0.31 + math.sin(a) * 0.035, 0) for a in (2 * math.pi * i / 8 for i in range(9))]
     m.tube(ring, 0.009, STEEL, sides=5, caps=False)
 
-    # A guard over the turning shaft.
-    m.tube([(-0.18, cy, 0), (0.0, cy, 0)], 0.125, WORN, sides=16)
-    for dx in (-0.15, -0.11, -0.07, -0.03):
-        m.tube([(dx, cy, 0), (dx + 0.012, cy, 0)], 0.129, DARK, sides=16, caps=False)
-    m.box((-0.12, 0.21, -0.1), (-0.06, cy - 0.1, 0.1), STEEL)
-
     # The pump. Each ring is a stage that lifts the pressure a little more.
     m.box((0.1, 0.21, -0.19), (0.46, cy - 0.17, 0.19), PIPE, bevel=0.02)
     m.tube([(0.0, cy, 0), (0.05, cy, 0), (0.06, cy, 0), (0.1, cy, 0)], [0.1, 0.11, 0.2, 0.255], PIPE, sides=22)
@@ -93,6 +87,21 @@ def feed_pump(name, w, h, d, bottom):
     for s in (0.3, 0.36):
         m.tube([(-0.3, 0.25, s), (0.02, 0.25, s), (0.05, 0.36, s - 0.09)], 0.01, WORN, sides=5, caps=False)
     m.box((0.18, 0.31, 0.19), (0.38, 0.41, 0.196), WORN)
+    return m
+
+
+def pump_turning(name):
+    """What is seen to turn on a feed pump: the coupling between motor and pump, and a key on the far end of the motor."""
+    m = Model(name)
+    cy = 0.6
+    m.tube([(-0.19, cy, 0), (0.01, cy, 0)], 0.045, WORN, sides=10, caps=False)
+    for x in (-0.16, -0.075):
+        m.tube([(x, cy, 0), (x + 0.055, cy, 0)], 0.135, STEEL, sides=16)
+    m.box((-0.16, cy + 0.125, -0.028), (-0.02, cy + 0.16, 0.028), GRIP)
+    m.box((-0.16, cy - 0.15, -0.022), (-0.02, cy - 0.125, 0.022), DARK)
+    m.disc((-0.946, cy, 0), WEST, 0.065, 0.014, STEEL, sides=12)
+    m.box((-0.975, cy - 0.03, -0.028), (-0.96, cy + 0.19, 0.028), GRIP)
+    m.box((-0.972, cy - 0.09, -0.022), (-0.96, cy - 0.03, 0.022), DARK)
     return m
 
 
@@ -191,4 +200,4 @@ def lamp(name):
 MAKERS = {'Feed pump A': feed_pump, 'Feed pump B': feed_pump, 'Deaerator': deaerator, 'Relief valve': safety_valve}
 
 if __name__ == '__main__':
-    make_room('Pump room', MAKERS, 'pump-room.glb', {'Hanging lamp': lamp, 'Valve': valve, 'Valve wheel': valve_wheel})
+    make_room('Pump room', MAKERS, 'pump-room.glb', {'Hanging lamp': lamp, 'Valve': valve, 'Valve wheel': valve_wheel, 'Feed pump turning': pump_turning})

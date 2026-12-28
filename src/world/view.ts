@@ -42,6 +42,7 @@ import light from '../data/light.json' with { type: 'json' };
 import pipeData from '../data/pipes.json' with { type: 'json' };
 import sky from '../data/sky.json' with { type: 'json' };
 import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
+import type { Readings } from '../sim/plant.ts';
 import { nextRandom } from '../sim/rng.ts';
 import player from '../data/player.json' with { type: 'json' };
 import { type Rect, topAt } from './collision.ts';
@@ -117,8 +118,8 @@ export interface View {
   look(): 'plain' | 'loading' | 'new' | 'failed';
   /** Sets how brightly the lamps burn. */
   burn(lamps: Burning): void;
-  /** Blows steam from the safety valves in the new look, by how far they have lifted: 0 is shut and 1 is wide open. */
-  lift(lifted: number): void;
+  /** Shows in the new look what the plant reads: steam, smoke, machines at work and the town's lights. */
+  watch(now: Readings): void;
   /** How bright everything lit is, 1 being as made, and how far off the dark closes in. */
   tune(brightness: number, fogFar: number): void;
   resize(width: number, height: number, pixelRatio: number): void;
@@ -900,8 +901,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       gauges.burn(burning.station);
       fresh?.burn(burning);
     },
-    lift(lifted) {
-      fresh?.lift(lifted);
+    watch(now) {
+      fresh?.watch(now);
     },
     draw(walker, fieldOfView, doors, moving, seconds) {
       if (arrived) {

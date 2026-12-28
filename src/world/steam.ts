@@ -62,7 +62,7 @@ const between = ([least, most]: readonly number[]) => new IntervalValue(least!, 
 const over = (from: number, early: number, late: number, to: number) => new PiecewiseBezier([[new Bezier(from, early, late, to), 0]]);
 
 /** One of the pictures on a sheet, which are numbered from 0. */
-class AnyOf extends ConstantValue {
+export class AnyOf extends ConstantValue {
   override genValue(): number {
     return Math.floor(Math.random() * this.value);
   }
@@ -98,20 +98,21 @@ class SetOff implements Behavior {
  * everything else here has. This adds both, dims the steam when the lamps go
  * out, and fades any puff that is about to fill the screen.
  */
-function finish(material: ShaderMaterial, power: { value: number }): void {
+export function finish(material: ShaderMaterial, power: { value: number }, look: { nearFade: number[]; inTheDark: number; fogged?: number } = data): void {
+  const { nearFade, inTheDark, fogged = 1 } = look;
   const swap = (shader: string, from: string, to: string) => {
     if (!shader.includes(from)) throw new Error(`three.quarks no longer has ${from} in its shader`);
     return shader.replace(from, to);
   };
   Object.assign(material.uniforms, UniformsUtils.clone(UniformsLib.fog), { lampPower: power });
   material.fog = true;
-  const near = data.nearFade.map((metres) => metres.toFixed(2)).join(', ');
+  const near = nearFade.map((metres) => metres.toFixed(2)).join(', ');
   let vertex = swap(material.vertexShader, 'void main() {', '#include <fog_pars_vertex>\nvoid main() {');
   vertex = swap(vertex, '#include <tile_vertex>', `#include <tile_vertex>\n#include <fog_vertex>\nvColor.a *= smoothstep( ${near}, - mvPosition.z );`);
   material.vertexShader = vertex;
   let fragment = swap(material.fragmentShader, 'void main() {', '#include <fog_pars_fragment>\nuniform float lampPower;\nvoid main() {');
-  fragment = swap(fragment, 'outgoingLight = diffuseColor.rgb;', `outgoingLight = diffuseColor.rgb * mix( ${data.inTheDark.toFixed(3)}, 1.0, lampPower );`);
-  fragment = swap(fragment, '#include <tonemapping_fragment>', '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>');
+  fragment = swap(fragment, 'outgoingLight = diffuseColor.rgb;', `outgoingLight = diffuseColor.rgb * mix( ${inTheDark.toFixed(3)}, 1.0, lampPower );`);
+  fragment = swap(fragment, '#include <tonemapping_fragment>', `#include <tonemapping_fragment>\n#include <colorspace_fragment>\nvec3 clear = gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb = mix( clear, gl_FragColor.rgb, ${fogged.toFixed(2)} );`);
   material.fragmentShader = fragment;
 }
 

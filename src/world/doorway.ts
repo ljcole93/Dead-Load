@@ -6,6 +6,7 @@ import type { Door } from './doors.ts';
 import { STATION } from './layout.ts';
 import { BUILDING, CONTROL_ROOM, HALLS, type HallName, type Box, within } from './rooms.ts';
 import { doorSeen, type Place, SIDES, WINDOWS } from './sight.ts';
+import { TURNING_FROM } from './signs.ts';
 
 const { CELL, DOORS } = STATION;
 
@@ -169,7 +170,8 @@ export interface Cells {
 /**
  * Sorts a room's mesh into cells, so that any of them can be left out without
  * drawing it in more goes. What reaches further than half a wall out of the room
- * can be seen from next door, and is always drawn.
+ * can be seen from next door, and is always drawn. So is what turns, which
+ * would leave the box it was sorted by.
  */
 export function cellsOf(mesh: Mesh<BufferGeometry>, room: Place): Cells {
   const inside = area(room)!;
@@ -177,6 +179,7 @@ export function cellsOf(mesh: Mesh<BufferGeometry>, room: Place): Cells {
   const reach: Box = { minX: inside.minX - half, maxX: inside.maxX + half, minZ: inside.minZ - half, maxZ: inside.maxZ + half, bottom: inside.bottom - half, top: inside.top + half };
   const shape = mesh.geometry;
   const at = shape.getAttribute('position');
+  const moves = shape.getAttribute('motion');
   const count = shape.index?.count ?? at.count;
   const corner = (i: number) => shape.index?.getX(i) ?? i;
   const cells = new Map<string, { box: Box; index: number[] }>();
@@ -187,7 +190,8 @@ export function cellsOf(mesh: Mesh<BufferGeometry>, room: Place): Cells {
     const ys = three.map((c) => at.getY(c));
     const zs = three.map((c) => at.getZ(c));
     const box = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), bottom: Math.min(...ys), top: Math.max(...ys) };
-    if (box.minX < reach.minX || box.maxX > reach.maxX || box.minZ < reach.minZ || box.maxZ > reach.maxZ || box.bottom < reach.bottom || box.top > reach.top) {
+    const turns = moves && three.some((c) => moves.getX(c) >= TURNING_FROM);
+    if (turns || box.minX < reach.minX || box.maxX > reach.maxX || box.minZ < reach.minZ || box.maxZ > reach.maxZ || box.bottom < reach.bottom || box.top > reach.top) {
       always.push(...three);
       continue;
     }

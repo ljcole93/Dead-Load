@@ -11,13 +11,14 @@ Every image, sound and font gets a row before it merges.
 | Boiler house, pump room, electrical room and turbine hall wall panels and gauge faces (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
 | Names, signs, gauge faces and worn paint on the electrical room's and the turbine hall's machines (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
 | Drum gauge faces and needles, and the water in the sight glass (drawn by the game, no file) | This project, `src/world/textures.ts` and `src/world/gauges.ts` | Original. Uses the device's own sans-serif font |
-| Steam puffs (drawn by the game, no file) | This project, `src/world/textures.ts` | Original |
+| Steam and smoke puffs (drawn by the game, no file) | This project, `src/world/textures.ts` | Original |
+| The town's lights on the horizon (drawn by the game, no file) | This project, `src/world/town.ts` and `src/data/signs.json` | Original. An invented town, and no real skyline |
 | Fan hum, pump whine, safety valve roar and alarm tone (made by the game, no file) | This project, `src/world/sound.ts` and `src/data/sounds.json` | Original. Nothing recorded or copied |
-| `src/assets/models/boiler-house.glb` (18 models) | This project, `art/boiler_house.py` | Original. Made in Blender from the script |
+| `src/assets/models/boiler-house.glb` (21 models) | This project, `art/boiler_house.py` | Original. Made in Blender from the script |
 | `src/assets/models/fittings.glb` (10 valves and other fittings) | This project, `art/fittings.py` | Original. Made in Blender from the script |
 | `src/assets/models/electrical-room.glb` (18 models) | This project, `art/electrical_room.py` | Original. Made in Blender from the script |
-| `src/assets/models/pump-room.glb` (6 models) | This project, `art/pump_room.py` | Original. Made in Blender from the script |
-| `src/assets/models/turbine-hall.glb` (26 models) | This project, `art/turbine_hall.py` | Original. Made in Blender from the script |
+| `src/assets/models/pump-room.glb` (7 models) | This project, `art/pump_room.py` | Original. Made in Blender from the script |
+| `src/assets/models/turbine-hall.glb` (27 models) | This project, `art/turbine_hall.py` | Original. Made in Blender from the script |
 | `src/assets/models/yards.glb` (the yards' machines and lamps, the gate, windows, louvres and downpipes) | This project, `art/yards.py` | Original. Made in Blender from the script |
 | Outside wall sheeting, wood chips, chain link and the yards' labels (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Labels use the device's own sans-serif font |
 | `src/assets/models/zombie.glb` (the body the dead share, with its five animations inside) | This project, `art/zombies` | Original clothes and movements. The body starts from the base mesh, shapes and bone weights of [MakeHuman](https://github.com/makehumancommunity/makehuman) (makehumancommunity, commit `a8bc2d5`), which are CC0 1.0. MakeHuman's sample walks are not CC0 and are not used. Shown in the boiler house visual test only |

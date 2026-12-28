@@ -22,7 +22,9 @@ import { STATION } from './layout.ts';
 import type { Burning } from './light.ts';
 import { CONTROL_ROOM, HALLS, doorRoom, within } from './rooms.ts';
 import { type Left, type Place, WINDOWS, couldShow, deckHides, inSight } from './sight.ts';
+import { createSigns } from './show-signs.ts';
 import { createSteam } from './steam.ts';
+import type { Readings } from '../sim/plant.ts';
 import type { Walker } from './walker.ts';
 import { buildYards } from './yards.ts';
 import { buildZombies } from './zombies.ts';
@@ -42,10 +44,10 @@ export interface NewLook {
   door(door: Doorway): { shape: BufferGeometry; paint: Material } | undefined;
   /** True if something left from the plain look could be in view from where the player stands. */
   couldShow(box: Box3, kind: Left): boolean;
+  /** Shows what the plant reads: the steam, the smoke, the machines and the town's lights. */
+  watch(now: Readings): void;
   /** True if a door has something in sight on one side of it. */
   doorSeen(door: number): boolean;
-  /** Blows steam from the safety valves, by how far they have lifted: 0 is shut and 1 is wide open. */
-  lift(lifted: number): void;
   /** How many puffs of steam are in the air. */
   puffs(): number;
   /** Leaves out the parts of the halls that are off the screen, and rooms past windows that are. */
@@ -72,11 +74,12 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))), surroundings(renderer), STATION.EMERGENCY_LAMPS.map(lightFrom));
   const control = buildControlRoom(lamps);
   const kit = await loadKit();
+  const signs = createSigns(lamps);
   const [boiler, pump, electrical, turbine] = await Promise.all([
-    buildHall('boiler', boilerHouse, boilerModels, kit, lamps),
-    buildHall('pump', pumpRoom, pumpModels, kit, lamps),
-    buildHall('electrical', electricalRoom, electricalModels, kit, lamps),
-    buildHall('turbine', turbineHall, turbineModels, kit, lamps),
+    buildHall('boiler', boilerHouse, boilerModels, kit, lamps, signs.motion),
+    buildHall('pump', pumpRoom, pumpModels, kit, lamps, signs.motion),
+    buildHall('electrical', electricalRoom, electricalModels, kit, lamps, signs.motion),
+    buildHall('turbine', turbineHall, turbineModels, kit, lamps, signs.motion),
   ]);
   const halls = { boiler, pump, electrical, turbine };
   // After the rooms, so that a lamp is shared with a room before a yard.
@@ -86,7 +89,7 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside]), yards.group, yards.tall];
   scene.add(lamps.group, ...parts, dead.group);
   const steam = createSteam(lamps);
-  scene.add(steam.group);
+  scene.add(steam.group, signs.group);
   const wheel = Object.values(halls).find((hall) => hall.wheel)?.wheel;
   const handwheel = Object.values(halls).find((hall) => hall.handwheel)?.handwheel;
   const drainWheels = Object.values(halls).flatMap((hall) => hall.drainWheels);
@@ -108,10 +111,10 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
   const windows = WINDOWS.map((w) => ({ hole: w, box: new Box3(new Vector3(w.minX, w.bottom, w.minZ), new Vector3(w.maxX, w.top, w.maxZ)) }));
   const eye = { x: 0, y: 0, z: 0 };
   return {
-    parts: [...parts, dead.group, steam.group],
+    parts: [...parts, dead.group, steam.group, signs.group],
     show(on, zombies, crowd) {
       dead.crowd(crowd);
-      for (const group of [lamps.group, ...parts, steam.group]) group.visible = on;
+      for (const group of [lamps.group, ...parts, steam.group, signs.group]) group.visible = on;
       walking = on && zombies;
       dead.group.visible = walking;
     },
@@ -122,6 +125,7 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       Object.assign(eye, { x: walker.x, y: walker.y + player.eyeHeight, z: walker.z });
       const recast = walking && dead.move(seconds, walker);
       steam.update(seconds, seen);
+      signs.update(seconds, seen, eye);
       const among = lamps.serving(boiler.room);
       dead.shade(among);
       lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred || recast);
@@ -137,7 +141,10 @@ export async function createNewLook(scene: Scene, occluders: readonly Rect[], re
       const room = doorRoom(door);
       return room === 'control' ? control.door(door) : room && halls[room].door(door);
     },
-    lift: (lifted) => steam.lift(lifted),
+    watch(now) {
+      steam.lift(now.safetyValves);
+      signs.watch(now);
+    },
     puffs: () => steam.count(),
     couldShow: (box, kind) => couldShow(seen, box, kind),
     doorSeen: (door) => leafSeen(seen, eye, door, shut),
