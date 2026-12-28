@@ -21,14 +21,13 @@ import type { Rect } from './collision.ts';
 import type { Lamps, Room } from './lamps.ts';
 import { STATION } from './layout.ts';
 import { CONTROL_ROOM, doorstep } from './rooms.ts';
+import { SKIN, ahead, skinOver } from './skin.ts';
 import { annunciator, ceilingTiles, chart, clockFace, dials, floorTiles, paintedSteel, wallPaint } from './textures.ts';
 
-const { CELL, DECKS, DECK_THICKNESS, DOORS, EQUIPMENT, SOLIDS, WALL_HEIGHT } = STATION;
+const { CELL, DECKS, DECK_THICKNESS, DOORS, EQUIPMENT, SOLIDS } = STATION;
 const floor = room.floor;
 const ceiling = floor + room.ceiling;
 const area = CONTROL_ROOM;
-// How far a new surface stands proud of the old one under it.
-const SKIN = 0.006;
 // The yaw that turns something facing south to face each way.
 const TURN: Record<string, number> = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 };
 
@@ -39,6 +38,15 @@ function box(minX: number, maxX: number, minY: number, maxY: number, minZ: numbe
   const parts = (metres: number) => Math.max(1, Math.round(metres));
   const [w, h, d] = [maxX - minX, maxY - minY, maxZ - minZ];
   return new BoxGeometry(w, h, d, parts(w), parts(h), parts(d)).translate((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+}
+
+/** Takes away the underside of a box. */
+function bottomless(shape: BoxGeometry): BoxGeometry {
+  const under = shape.groups[3]!;
+  const index = Array.from(shape.index!.array);
+  index.splice(under.start, under.count);
+  shape.setIndex(index);
+  return shape;
 }
 
 /** Lays a texture by where each corner is, so it runs on across separate boxes. */
@@ -80,7 +88,7 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
   // Matte surfaces get the cheap kind of lighting; only shiny ones pay for more.
   const matte = (settings: MeshLambertMaterialParameters) => lamps.paint(new MeshLambertMaterial(settings), lit);
   const paint = {
-    wall: matte({ map: wallPaint(room.ceiling) }),
+    wall: matte({ map: wallPaint(room.ceiling), ...ahead(1) }),
     floor: material({ map: floorTiles(), roughness: 0.42 }),
     ceiling: matte({ map: ceilingTiles() }),
     cabinet: matte({ map: paintedSteel('#6d7d73', 61) }),
@@ -103,15 +111,12 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
   // Walls: the part of each wall that shows inside the room, so that doorways
   // and windows stay open.
   for (const wall of SOLIDS.filter((s) => s.kind === 'wall' || s.kind === 'box')) {
-    const skin = box(
-      Math.max(area.minX, wall.minX - SKIN),
-      Math.min(area.maxX, wall.maxX + SKIN),
-      Math.max(floor, wall.bottom ?? 0),
-      Math.min(ceiling, wall.top ?? WALL_HEIGHT),
-      Math.max(area.minZ, wall.minZ - SKIN),
-      Math.min(area.maxZ, wall.maxZ + SKIN),
-    );
-    if (skin) add(paint.wall, lay(skin, 2, room.ceiling, floor));
+    const over = skinOver(wall, area);
+    const skin = box(over.minX, over.maxX, over.bottom, over.top, over.minZ, over.maxZ);
+    if (!skin) continue;
+    // The roof of the safe room is a ceiling from below, so tiles go there in place of paint.
+    if (wall.kind === 'box') add(paint.ceiling, lay(box(over.minX, over.maxX, over.bottom, over.bottom + SKIN / 2, over.minZ, over.maxZ)!, 1.2, 1.2));
+    add(paint.wall, lay(wall.kind === 'box' ? bottomless(skin) : skin, 2, room.ceiling, floor));
   }
   for (const deck of DECKS.filter((d) => d.top === floor)) {
     const skin = box(
