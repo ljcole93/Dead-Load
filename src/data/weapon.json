@@ -1,82 +1,130 @@
 {
-  "about": "The shotgun in the player's hands, as it is seen. Metres and degrees, as the player sees it: x to the right, y up, z towards the player. place is where the gun is held: the point above its trigger, from the eyes, and how it is turned (pitch, yaw, roll). It has its own field of view, so that the player's setting never stretches it.",
+  "about": "The shotgun in the player's hands, as it is seen. Metres, seconds, kilograms and degrees, as the player sees it: x to the right, y up, z towards the player. place is where the gun is held: the point above its trigger, from the eyes, and how it is turned (pitch, yaw, roll). It has its own field of view, so that the player's setting never stretches it. A pose is a move and turn from that hold: x, y, z, pitch, yaw, roll. Every number is for the look of it, and none touches the aim.",
   "fieldOfView": 55,
-  "place": [0.12, -0.136, -0.37, 2.5, 4.5, 0],
+  "rate": 240,
+  "place": [0.085, -0.122, -0.335, 1.5, 3.5, 0],
+  "weight": {
+    "about": "How the gun follows where the hands want it: a spring of this many swings a second, times two pi, and how much it is damped.",
+    "stiffness": 19,
+    "damping": 0.8
+  },
+  "recoil": {
+    "about": "A shot gives the gun a blow of impulse newton seconds, straight back: about what a 12 gauge load of buckshot gives a 3.4 kg gun. The gun, with what of the arms goes with it, weighs mass and sits on the shoulder's spring. The shoulder's push comes rise metres under the bore, so it also turns the muzzle up about pivot, the butt, against the spring of the hands and arms. side is how far off the middle it can come, which twists the gun. spread is how much one shot differs from another, as a share.",
+    "impulse": 15.2,
+    "mass": 4.4,
+    "shoulder": { "stiffness": 22, "damping": 0.62 },
+    "pivot": [0, -0.07, 0.34],
+    "rise": 0.135,
+    "inertia": 0.62,
+    "muzzle": { "stiffness": 11.5, "damping": 0.52 },
+    "side": 0.035,
+    "twistInertia": 0.3,
+    "twist": { "stiffness": 16, "damping": 0.55 },
+    "spread": 0.08
+  },
+  "camera": {
+    "about": "The head's jump with a shot, only ever seen: aiming never changes. strength 1 is as made and 0 none, for the whole of it. kick is radians a second for each newton second the shoulder takes, and the spring brings it back.",
+    "strength": 1,
+    "kick": 0.047,
+    "roll": 0.012,
+    "stiffness": 9,
+    "damping": 0.72
+  },
+  "pump": {
+    "about": "The left arm works it. After a shot it starts at from, is pulled back for back seconds into its stop, waits, and is pushed forward for forward seconds. travel is how far the fore-end goes. tugs are what the pull's start, back stop and forward stop give the gun, in metres a second back and radians a second muzzle up. pose is how the gun is turned meanwhile, to let the port be seen.",
+    "from": 0.27,
+    "back": 0.135,
+    "wait": 0.04,
+    "forward": 0.125,
+    "travel": 0.095,
+    "tugs": { "pull": [0.18, 0.1], "back": [0.55, 0.35], "shut": [-0.75, -0.5] },
+    "pose": [-0.012, -0.004, 0.012, 1.5, 6.5, -17]
+  },
+  "eject": {
+    "about": "The empty shell is thrown from port once the pull is at this share of its way, at velocity (from the gun) and spinning (radians a second), and falls.",
+    "at": 0.8,
+    "port": [0.026, 0.017, -0.135],
+    "velocity": [1.45, 1.15, 0.35],
+    "spin": [9, 22, 15],
+    "gravity": 9.8,
+    "seen": 0.55
+  },
+  "load": {
+    "about": "Loading one shell at a time. The gun is held in pose. Each shell takes seconds, more or less by up to spread. The hand starts at pouch (from the eyes, below the view), takes a shell at grab, has it at below, puts its nose to the port at enter, and by pushed has thumbed it up the tube; click is when the catch takes it. All are shares of its time, and the places are where the shell is, from the gun. push is the spring it is pushed against, in newtons, and lever how far that is from where the gun is held.",
+    "pose": [0.035, 0.03, -0.02, 9, 17, -78],
+    "startSeconds": 0.5,
+    "endSeconds": 0.55,
+    "seconds": 0.86,
+    "spread": 0.08,
+    "grab": 0.14,
+    "below": 0.45,
+    "enter": 0.6,
+    "pushed": 0.82,
+    "click": 0.85,
+    "pouch": [-0.17, -0.47, -0.3],
+    "under": [-0.012, -0.095, -0.06],
+    "port": [0, -0.05, -0.108],
+    "seated": [0, -0.022, -0.222],
+    "handTurn": [10, -4, 22],
+    "thumb": 34,
+    "push": 30,
+    "lever": 0.16,
+    "shells": 3
+  },
+  "carry": {
+    "about": "How the gun moves when nothing is done with it. Breathing takes breath seconds. A pace is two steps and stride metres long, and the bob is as given at walkSpeed. lag is how many degrees it trails for each degree a second of turning, and roll how far it leans, neither past most. Faster than sprintSpeed it is carried as sprint.",
+    "breath": 3.9,
+    "rise": 0.0035,
+    "nod": 0.35,
+    "drift": 0.25,
+    "stride": 1.5,
+    "bobUp": 0.009,
+    "bobAcross": 0.008,
+    "bobRoll": 1.3,
+    "walkSpeed": 3,
+    "lag": 0.028,
+    "roll": 0.02,
+    "most": 6,
+    "sprintSpeed": 4,
+    "sprint": [-0.03, -0.045, 0.02, -20, 27, -14],
+    "lowered": [0.05, -0.27, 0.07, -38, 18, -22]
+  },
+  "arms": {
+    "about": "Each arm bends at an elbow between a forearm and an upper arm, this long. The shoulders are from the eyes, and the elbows are pushed towards out. gives is how much of the gun's way back each shoulder goes. The wrists are where each glove starts, from the gun.",
+    "fore": 0.29,
+    "upper": 0.33,
+    "wristLeft": [-0.05, -0.064, -0.325],
+    "wristRight": [0.04, -0.046, 0.106],
+    "thumb": [-0.046, -0.05, -0.345],
+    "tip": [-0.028, 0.007, -0.43],
+    "left": { "shoulder": [-0.12, -0.27, -0.17], "out": [-0.35, -1, 0.1], "gives": 0.35 },
+    "right": { "shoulder": [0.23, -0.25, 0.07], "out": [0.6, -1, 0.1], "gives": 0.8 }
+  },
+  "moves": {
+    "about": "How long raising, a rest and a shot with its pump last, in the order ?weapon plays them.",
+    "raise": 0.6,
+    "hold": 1.6,
+    "fire": 1.05
+  },
   "shot": {
     "about": "What a shot throws out. The flash is soft, uneven and gone in flashSeconds, turned and sized afresh each time. Its light falls on the gun, the hands and whatever is near for lightSeconds. A thin smoke then drifts off and is gone after smokeSeconds. Strengths are how bright, sizes metres.",
+    "about2": "In the dark it is far brighter: the dark numbers are added as the place gets darker than litPlace, for the light on the room, its reach, the light on the hands, and how much larger and whiter the fireball is.",
+    "litPlace": 0.8,
+    "darkLight": 17,
+    "reach": 9,
+    "darkReach": 10,
+    "darkLightOnHands": 2.2,
+    "darkGrowth": 1.25,
+    "darkBounce": 2.6,
+    "glow": 0.7,
     "flashSeconds": 0.055,
     "flashLength": 1.62,
     "flashWidth": 0.27,
-    "lightSeconds": 0.09,
+    "lightSeconds": 0.075,
     "light": 1.8,
     "lightOnHands": 0.5,
     "smokeSeconds": 0.98,
     "smokePuffs": 5,
     "smoke": 0.55
-  },
-  "moves": {
-    "about": "Each movement lasts seconds. at is how far through it a key is, from 0 to 1. gun and hand are moved and turned from where they are held: x, y, z, pitch, yaw, roll. armL and armR turn the forearms about the wrists. ease is how it goes on to the next key: out snaps off and slows, in runs into a stop, and without one it starts and ends gently. pump is how far back it is. The hand rides on the pump, so it needs no key to stay on it. shell is the one in that hand and spent the one thrown out: they are only seen while a key names them in show, until the next key. What a key leaves out is nought. Every movement but raise starts where one it follows ends.",
-    "raise": {
-      "seconds": 0.55,
-      "keys": [
-        { "at": 0, "gun": [0.04, -0.26, 0.06, -38, 18, -22] },
-        { "at": 0.75, "gun": [0, 0.006, -0.008, 2, -0.6, 1] },
-        { "at": 1 }
-      ]
-    },
-    "hold": {
-      "seconds": 3.2,
-      "keys": [
-        { "at": 0 },
-        { "at": 0.3, "gun": [0.001, -0.004, 0, -0.35, 0.2, 0] },
-        { "at": 0.65, "gun": [-0.001, 0.0015, 0.001, 0.25, -0.15, 0.3] },
-        { "at": 1 }
-      ]
-    },
-    "fire": {
-      "seconds": 1.1,
-      "keys": [
-        { "at": 0, "ease": "out" },
-        { "at": 0.045, "gun": [0.006, 0.018, 0.080, 14, 2.2, 6], "armR": [8, 5, 0], "armL": [5, -3, 0], "ease": "out" },
-        { "at": 0.082, "gun": [0.010, 0.026, 0.095, 18, 3, 8], "armR": [13, 9, 0], "armL": [12, -7, 0] },
-        { "at": 0.245, "gun": [-0.002, -0.005, 0.002, -1.8, -0.4, -1.5], "armR": [-2, -1, 0], "armL": [-2.5, 1, 0] },
-        { "at": 0.345, "gun": [0, 0.001, 0.003, 0.4, 0, 0.3] },
-        { "at": 0.382, "gun": [0, 0, 0.004, 0.4, 0, -1] },
-        { "at": 0.5, "gun": [-0.012, -0.006, 0.020, -2.2, 1.8, -11], "armL": [11, -7, 0], "armR": [2, 1, 0], "pump": 0.1, "ease": "out", "show": ["spent"] },
-        { "at": 0.60, "gun": [-0.012, -0.008, 0.030, -2.8, 1.8, -12], "armL": [13, -8, 0], "armR": [4, 2, 0], "pump": 0.1, "spent": [0.030, 0.028, 0.012, 15, 25, 40], "ease": "linear", "show": ["spent"] },
-        { "at": 0.69, "gun": [-0.011, -0.006, 0.022, -2, 1.7, -11], "armL": [11, -7, 0], "pump": 0.1, "spent": [0.135, 0.085, 0.050, 80, 120, 170], "ease": "linear", "show": ["spent"] },
-        { "at": 0.76, "gun": [-0.010, -0.005, 0.020, -1.5, 1.5, -10], "armL": [10, -6, 0], "pump": 0.1, "spent": [0.235, 0.065, 0.075, 150, 190, 280], "ease": "in", "show": ["spent"] },
-        { "at": 0.845, "gun": [0, 0, 0.002, 0, 0.3, -2], "spent": [0.34, -0.03, 0.10, 210, 250, 360], "ease": "out" },
-        { "at": 0.885, "gun": [0.002, 0.002, -0.016, 1.6, -0.2, 2], "armL": [-3, 2, 0], "armR": [-2, 0, 0] },
-        { "at": 1 }
-      ]
-    },
-    "loadStart": {
-      "seconds": 0.4,
-      "keys": [
-        { "at": 0 },
-        { "at": 0.55, "gun": [-0.045, 0.030, -0.050, 13, 9, -42], "hand": [-0.040, -0.080, 0.110, 25, 0, 0] },
-        { "at": 1, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.090, -0.230, 0.200, 40, 10, 10] }
-      ]
-    },
-    "loadShell": {
-      "seconds": 0.65,
-      "keys": [
-        { "at": 0, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.090, -0.230, 0.200, 40, 10, 10], "show": ["shell"] },
-        { "at": 0.42, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.018, -0.055, 0.268, 45, 0, -20], "show": ["shell"] },
-        { "at": 0.60, "gun": [-0.050, 0.043, -0.063, 15.5, 10, -47], "hand": [-0.006, -0.027, 0.262, 45, 0, -15], "shell": [0, 0.012, -0.012], "show": ["shell"] },
-        { "at": 0.72, "gun": [-0.050, 0.040, -0.065, 13.5, 10, -48], "hand": [-0.012, -0.035, 0.235, 45, 0, -15], "shell": [0, 0.026, -0.040] },
-        { "at": 1, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.090, -0.230, 0.200, 40, 10, 10] }
-      ]
-    },
-    "loadEnd": {
-      "seconds": 0.4,
-      "keys": [
-        { "at": 0, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.090, -0.230, 0.200, 40, 10, 10] },
-        { "at": 0.5, "gun": [-0.028, 0.020, -0.030, 7, 5, -24], "hand": [-0.040, -0.080, 0.075, 25, 0, 0] },
-        { "at": 0.85, "gun": [0.001, -0.002, -0.004, -0.5, -0.4, 1.5] },
-        { "at": 1 }
-      ]
-    }
   }
 }

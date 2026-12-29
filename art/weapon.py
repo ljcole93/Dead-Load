@@ -10,7 +10,7 @@
 #
 # Everything is in the game's own directions, in metres, as the player sees it:
 # x to the right, y up, -z out past the muzzle. Nought is just above the trigger.
-# Each part hangs on one bone, which the game moves as src/data/weapon.json says.
+# Each part hangs on one bone, which the game moves (src/world/weapon-motion.ts).
 import json
 import math
 import os
@@ -35,18 +35,35 @@ PICTURES = os.path.join(ROOT, 'src/assets/textures')
 SIZE = 1024
 HAND_TRIANGLES = 660
 
-# Each bone: its parent and the point it turns about.
+# Each bone: its parent and the point it turns about. Those without a parent are
+# put where they belong by the game, each picture, from where the eyes are.
 BORE, TUBE = 0.020, -0.012
 GRIP = (0.0, TUBE, -0.395)  # the middle of the forend, where the left hand is
+WRIST_L, WRIST_R = (-0.050, TUBE - 0.052, -0.325), (0.040, -0.046, 0.106)
+THUMB = (-0.046, TUBE - 0.038, -0.345)  # where the left thumb leaves the palm
+with open(os.path.join(ROOT, 'src/data/weapon.json')) as f:
+    ARMS = json.load(f)['arms']
+FORE, UPPER = ARMS['fore'], ARMS['upper']
+
+
+def moved(point, x=0.0, y=0.0, z=0.0):
+    return (point[0] + x, point[1] + y, point[2] + z)
+
+
+# What the game places whole is built well away from the rest, so that it casts no
+# painted shadow on it. Each arm is built straight, and the game bends it.
+AWAY_L, AWAY_R = moved(WRIST_L, y=-0.3), moved(WRIST_R, y=-0.3)
 BONES = {
     'gun': (None, (0.0, 0.0, 0.0)),
     'pump': ('gun', GRIP),
-    'hand': ('pump', GRIP),
-    'shell': ('hand', (-0.008, TUBE + 0.030, -0.415)),
-    'spent': ('gun', (0.022, 0.012, -0.135)),
-    # The forearms turn about the wrists, so that the elbows can give.
-    'armL': ('hand', (-0.050, TUBE - 0.052, -0.325)),
-    'armR': ('gun', (0.040, -0.046, 0.106)),
+    'hand': (None, WRIST_L),
+    'thumb': ('hand', THUMB),
+    'shell': (None, (0.0, -0.9, 0.0)),
+    'spent': (None, (0.0, -0.9, -0.2)),
+    'foreL': (None, AWAY_L),
+    'upperL': (None, moved(AWAY_L, z=FORE)),
+    'foreR': (None, AWAY_R),
+    'upperR': (None, moved(AWAY_R, z=FORE)),
 }
 NAMES = list(BONES)
 
@@ -60,9 +77,10 @@ class Part:
         # can also say how near it is to a glove's seam or to a crease.
         self.pieces = []
 
-    def add(self, bm, material, bone='gun', worth=1.0):
+    def add(self, bm, material, bone='gun', worth=1.0, thumb=None):
+        """thumb, if given, is the thumb's joints: what lies along them turns with the thumb."""
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        self.pieces.append((bm, material, bone, worth))
+        self.pieces.append((bm, material, bone, worth, thumb))
 
 
 def loft(rings, caps=True):
@@ -132,6 +150,9 @@ def gun(part):
     # The loading port's lips, underneath.
     for x in (-0.011, 0.011):
         part.add(box((x - 0.003, -0.040, -0.195), (x + 0.003, -0.035, -0.095)), DARK)
+    # Between them the dark mouth of the action, and the plate that lifts a shell.
+    part.add(box((-0.0085, -0.0368, -0.192), (0.0085, -0.0355, -0.098)), DARK)
+    part.add(box((-0.0060, -0.0378, -0.180), (0.0060, -0.0366, -0.128)), STEEL)
     # Barrel, with a crown at the muzzle and a flat rib along the top to sight by.
     part.add(turned([(-0.215, 0.0165), (-0.255, 0.0165), (-0.262, 0.0128), (-0.690, 0.0118), (-0.692, 0.0138), (-0.712, 0.0138), (-0.715, 0.0100), (-0.690, 0.0095)], BORE), STEEL)
     part.add(box((-0.0045, BORE + 0.0115, -0.700), (0.0045, BORE + 0.0165, -0.222)), DARK)
@@ -235,23 +256,23 @@ def around(axis, degrees, out, z):
 def left_hand(part, body):
     """Cups the forend from below: the palm to the left, four fingers up the far side, the thumb up the near one."""
     axis = (0.0, TUBE - 0.001)
-    wrist = (-0.050, TUBE - 0.052, -0.325)
+    wrist = WRIST_L
     paths, radii = {}, {}
     # The forefinger is the furthest forward.
     for k, z, far, thick in ((5, -0.372, 36, 0.0093), (4, -0.394, 46, 0.0105), (3, -0.416, 40, 0.0108), (2, -0.437, 24, 0.0104)):
         paths[k] = [around(axis, 234, 0.0405, z + 0.004), around(axis, 280, 0.0365, z), around(axis, 332, 0.0355, z - 0.002), around(axis, far, 0.0340, z - 0.003)]
         radii[k] = [thick * 1.18, thick * 1.05, thick * 0.96, thick * 0.86]
-    paths[1] = [(-0.046, TUBE - 0.038, -0.345), around(axis, 196, 0.043, -0.374), around(axis, 164, 0.0355, -0.400), around(axis, 146, 0.0335, -0.430)]
+    paths[1] = [THUMB, around(axis, 196, 0.043, -0.374), around(axis, 164, 0.0355, -0.400), around(axis, 146, 0.0335, -0.430)]
     radii[1] = [0.0170, 0.0140, 0.0118, 0.0100]
     made = hand(body, 'L', wrist, paths, radii, {k: axis for k in FINGERS}, HAND_TRIANGLES)
-    part.add(made, LEATHER, 'hand', worth=1.5)
-    arm(part, wrist, (-0.135, -0.150, -0.200), (-0.290, -0.330, -0.020), 'armL', 'hand')
+    part.add(made, LEATHER, 'hand', worth=1.5, thumb=paths[1])
+    arm(part, 'L')
 
 
 def right_hand(part, body):
     """Round the wrist of the stock: the palm on its right, three fingers under it, one on the trigger."""
     axis = (0.0, -0.022)
-    wrist = (0.040, -0.046, 0.106)
+    wrist = WRIST_R
     paths, radii, axes = {}, {}, {1: axis, 2: axis}
     for k, z, y, thick in ((3, 0.022, -0.000, 0.0104), (4, 0.042, -0.008, 0.0103), (5, 0.062, -0.017, 0.0092)):
         low = (axis[0], y - 0.020)
@@ -266,35 +287,34 @@ def right_hand(part, body):
     radii[1] = [0.0170, 0.0142, 0.0118, 0.0100]
     made = hand(body, 'R', wrist, paths, radii, axes, HAND_TRIANGLES)
     part.add(made, LEATHER, 'gun', worth=1.5)
-    arm(part, wrist, (0.100, -0.110, 0.210), (0.190, -0.215, 0.360), 'armR', 'gun')
+    arm(part, 'R')
 
 
-def arm(part, wrist, mid, elbow, bone, hand):
-    """The glove's short gauntlet, then the jacket's cuff and sleeve, creased."""
-    random.seed(7 if bone == 'armR' else 11)
-    points = [Vector(wrist), Vector(mid), Vector(elbow)]
+def arm(part, side):
+    """The glove's short gauntlet, the jacket's cuff and forearm, and past the elbow the upper arm, creased."""
+    random.seed(7 if side == 'R' else 11)
+    away = BONES['fore' + side][1]
+    elbow = BONES['upper' + side][1]
 
-    def along(t):
-        a, b, c = points
-        return a * (1 - t) ** 2 + (b * 2 - (a + c) / 2) * 2 * t * (1 - t) + c * t * t
-
-    def ring(t, radius, n=12, crease=0.0):
-        at = along(t)
-        way = (along(min(1, t + 0.02)) - along(max(0, t - 0.02))).normalized()
-        side = way.cross(Vector((0, 1, 0))).normalized()
-        up = side.cross(way)
+    def ring(start, long, t, radius, n=12, crease=0.0):
+        at = Vector(moved(start, z=long * t))
         out = []
         for i in range(n):
             a = 2 * math.pi * i / n
-            r = radius * (1 + crease * (noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, t * 14 + len(bone)))) * 1.6 + 0.5 * math.sin(t * 52 + a * 2)))
-            out.append(at + (side * math.cos(a) + up * math.sin(a) * 0.9) * r)
+            r = radius * (1 + crease * (noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, t * 9 + long * 40 + ord(side)))) * 1.6 + 0.5 * math.sin(t * 34 + a * 2)))
+            out.append(at + Vector((math.cos(a), math.sin(a) * 0.9, 0)) * r)
         return out
 
+    def sleeve(start, long, shape, n=12):
+        return loft([ring(start, long, t, r, n, c) for t, r, c in shape])
+
     # From inside the hand, out into the flare of the gauntlet.
-    part.add(loft([ring(t, r, 10) for t, r in ((-0.045, 0.0285), (0.01, 0.0345), (0.08, 0.0345), (0.14, 0.0335))]), CUFF, hand, worth=1.3)
+    part.add(loft([ring(away, FORE, t, r, 10) for t, r in ((-0.070, 0.0285), (0.015, 0.0345), (0.125, 0.0345), (0.22, 0.0335))]), CUFF, 'fore' + side, worth=1.3)
     # The cuff: a band that is stitched and buttoned, stood off the glove.
-    part.add(loft([ring(t, r) for t, r in ((0.115, 0.0320), (0.125, 0.0380), (0.215, 0.0405), (0.225, 0.0375))]), BAND, bone, worth=1.1)
-    part.add(loft([ring(t, r, crease=c) for t, r, c in ((0.215, 0.0380, 0), (0.27, 0.0470, 0.03), (0.33, 0.0455, 0.04), (0.40, 0.0530, 0.045), (0.58, 0.0570, 0.04), (0.84, 0.0620, 0.03), (1.0, 0.0640, 0.02))]), JACKET, bone, worth=0.7)
+    part.add(sleeve(away, FORE, ((0.18, 0.0320, 0), (0.20, 0.0380, 0), (0.34, 0.0405, 0), (0.36, 0.0375, 0))), BAND, 'fore' + side, worth=1.1)
+    # The forearm, round at the elbow so that the two halves stay shut however they bend.
+    part.add(sleeve(away, FORE, ((0.34, 0.0380, 0), (0.42, 0.0460, 0.03), (0.55, 0.0455, 0.04), (0.72, 0.0525, 0.045), (0.92, 0.0550, 0.035), (1.04, 0.0520, 0.02), (1.14, 0.0330, 0))), JACKET, 'fore' + side, worth=0.7)
+    part.add(sleeve(elbow, UPPER, ((-0.12, 0.0330, 0), (-0.04, 0.0535, 0.02), (0.12, 0.0580, 0.04), (0.40, 0.0600, 0.045), (0.72, 0.0660, 0.035), (1.0, 0.0700, 0.02)), 10), JACKET, 'upper' + side, worth=0.45)
 
 
 def shell(part, bone, at):
@@ -308,19 +328,32 @@ def shell(part, bone, at):
     part.add(along([(0.012, 0.0095), (-0.028, 0.0095), (-0.034, 0.0062)]), HULL, bone, worth=1.4)
 
 
+def near(point, path):
+    """How far a point is from a line through others."""
+    least = 1.0
+    for a, b in zip(path, path[1:]):
+        a, b = Vector(a), Vector(b)
+        t = max(0.0, min(1.0, (point - a).dot(b - a) / (b - a).length_squared))
+        least = min(least, (point - a - (b - a) * t).length)
+    return least
+
+
 def joined(part):
     """All the pieces as one mesh, with what each corner is and hangs on."""
     bm = bmesh.new()
     material = bm.faces.layers.int.new('material')
     bone = bm.faces.layers.int.new('bone')
     worth = bm.faces.layers.float.new('worth')
+    hung = bm.verts.layers.int.new('hung')
     seam = bm.verts.layers.float.new('seam')
     crease = bm.verts.layers.float.new('crease')
-    for piece, what, on, value in part.pieces:
+    for piece, what, on, value, thumb in part.pieces:
         to = {}
         marks = [piece.verts.layers.float.get(name) for name in ('seam', 'crease')]
         for v in piece.verts:
             to[v] = bm.verts.new(v.co)
+            if thumb and near(v.co, thumb[1:]) < 0.017:
+                to[v][hung] = NAMES.index('thumb') + 1
             for mine, theirs in zip((seam, crease), marks):
                 if theirs is not None:
                     to[v][mine] = v[theirs]
@@ -368,6 +401,9 @@ def corners(thing):
     flat = np.array([p.normal for p in mesh.polygons])
     what = np.array([d.value for d in mesh.attributes['material'].data])
     bone = np.array([d.value for d in mesh.attributes['bone'].data])
+    # Which bone each corner of each face hangs on: its face's, or the thumb.
+    hung = np.array([d.value for d in mesh.attributes['hung'].data])
+    bones = np.where(hung[faces] > 0, hung[faces] - 1, bone[:, None])
     # Round where the surface bends gently, sharp where it turns a corner.
     touching = [[] for _ in points]
     for f, face in enumerate(faces):
@@ -380,7 +416,7 @@ def corners(thing):
             near = [g for g in touching[i] if flat[g] @ flat[f] > math.cos(math.radians(80 if soft else 48))]
             n = flat[near].sum(0)
             normals[f, c] = n / np.linalg.norm(n)
-    return points, faces, uv, flat, normals, what, bone
+    return points, faces, uv, flat, normals, what, bones
 
 
 def rasterize(size, uv, faces):
@@ -467,7 +503,7 @@ def edges(points, faces, flat):
 
 def paint(thing):
     """The picture, its bumps, and how rough and how metallic each place is."""
-    points, faces, uv, flat, normals, what, bone = corners(thing)
+    points, faces, uv, flat, normals, what, _ = corners(thing)
     which, share = rasterize(SIZE, uv, faces)
     open_ = shade(points, faces, flat, 256, uv)
     open_ = np.asarray(Image.fromarray((open_ * 255).astype(np.uint8)).resize((SIZE, SIZE), Image.BICUBIC)) / 255
@@ -626,7 +662,7 @@ def stitch(points, faces, uv, what, which, share, color, height):
         side = band & ((where[:, :, 0] < 0) == left)
         p = where[side]
         # Along the arm, from the wrist.
-        wrist = np.array((-0.050, TUBE - 0.052, -0.325) if left else (0.040, -0.046, 0.106))
+        wrist = np.array(AWAY_L if left else AWAY_R)
         far = np.linalg.norm(p - wrist, axis=1)
         low, high = np.percentile(far, 2), np.percentile(far, 98)
         round_ = np.arctan2(p[:, 1] - p[:, 1].mean(), p[:, 0] - p[:, 0].mean())
@@ -643,10 +679,10 @@ def write(thing, pictures):
     index = []
     for f, face in enumerate(faces):
         for c, i in enumerate(face):
-            key = (int(i), *np.round(uv[f, c], 5), *np.round(normals[f, c], 3), int(bone[f]))
+            key = (int(i), *np.round(uv[f, c], 5), *np.round(normals[f, c], 3), int(bone[f, c]))
             if key not in keys:
                 keys[key] = len(keys)
-                src.append((points[i], normals[f, c], uv[f, c], bone[f]))
+                src.append((points[i], normals[f, c], uv[f, c], bone[f, c]))
             index.append(keys[key])
     blob, views, accessors = bytearray(), [], []
 
@@ -703,7 +739,7 @@ def write(thing, pictures):
         'extensionsUsed': ['KHR_mesh_quantization'],
         'extensionsRequired': ['KHR_mesh_quantization'],
         'scene': 0,
-        'scenes': [{'nodes': [0, len(NAMES)]}],
+        'scenes': [{'nodes': [*(i for i, name in enumerate(NAMES) if not BONES[name][0]), len(NAMES)]}],
         'nodes': nodes,
         'meshes': [{'name': 'weapon', 'primitives': [{'attributes': at, 'indices': indices, 'material': 0}]}],
         'skins': [{'joints': list(range(len(NAMES))), 'inverseBindMatrices': inverse, 'skeleton': 0}],

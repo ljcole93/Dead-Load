@@ -35,8 +35,11 @@ export interface StationScene {
   parts: Object3D[];
   /** on is false to keep it all hidden, as while it is made ready. crowd is true to bring twenty of the dead instead of a few. */
   show(on: boolean, zombies: boolean, crowd: boolean): void;
-  /** stirred is true while something that casts a shadow, such as a door, is moving. */
-  update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
+  /**
+   * stirred is true while something that casts a shadow, such as a door, is
+   * moving. Returns how far a shot jolts the view, if the gun is out.
+   */
+  update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): { pitch: number; yaw: number; roll: number } | undefined;
   /** Turns the wheels of the hand valve and the steam isolation valve to these angles. */
   turnWheels(feedwater: number, isolation: number): void;
   /** Turns the boiler drain's wheel to this angle. */
@@ -136,7 +139,7 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
       const among = lamps.serving(boiler.room);
       dead.shade(among);
       lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred || recast);
-      weapon?.update(walker, seconds);
+      return weapon?.update(walker, seconds);
     },
     turnWheels(feedwater, isolation) {
       if (wheel) wheel.rotation.z = feedwater;

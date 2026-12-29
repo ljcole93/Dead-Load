@@ -59,15 +59,17 @@ function cloud(): CanvasTexture {
   return new CanvasTexture(board);
 }
 
-const SHEETS = 4;
+// Four of flame, and a wide glow that is only seen in the dark.
+const SHEETS = 5;
 
 export interface Shot {
   mesh: Mesh;
   /**
    * muzzle and along are where the barrel ends and which way it points, from the
-   * eyes. place is how brightly the place is lit, for the smoke.
+   * eyes. place is how brightly the place is lit, for the smoke, and dark how
+   * far it is from lit, from 0 to 1, for the fireball.
    */
-  update(age: number | undefined, shot: number, muzzle: Vector3, along: Vector3, place: number, eyes: Matrix4): void;
+  update(age: number | undefined, shot: number, muzzle: Vector3, along: Vector3, place: number, dark: number, eyes: Matrix4): void;
 }
 
 /**
@@ -130,7 +132,7 @@ export function buildShot(upClose: (shader: WebGLProgramParametersWithUniforms) 
 
   return {
     mesh,
-    update(age, shot, muzzle, along, place, eyes) {
+    update(age, shot, muzzle, along, place, dark, eyes) {
       mesh.visible = age !== undefined && age < SHOT.smokeSeconds + 0.1;
       if (!mesh.visible) return;
       mesh.matrixWorld.copy(eyes);
@@ -138,17 +140,25 @@ export function buildShot(upClose: (shader: WebGLProgramParametersWithUniforms) 
       const next = chances(shot);
       const flash = flashAt(t);
       // Longer than wide, along the barrel: a white heart, then dull orange tongues.
-      for (let i = 0; i < SHEETS; i++) {
-        const reach = SHOT.flashLength * (0.65 + next() * 0.7) * [0.28, 1, 0.7, 0.55][i]!;
-        const broad = SHOT.flashWidth * (0.7 + next() * 0.6) * [0.55, 1, 0.6, 0.5][i]!;
+      const grown = 1 + SHOT.darkGrowth * dark;
+      for (let i = 0; i < SHEETS - 1; i++) {
+        const reach = grown * SHOT.flashLength * (0.65 + next() * 0.7) * [0.28, 1, 0.7, 0.55][i]!;
+        const broad = grown * SHOT.flashWidth * (0.7 + next() * 0.6) * [0.55, 1, 0.6, 0.5][i]!;
         // The tongues splay a little off the line of the barrel.
         long.set(along.x + (next() - 0.5) * 0.5 * (i > 1 ? 1 : 0.15), along.y + (next() - 0.5) * 0.5 * (i > 1 ? 1 : 0.15), along.z).normalize();
         middle.copy(muzzle).addScaledVector(long, reach * 0.3);
         wide.crossVectors(long, middle).normalize().multiplyScalar(broad / 2);
         long.multiplyScalar(reach / 2);
-        const [red, green, blue] = i === 0 ? [1.7, 1.55, 1.3] : [1.05, 0.6, 0.22];
+        // In the dark the heart burns white, and the tongues pale.
+        const [red, green, blue] = i === 0 ? [1.7 + 1.6 * dark, 1.55 + 1.6 * dark, 1.3 + 1.5 * dark] : [1.05 + 0.5 * dark, 0.6 + 0.45 * dark, 0.22 + 0.3 * dark];
         sheet(i, next() * Math.PI * 2, red! * flash, green! * flash, blue! * flash, 0);
       }
+      // The glare round it, square on to the eyes.
+      middle.copy(muzzle).addScaledVector(along, 0.1);
+      long.set(SHOT.flashWidth * 1.5, 0, 0);
+      wide.set(0, SHOT.flashWidth * 1.5, 0);
+      const glare = SHOT.glow * dark * flash;
+      sheet(SHEETS - 1, next() * Math.PI * 2, glare, glare * 0.82, glare * 0.55, 0);
       // Smoke leaves the muzzle fast, slows, rises and spreads.
       for (let i = 0; i < SHOT.smokePuffs; i++) {
         const born = 0.02 + i * 0.022;

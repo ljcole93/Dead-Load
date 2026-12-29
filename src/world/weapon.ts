@@ -7,8 +7,6 @@
 import {
   Bone,
   Color,
-  Euler,
-  Matrix4,
   type Mesh,
   type Object3D,
   PointLight,
@@ -31,14 +29,18 @@ import data from '../data/weapon.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Lamps } from './lamps.ts';
 import type { Walker } from './walker.ts';
-import { held, playing, seconds as lasts } from './weapon-pose.ts';
+import { elbow, playing, shoulder } from './weapon-motion.ts';
 import { buildShot, lightAt } from './weapon-shot.ts';
 
 export interface Weapon {
   meshes: Mesh[];
   /** The light a shot throws on whatever is near. It is dark between shots. */
   light: Object3D;
-  update(walker: Walker, seconds: number): void;
+  /**
+   * Returns how far the head is jolted from where the player looks, in radians.
+   * Only the view takes it: the aim never does.
+   */
+  update(walker: Walker, seconds: number): { pitch: number; yaw: number; roll: number };
 }
 
 const RADIANS = Math.PI / 180;
@@ -81,11 +83,13 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
   // Where a shot's light comes from, as seen, and how bright it is.
   const shotAt = { value: new Vector3() };
   const shotLight = { value: 0 };
+  // What the room throws back of it, which lights the sides turned to the eyes.
+  const shotBack = { value: 0 };
   paint.onBeforeCompile = (shader) => {
     upClose(shader);
-    Object.assign(shader.uniforms, { around: { value: around }, live, shotAt, shotLight });
+    Object.assign(shader.uniforms, { around: { value: around }, live, shotAt, shotLight, shotBack });
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 around[6];\nuniform float live;\nuniform vec3 shotAt;\nuniform float shotLight;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 around[6];\nuniform float live;\nuniform vec3 shotAt;\nuniform float shotLight;\nuniform float shotBack;')
       // The light that a shot throws round about starts further back than the muzzle, so it is left out here.
       .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace('( NUM_POINT_LIGHTS > 0 )', '( NUM_POINT_LIGHTS < 0 )'))
       .replace('#include <lights_fragment_maps>', 'vec3 noFill = irradiance;\n#include <lights_fragment_maps>\nirradiance = noFill;')
@@ -97,7 +101,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
         vec3 facing = inverseTransformDirection(normal, viewMatrix);
         vec3 weigh = facing * facing;
         vec3 fill = weigh.x * around[facing.x > 0.0 ? 0 : 1] + weigh.y * around[facing.y > 0.0 ? 2 : 3] + weigh.z * around[facing.z > 0.0 ? 4 : 5];
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * fill;
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * (fill + vec3(1.0, 0.76, 0.52) * shotBack);
         if (shotLight > 0.0) {
           vec3 toShot = shotAt - geometryPosition;
           IncidentLight fired;
@@ -120,70 +124,93 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
     if (!found) throw new Error(`The weapon has no ${name}`);
     return found;
   };
-  const bones = { gun: bone('gun'), pump: bone('pump'), hand: bone('hand'), shell: bone('shell'), spent: bone('spent'), armL: bone('armL'), armR: bone('armR') };
-  const rest = new Map<Bone, Vector3>(Object.values(bones).map((b) => [b, b.position.clone()]));
+  const names = ['gun', 'pump', 'hand', 'thumb', 'shell', 'spent', 'foreL', 'upperL', 'foreR', 'upperR'] as const;
+  const bones = Object.fromEntries(names.map((name) => [name, bone(name)])) as Record<(typeof names)[number], Bone>;
+  // Those with no parent hang from the file's own root, which is moved with the eyes.
+  const root = bones.gun.parent!;
+  root.matrixAutoUpdate = false;
+  const pumpRest = bones.pump.position.clone();
 
   const blast = buildShot(upClose);
-  const light = new PointLight(FLASH_COLOR, 0, 9, 1);
-  const [muzzle, along] = [new Vector3(), new Vector3()];
-  const toEyes = new Matrix4();
+  const light = new PointLight(FLASH_COLOR, 0, data.shot.reach, 1);
+  const [muzzle, along, way] = [new Vector3(), new Vector3(), new Vector3()];
+  const straight = new Vector3(0, 0, 1);
+  const thumbAxis = new Vector3(1, 0, 0);
+  const outwards = { left: new Vector3(...(data.arms.left.out as [number, number, number])), right: new Vector3(...(data.arms.right.out as [number, number, number])) };
 
-  const turned = new Euler(0, 0, 0, 'YXZ');
-  const set = (which: Bone, moved: number[], shown = true) => {
-    which.position.copy(rest.get(which)!).add({ x: moved[0] ?? 0, y: moved[1] ?? 0, z: moved[2] ?? 0 } as Vector3);
-    which.rotation.copy(turned.set((moved[3] ?? 0) * RADIANS, (moved[4] ?? 0) * RADIANS, (moved[5] ?? 0) * RADIANS));
-    which.scale.setScalar(shown ? 1 : 0);
-  };
   const show = playing(asked);
   const eyes = new Bone();
   eyes.rotation.order = 'YXZ';
-  let time = 0;
-  /** Which shot this is, so that no two look the same, and how long ago the one before was. */
-  let shot = 0;
-  let before: number | undefined;
+  /** The last shot drawn, how long ago it was when first drawn, and how long it has been drawn for. */
+  let drawn = 0;
+  let late = 0;
+
+  /** Turns one half of an arm to run from one point to another. */
+  const lay = (part: Bone, from: Vector3, to: Vector3) => {
+    part.position.copy(from);
+    part.quaternion.setFromUnitVectors(straight, way.copy(to).sub(from).normalize());
+  };
 
   return {
     meshes: [mesh, blast.mesh],
     light,
     update(walker, seconds) {
-      time += seconds;
-      const { move, share } = show(time);
-      const now = held(move, share);
-      set(bones.gun, now.gun.map((v, i) => v + data.place[i]!));
-      set(bones.pump, [0, 0, now.pump]);
-      set(bones.hand, now.hand);
-      set(bones.shell, now.shell, now.show.shell);
-      set(bones.spent, now.spent, now.show.spent);
-      for (const arm of ['armL', 'armR'] as const) bones[arm].rotation.copy(turned.set(now[arm][0]! * RADIANS, now[arm][1]! * RADIANS, now[arm][2]! * RADIANS));
-      const age = move === 'fire' ? share * lasts('fire') : undefined;
-      if (age !== undefined && (before === undefined || age < before)) shot++;
-      before = age;
+      const now = show(seconds, walker);
+      bones.gun.position.copy(now.gun);
+      bones.gun.quaternion.copy(now.gunTurn);
+      bones.pump.position.copy(pumpRest);
+      bones.pump.position.z += now.pump;
+      bones.hand.position.copy(now.hand);
+      bones.hand.quaternion.copy(now.handTurn);
+      bones.thumb.quaternion.setFromAxisAngle(thumbAxis, -now.thumb * data.load.thumb * RADIANS);
+      for (const [part, at, turned, seen] of [
+        [bones.shell, now.shell, now.shellTurn, now.shellSeen],
+        [bones.spent, now.spent, now.spentTurn, now.spentSeen],
+      ] as const) {
+        part.position.copy(at);
+        part.quaternion.copy(turned);
+        part.scale.setScalar(seen ? 1 : 0);
+      }
+      for (const [side, wrist, fore, upper] of [
+        ['left', now.hand, bones.foreL, bones.upperL],
+        ['right', now.rightWrist, bones.foreR, bones.upperR],
+      ] as const) {
+        const top = shoulder(side, now.back);
+        const bend = elbow(top, wrist, outwards[side]);
+        lay(fore, wrist, bend);
+        lay(upper, bend, top);
+      }
       eyes.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
-      eyes.rotation.set(walker.pitch, walker.yaw, 0);
+      eyes.rotation.set(walker.pitch + now.camera.x, walker.yaw + now.camera.y, now.camera.z);
       eyes.updateMatrix();
       mesh.matrixWorld.copy(eyes.matrix);
-      // The bones hang from the file's own root, so that is moved with the eyes.
-      bones.gun.parent!.matrixAutoUpdate = false;
-      bones.gun.parent!.matrix.copy(eyes.matrix);
-      bones.gun.parent!.updateMatrixWorld(true);
+      root.matrix.copy(eyes.matrix);
+      root.updateMatrixWorld(true);
       mesh.bindMatrixInverse.copy(mesh.matrixWorld).invert();
       // The muzzle and the barrel's line, from the eyes.
-      toEyes.copy(eyes.matrix).invert().multiply(bones.gun.matrixWorld);
-      muzzle.copy(MUZZLE).applyMatrix4(toEyes);
-      along.set(0, 0, -1).transformDirection(toEyes);
+      muzzle.copy(MUZZLE).applyQuaternion(now.gunTurn).add(now.gun);
+      along.set(0, 0, -1).applyQuaternion(now.gunTurn);
+      // The first picture of a shot shows it at its brightest, however late it comes.
+      if (now.shot !== drawn) [drawn, late] = [now.shot, asked.includes(':') ? 0 : now.age];
+      const age = now.shot > 0 ? now.age - late : undefined;
       const bright = age === undefined ? 0 : lightAt(age);
+      live.value = lamps.probe(eyes.position, around);
+      const place = around.reduce((sum, c) => sum + c.r + c.g + c.b, 0) / 18 + live.value * lamps.power.value;
+      /** 0 in a lit room and 1 in the dark, where a flash is far more than the eye has. */
+      const dark = Math.min(1, Math.max(0, 1 - place / data.shot.litPlace));
       // Held close behind the muzzle, so that a wall at arm's length is in front of it.
       light.position.set(muzzle.x * 0.5, muzzle.y * 0.5, -0.15).applyMatrix4(eyes.matrix);
-      light.intensity = data.shot.light * bright;
-      shotLight.value = data.shot.lightOnHands * bright;
+      light.intensity = (data.shot.light + data.shot.darkLight * dark) * bright;
+      light.distance = data.shot.reach + data.shot.darkReach * dark;
+      shotLight.value = (data.shot.lightOnHands + data.shot.darkLightOnHands * dark) * bright;
+      shotBack.value = data.shot.darkBounce * dark * bright;
       // Seen with the weapon's own field of view, but lit in the eyes' own space.
       shotAt.value.copy(muzzle).addScaledVector(along, 0.05);
       shotAt.value.y += 0.05;
-      live.value = lamps.probe(eyes.position, around);
       // Its shine comes from the place too, so there is none in the dark.
-      const place = around.reduce((sum, c) => sum + c.r + c.g + c.b, 0) / 18 + live.value * lamps.power.value;
       paint.envMapIntensity = look.reflections * Math.min(1.5, place * 1.4);
-      blast.update(age, shot, muzzle, along, place, eyes.matrix);
+      blast.update(age, now.shot, muzzle, along, place, dark, eyes.matrix);
+      return { pitch: now.camera.x, yaw: now.camera.y, roll: now.camera.z };
     },
   };
 }
