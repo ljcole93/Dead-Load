@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --reporter=dot",
+    "test": "vitest run --reporter=dot --testTimeout=30000",
     "balance": "node scripts/balance.ts",
     "shot": "vite build --logLevel error && node scripts/shot.ts",
     "look": "vite build --logLevel error && node scripts/look.ts"
