@@ -1,0 +1,693 @@
+# Builds what the player holds: an invented pump shotgun, the gloved hands on it
+# and the cuffs of a work jacket, with the one picture that paints all of it.
+#
+#   python art/weapon.py
+#
+# Needs Blender's own Python package (pip install bpy==5.3.1), numpy and pillow.
+# It takes about a minute. The game never runs this. The design is invented: no
+# real maker's shape, name or marks.
+#
+# Everything is in the game's own directions, in metres, as the player sees it:
+# x to the right, y up, -z out past the muzzle. Nought is just above the trigger.
+# Each part hangs on one bone, which the game moves as src/data/weapon.json says.
+import json
+import math
+import os
+import random
+import struct
+
+import bpy
+import bmesh
+import numpy as np
+from mathutils import Matrix, Vector, noise
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL = os.path.join(ROOT, 'src/assets/models/weapon.glb')
+PICTURES = os.path.join(ROOT, 'src/assets/textures')
+SIZE = 1024
+
+# Each bone: its parent and the point it turns about.
+BORE, TUBE = 0.020, -0.012
+GRIP = (0.0, TUBE, -0.395)  # the middle of the forend, where the left hand is
+BONES = {
+    'gun': (None, (0.0, 0.0, 0.0)),
+    'pump': ('gun', GRIP),
+    'hand': ('pump', GRIP),
+    'shell': ('hand', (-0.008, TUBE + 0.030, -0.415)),
+    'spent': ('gun', (0.022, 0.012, -0.135)),
+}
+NAMES = list(BONES)
+
+# What each surface is made of.
+STEEL, DARK, WOOD, TAPE, LEATHER, CANVAS, JACKET, BAND, BRASS, HULL = range(10)
+
+
+class Part:
+    def __init__(self):
+        self.pieces = []  # (bmesh, material, bone, how much of the picture it is worth)
+
+    def add(self, bm, material, bone='gun', worth=1.0):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        self.pieces.append((bm, material, bone, worth))
+
+
+def loft(rings, caps=True):
+    """A skin over rings of points, all with as many as each other."""
+    bm = bmesh.new()
+    made = [[bm.verts.new(p) for p in ring] for ring in rings]
+    for a, b in zip(made, made[1:]):
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    if caps:
+        bm.faces.new(made[0][::-1])
+        bm.faces.new(made[-1])
+    return bm
+
+
+def oval(at, wide, tall, n, along='z', square=2.0, turn=0.0):
+    """A ring about a point, square 2 for an ellipse and more for a rounded box."""
+    out = []
+    for i in range(n):
+        a = 2 * math.pi * i / n + turn
+        c, s = math.cos(a), math.sin(a)
+        u = math.copysign(abs(c) ** (2 / square), c) * wide
+        v = math.copysign(abs(s) ** (2 / square), s) * tall
+        out.append(Vector(at) + (Vector((u, v, 0)) if along == 'z' else Vector((u, 0, v))))
+    return out
+
+
+def tube(z_from, z_to, radius, y, n=12, x=0.0):
+    return loft([oval((x, y, z), radius, radius, n) for z in (z_from, z_to)])
+
+
+def turned(profile, y, n=12):
+    """A round thing along the bore: (z, radius) pairs."""
+    return loft([oval((0, y, z), r, r, n) for z, r in profile])
+
+
+def slab(outline, half, chamfer=0.004):
+    """A side view, as (z, y) points, given a width, with its long edges taken off."""
+    middle = Vector((0, sum(y for _, y in outline) / len(outline), sum(z for z, _ in outline) / len(outline)))
+    rings = []
+    for x, inset in ((-half, chamfer), (-half + chamfer, 0), (half - chamfer, 0), (half, chamfer)):
+        ring = []
+        for z, y in outline:
+            p = Vector((x, y, z))
+            to = Vector((0, middle.y - y, middle.z - z))
+            ring.append(p + to.normalized() * inset * 1.2)
+        rings.append(ring)
+    return loft(rings)
+
+
+def gun(part):
+    # The receiver: flat sides, a long chamfered back and a rounded top.
+    part.add(slab([(-0.005, -0.024), (-0.015, 0.024), (-0.050, 0.036), (-0.205, 0.038), (-0.222, 0.030), (-0.222, -0.028), (-0.200, -0.036), (-0.030, -0.036)], 0.0195, 0.006), STEEL)
+    # A raised side plate with two pins through it, and the port the spent shells leave by.
+    part.add(slab([(-0.040, -0.022), (-0.052, 0.002), (-0.195, 0.002), (-0.205, -0.022)], 0.0215, 0.0015), STEEL)
+    part.add(slab([(-0.085, 0.008), (-0.090, 0.028), (-0.175, 0.028), (-0.180, 0.008)], 0.0207, 0.001), DARK)
+    for z, y in ((-0.052, -0.016), (-0.180, -0.016)):
+        part.add(loft([[Vector((x, y + math.cos(a) * 0.0055, z + math.sin(a) * 0.0055)) for a in (i * math.pi / 4 for i in range(8))] for x in (-0.0235, 0.0235)]), DARK)
+    # The loading port's lips, underneath.
+    for x in (-0.011, 0.011):
+        part.add(box((x - 0.003, -0.040, -0.195), (x + 0.003, -0.035, -0.095)), DARK)
+    # Barrel, with a crown at the muzzle and a flat rib along the top to sight by.
+    part.add(turned([(-0.215, 0.0165), (-0.255, 0.0165), (-0.262, 0.0128), (-0.690, 0.0118), (-0.692, 0.0138), (-0.712, 0.0138), (-0.715, 0.0100), (-0.690, 0.0095)], BORE), STEEL)
+    part.add(box((-0.0045, BORE + 0.0115, -0.700), (0.0045, BORE + 0.0165, -0.222)), DARK)
+    for i in range(9):
+        z = -0.27 - i * 0.048
+        part.add(box((-0.0052, BORE + 0.0150, z - 0.006), (0.0052, BORE + 0.0178, z)), DARK)
+    # The bead: a pale stud on a little block.
+    part.add(box((-0.004, BORE + 0.012, -0.704), (0.004, BORE + 0.022, -0.688)), DARK)
+    part.add(turned([(-0.700, 0.001), (-0.698, 0.0042), (-0.693, 0.0042), (-0.691, 0.001)], BORE + 0.0245, 8), BRASS)
+    # The tube the shells wait in, its knurled cap, and the band that ties it to the barrel.
+    part.add(turned([(-0.215, 0.0128), (-0.610, 0.0128)], TUBE), STEEL)
+    part.add(turned([(-0.608, 0.0150), (-0.616, 0.0162), (-0.632, 0.0162), (-0.640, 0.0120), (-0.644, 0.006)], TUBE, 16), DARK)
+    for y in (BORE, TUBE):
+        part.add(loft([oval((0, y, z), 0.0158, 0.0158, 12) for z in (-0.566, -0.590)]), DARK)
+    part.add(box((-0.007, TUBE + 0.006, -0.590), (0.007, BORE - 0.006, -0.566)), DARK)
+    # A sling loop under the band.
+    part.add(loop((0, TUBE - 0.022, -0.578), 0.010, 0.0022), STEEL)
+    # Trigger guard and trigger.
+    path = [(-0.040, -0.035), (-0.042, -0.055), (-0.052, -0.068), (-0.085, -0.070), (-0.102, -0.062), (-0.112, -0.036)]
+    part.add(loft([[Vector((x, y + dy, z)) for x, dy in ((-0.0055, -0.0022), (0.0055, -0.0022), (0.0055, 0.0022), (-0.0055, 0.0022))] for z, y in path]), DARK)
+    part.add(loft([[Vector((x, y, z + dz)) for x, dz in ((-0.0028, -0.003), (0.0028, -0.003), (0.0028, 0.003), (-0.0028, 0.003))] for z, y in ((-0.072, -0.036), (-0.068, -0.048), (-0.072, -0.058))]), STEEL)
+    # The stock: narrow at the wrist, where the hand is, then deeper to the butt.
+    stock = [(-0.012, -0.004, 0.0185, 0.0290, 2.6), (0.020, -0.012, 0.0170, 0.0235, 2.2), (0.060, -0.025, 0.0160, 0.0215, 2.0), (0.100, -0.040, 0.0172, 0.0240, 2.1), (0.160, -0.055, 0.0190, 0.0360, 2.4), (0.240, -0.068, 0.0205, 0.0480, 2.8), (0.330, -0.078, 0.0210, 0.0560, 2.8)]
+    part.add(loft([oval((0, y, z), w, h, 16, square=q) for z, y, w, h, q in stock]), WOOD, worth=0.8)
+    part.add(loft([oval((0, -0.078 - (z - 0.33) * 0.1, z), 0.0222, 0.0575, 16, square=2.8) for z in (0.328, 0.346)]), DARK, worth=0.4)
+    # Cloth tape wound round the wrist, by somebody who meant to keep hold of it.
+    part.add(loft([oval((0, -0.028 - (z - 0.07) * 0.4, z), 0.0176 + d, 0.0232 + d, 16) for z, d in ((0.062, 0.0), (0.066, 0.001), (0.094, 0.001), (0.098, 0.0))], caps=False), TAPE)
+
+
+def forend(part):
+    # A deep wooden grip with grooves turned in it, on two thin bars that work the action.
+    profile = [(-0.322, 0.0185), (-0.326, 0.0238), (-0.334, 0.0252)]
+    for i in range(6):
+        z = -0.346 - i * 0.018
+        profile += [(z + 0.005, 0.0262), (z, 0.0228), (z - 0.005, 0.0262)]
+    profile += [(-0.458, 0.0256), (-0.468, 0.0238), (-0.472, 0.0180)]
+    part.add(loft([oval((0, TUBE - 0.001, z), r * 1.02, r * 0.98, 18, square=2.3) for z, r in profile]), WOOD, 'pump')
+    part.add(loft([oval((0, TUBE, z), 0.0182, 0.0182, 14) for z in (-0.470, -0.482)]), DARK, 'pump')
+    for x in (-0.0135, 0.0135):
+        part.add(box((x - 0.0022, TUBE - 0.004, -0.330), (x + 0.0022, TUBE + 0.008, -0.205)), DARK, 'pump')
+
+
+def box(low, high):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    size = Vector(high) - Vector(low)
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((Vector(high) + Vector(low)) / 2) @ Matrix.Diagonal((*size, 1)), verts=bm.verts)
+    return bm
+
+
+def loop(at, radius, thick):
+    rings = []
+    for i in range(10):
+        a = 2 * math.pi * i / 10
+        middle = Vector(at) + Vector((0, math.sin(a), math.cos(a))) * radius
+        out = Vector((0, math.sin(a), math.cos(a)))
+        rings.append([middle + (out * math.cos(b) + Vector((1, 0, 0)) * math.sin(b)) * thick for b in (j * math.pi / 2 for j in range(4))])
+    rings.append(rings[0])
+    return loft(rings, caps=False)
+
+
+def blob(chains, triangles):
+    """One soft solid from chains of (point, radius), as a gloved hand is."""
+    bm = bmesh.new()
+
+    def ball(at, radius):
+        made = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=radius)
+        bmesh.ops.translate(bm, vec=at, verts=made['verts'])
+
+    for chain in chains:
+        for (a, r), (b, s) in zip(chain, chain[1:]):
+            a, b = Vector(a), Vector(b)
+            steps = max(2, int((b - a).length / (min(r, s) * 0.45)) + 1)
+            for i in range(steps + 1):
+                t = i / steps
+                ball(a.lerp(b, t), r + (s - r) * t)
+    mesh = bpy.data.meshes.new('blob')
+    bm.to_mesh(mesh)
+    bm.free()
+    thing = bpy.data.objects.new('blob', mesh)
+    bpy.context.collection.objects.link(thing)
+    bpy.context.view_layer.objects.active = thing
+
+    def apply(kind, **settings):
+        m = thing.modifiers.new(kind, kind)
+        for k, v in settings.items():
+            setattr(m, k, v)
+        bpy.ops.object.modifier_apply(modifier=m.name)
+
+    apply('REMESH', mode='VOXEL', voxel_size=0.0022)
+    apply('SMOOTH', factor=0.6, iterations=4)
+    now = sum(len(p.vertices) - 2 for p in thing.data.polygons)
+    apply('DECIMATE', ratio=triangles / now, use_collapse_triangulate=True)
+    out = bmesh.new()
+    out.from_mesh(thing.data)
+    bpy.data.objects.remove(thing)
+    return out
+
+
+def around(axis, degrees, out, z):
+    """A point beside a bar that runs along z: 0 degrees to its right, 90 above."""
+    a = math.radians(degrees)
+    return (axis[0] + math.cos(a) * out, axis[1] + math.sin(a) * out, z)
+
+
+def left_hand(part):
+    """Cups the forend from below: the palm to the left, four fingers up the far side, the thumb up the near one."""
+    axis = (0.0, TUBE - 0.001)
+    wrist = (-0.050, TUBE - 0.052, -0.325)
+    chains = [
+        # The heel and palm.
+        [(wrist, 0.026), (around(axis, 228, 0.040, -0.368), 0.021), (around(axis, 252, 0.038, -0.392), 0.017)],
+        [(wrist, 0.024), (around(axis, 232, 0.040, -0.420), 0.015)],
+    ]
+    for i, (z, far, thick) in enumerate(((-0.372, 36, 0.0105), (-0.394, 44, 0.0108), (-0.416, 38, 0.0104), (-0.437, 22, 0.0092))):
+        start = around(axis, 222, 0.040, z + 0.012)
+        chains.append([(start, thick * 1.35), (around(axis, 268, 0.0355, z), thick * 1.12), (around(axis, 318, 0.0352, z - 0.001), thick), (around(axis, far - 25, 0.0350, z - 0.002), thick * 0.96), (around(axis, far, 0.0330, z - 0.003), thick * 0.86)])
+    chains.append([(wrist, 0.022), (around(axis, 196, 0.042, -0.372), 0.0155), (around(axis, 166, 0.0360, -0.398), 0.0122), (around(axis, 146, 0.0335, -0.428), 0.0100)])
+    part.add(blob(chains, 680), LEATHER, 'hand', worth=1.5)
+    arm(part, wrist, (-0.135, -0.150, -0.200), (-0.290, -0.330, -0.020), 'hand')
+
+
+def right_hand(part):
+    """Round the wrist of the stock: the palm on its right, three fingers under it, one on the trigger."""
+    axis = (0.0, -0.022)
+    wrist = (0.040, -0.046, 0.106)
+    chains = [
+        [(wrist, 0.026), ((0.028, -0.018, 0.062), 0.020), ((0.025, -0.024, 0.026), 0.018)],
+        [(wrist, 0.024), ((0.022, -0.052, 0.050), 0.018)],
+    ]
+    for z, y, thick in ((0.022, -0.000, 0.0102), (0.042, -0.008, 0.0103), (0.062, -0.017, 0.0094)):
+        low = (axis[0], y - 0.020)
+        chains.append([((0.028, y - 0.010, z + 0.010), thick * 1.3), (around(low, 312, 0.031, z), thick * 1.1), (around(low, 262, 0.0285, z - 0.003), thick), (around(low, 205, 0.0285, z - 0.006), thick * 0.92), (around(low, 170, 0.0280, z - 0.006), thick * 0.82)])
+    # The trigger finger, along the side of the guard and in at the front of it.
+    chains.append([((0.026, -0.012, 0.028), 0.0125), ((0.026, -0.030, -0.012), 0.0108), ((0.019, -0.046, -0.050), 0.0096), ((0.006, -0.049, -0.064), 0.0086)])
+    # The thumb, over the top and down the near side.
+    chains.append([(wrist, 0.022), ((0.014, 0.006, 0.060), 0.0150), ((-0.008, 0.012, 0.034), 0.0120), ((-0.022, 0.004, 0.008), 0.0100)])
+    part.add(blob(chains, 680), LEATHER, 'gun', worth=1.5)
+    arm(part, wrist, (0.100, -0.110, 0.210), (0.190, -0.215, 0.360), 'gun')
+
+
+def arm(part, wrist, mid, elbow, bone):
+    """The glove's short gauntlet, then the jacket's cuff and sleeve, creased."""
+    random.seed(7 if bone == 'gun' else 11)
+    points = [Vector(wrist), Vector(mid), Vector(elbow)]
+
+    def along(t):
+        a, b, c = points
+        return a * (1 - t) ** 2 + (b * 2 - (a + c) / 2) * 2 * t * (1 - t) + c * t * t
+
+    def ring(t, radius, n=16, crease=0.0):
+        at = along(t)
+        way = (along(min(1, t + 0.02)) - along(max(0, t - 0.02))).normalized()
+        side = way.cross(Vector((0, 1, 0))).normalized()
+        up = side.cross(way)
+        out = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            r = radius * (1 + crease * (noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, t * 14 + len(bone)))) * 1.6 + 0.5 * math.sin(t * 52 + a * 2)))
+            out.append(at + (side * math.cos(a) + up * math.sin(a) * 0.9) * r)
+        return out
+
+    # From inside the hand, out into the flare of the gauntlet.
+    part.add(loft([ring(t, r, 14) for t, r in ((-0.02, 0.0235), (0.05, 0.0270), (0.11, 0.0305), (0.14, 0.0325))]), CANVAS, bone)
+    # The cuff: a band that is stitched and buttoned, stood off the glove.
+    part.add(loft([ring(t, r) for t, r in ((0.115, 0.0320), (0.125, 0.0380), (0.215, 0.0405), (0.225, 0.0375))]), BAND, bone, worth=1.1)
+    part.add(loft([ring(t, r, crease=c) for t, r, c in ((0.215, 0.0380, 0), (0.27, 0.0470, 0.07), (0.33, 0.0455, 0.09), (0.40, 0.0530, 0.10), (0.48, 0.0500, 0.10), (0.58, 0.0570, 0.09), (0.70, 0.0560, 0.09), (0.84, 0.0620, 0.07), (1.0, 0.0640, 0.04))]), JACKET, bone, worth=0.7)
+
+
+def shell(part, bone, at):
+    """One shell: a brass head and a dull green case."""
+    x, y, z = at
+
+    def along(profile):
+        return loft([oval((x, y, z + dz), r, r, 10) for dz, r in profile])
+
+    part.add(along([(0.034, 0.0106), (0.031, 0.0106), (0.031, 0.0098), (0.012, 0.0098)]), BRASS, bone, worth=1.4)
+    part.add(along([(0.012, 0.0095), (-0.028, 0.0095), (-0.034, 0.0062)]), HULL, bone, worth=1.4)
+
+
+def joined(part):
+    """All the pieces as one mesh, with what each corner is and hangs on."""
+    bm = bmesh.new()
+    material = bm.faces.layers.int.new('material')
+    bone = bm.faces.layers.int.new('bone')
+    worth = bm.faces.layers.float.new('worth')
+    for piece, what, on, value in part.pieces:
+        to = {}
+        for v in piece.verts:
+            to[v] = bm.verts.new(v.co)
+        for f in piece.faces:
+            made = bm.faces.new([to[v] for v in f.verts])
+            made[material], made[bone], made[worth] = what, NAMES.index(on), value
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.normal_update()
+    mesh = bpy.data.meshes.new('weapon')
+    bm.to_mesh(mesh)
+    bm.free()
+    thing = bpy.data.objects.new('weapon', mesh)
+    bpy.context.collection.objects.link(thing)
+    return thing
+
+
+def unwrap(thing):
+    """Lays the surface out flat in one square, giving each part as much of it as it is worth."""
+    mesh = thing.data
+    worth = [d.value for d in mesh.attributes['worth'].data]
+    true = [v.co.copy() for v in mesh.vertices]
+    middle = {}
+    # Shrunk or grown about their own middles for the unwrapping, then put back.
+    for p in mesh.polygons:
+        for i in p.vertices:
+            middle[i] = worth[p.index]
+    for i, v in enumerate(mesh.vertices):
+        v.co = v.co * middle[i]
+    bpy.context.view_layer.objects.active = thing
+    thing.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004, area_weight=0.0)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for v, co in zip(mesh.vertices, true):
+        v.co = co
+    mesh.update()
+
+
+def corners(thing):
+    mesh = thing.data
+    points = np.array([v.co for v in mesh.vertices])
+    faces = np.array([p.vertices for p in mesh.polygons])
+    uv = np.array([d.uv for d in mesh.uv_layers[0].data]).reshape(-1, 3, 2)
+    flat = np.array([p.normal for p in mesh.polygons])
+    what = np.array([d.value for d in mesh.attributes['material'].data])
+    bone = np.array([d.value for d in mesh.attributes['bone'].data])
+    # Round where the surface bends gently, sharp where it turns a corner.
+    touching = [[] for _ in points]
+    for f, face in enumerate(faces):
+        for i in face:
+            touching[i].append(f)
+    normals = np.zeros((len(faces), 3, 3))
+    for f, face in enumerate(faces):
+        for c, i in enumerate(face):
+            near = [g for g in touching[i] if flat[g] @ flat[f] > math.cos(math.radians(48))]
+            n = flat[near].sum(0)
+            normals[f, c] = n / np.linalg.norm(n)
+    return points, faces, uv, flat, normals, what, bone
+
+
+def rasterize(size, uv, faces):
+    """For each texel: which triangle it shows, and where in it. Edges are spread a little past themselves."""
+    which = np.full((size, size), -1)
+    share = np.zeros((size, size, 3))
+    best = np.full((size, size), -np.inf)
+    for f in range(len(faces)):
+        t = uv[f] * size - 0.5
+        low = np.floor(t.min(0) - 3).astype(int).clip(0, size - 1)
+        high = np.ceil(t.max(0) + 3).astype(int).clip(0, size - 1)
+        xs, ys = np.meshgrid(np.arange(low[0], high[0] + 1), np.arange(low[1], high[1] + 1))
+        a, b, c = t
+        d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(d) < 1e-9:
+            continue
+        u = ((b[1] - c[1]) * (xs - c[0]) + (c[0] - b[0]) * (ys - c[1])) / d
+        v = ((c[1] - a[1]) * (xs - c[0]) + (a[0] - c[0]) * (ys - c[1])) / d
+        w = 1 - u - v
+        bary = np.stack([u, v, w], -1)
+        # How far inside, in texels. Nought or more is inside, and wins over any spread.
+        heights = [abs(d) / max(1e-9, np.linalg.norm(q - r)) for q, r in ((b, c), (c, a), (a, b))]
+        inside = np.min(bary * np.array(heights), -1)
+        score = np.minimum(inside, 0)
+        take = (score > -3) & (score > best[ys, xs])
+        yy, xx = ys[take], xs[take]
+        best[yy, xx] = score[take]
+        which[yy, xx] = f
+        kept = bary[take].clip(0, None)
+        share[yy, xx] = kept / kept.sum(1)[:, None]
+    return which, share
+
+
+def shade(points, faces, flat, size, uv):
+    """How open each place is to the light, worked out coarsely and stretched over the picture."""
+    tree = BVHTree.FromPolygons([tuple(p) for p in points], [tuple(f) for f in faces])
+    which, share = rasterize(size, uv, faces)
+    out = np.ones((size, size))
+    random.seed(3)
+    rays = []
+    for i in range(24):
+        up = math.sqrt(1 - (i + 0.5) / 24)
+        r = math.sqrt(1 - up * up)
+        rays.append((r * math.cos(2.39996 * i), r * math.sin(2.39996 * i), up))
+    for y, x in zip(*np.nonzero(which >= 0)):
+        f = which[y, x]
+        p = Vector(share[y, x] @ points[faces[f]])
+        n = Vector(flat[f])
+        a = n.orthogonal().normalized()
+        b = n.cross(a)
+        hit = 0.0
+        for u, v, w in rays:
+            found = tree.ray_cast(p + n * 0.0012, a * u + b * v + n * w, 0.05)
+            if found[0] is not None:
+                hit += 1 - found[3] / 0.05
+        out[y, x] = 1 - hit / len(rays)
+    return out
+
+
+def edges(points, faces, flat):
+    """Points along every corner that sticks out, which is where paint wears off."""
+    seen = {}
+    for f, face in enumerate(faces):
+        for i in range(3):
+            key = tuple(sorted((int(face[i]), int(face[(i + 1) % 3]))))
+            seen.setdefault(key, []).append((f, int(face[(i + 2) % 3])))
+    along = []
+    for (a, b), by in seen.items():
+        if len(by) != 2:
+            continue
+        (f, _), (g, other) = by
+        if flat[f] @ flat[g] > math.cos(math.radians(28)):
+            continue
+        if flat[f] @ (points[other] - points[a]) > 0:
+            continue  # a corner that goes in
+        steps = max(1, int(np.linalg.norm(points[b] - points[a]) / 0.0012))
+        along += [points[a] + (points[b] - points[a]) * (i / steps) for i in range(steps + 1)]
+    tree = KDTree(len(along))
+    for i, p in enumerate(along):
+        tree.insert(p, i)
+    tree.balance()
+    return tree
+
+
+def paint(thing):
+    """The picture, its bumps, and how rough and how metallic each place is."""
+    points, faces, uv, flat, normals, what, bone = corners(thing)
+    which, share = rasterize(SIZE, uv, faces)
+    open_ = shade(points, faces, flat, 256, uv)
+    open_ = np.asarray(Image.fromarray((open_ * 255).astype(np.uint8)).resize((SIZE, SIZE), Image.BICUBIC)) / 255
+    worn = edges(points, faces, flat)
+    color = np.zeros((SIZE, SIZE, 3))
+    height = np.zeros((SIZE, SIZE))
+    rough = np.ones((SIZE, SIZE))
+    metal = np.zeros((SIZE, SIZE))
+
+    def n(p, scale, seed=0.0):
+        return noise.noise(Vector((p[0] * scale[0] + seed, p[1] * scale[1] - seed, p[2] * scale[2] + 2 * seed)))
+
+    def cloud(p, scale, seed=0.0):
+        return n(p, (scale,) * 3, seed) * 0.6 + n(p, (scale * 2.7,) * 3, seed + 5) * 0.3 + n(p, (scale * 7,) * 3, seed + 9) * 0.2
+
+    def mix(a, b, t):
+        t = min(1, max(0, t))
+        return [x + (y - x) * t for x, y in zip(a, b)]
+
+    for y, x in zip(*np.nonzero(which >= 0)):
+        f = which[y, x]
+        p = share[y, x] @ points[faces[f]]
+        m = what[f]
+        _, _, edge = worn.find(p)
+        rub = max(0.0, 1 - edge / 0.0028)
+        speck = n(p, (900, 900, 900))
+        if m in (STEEL, DARK):
+            base = (62, 65, 69) if m == STEEL else (38, 40, 43)
+            # Bluing gone patchy and brown, scratched along the gun, bright on the corners.
+            c = mix(base, (78, 62, 48), (cloud(p, 26, 3) - 0.18) * 2.2)
+            c = mix(c, (30, 32, 35), (cloud(p, 60, 8) - 0.1) * 1.5)
+            scratch = max(0.0, n(p, (700, 700, 35), 2) - 0.42) * 2.5 * max(0.0, cloud(p, 14, 4) + 0.35)
+            c = mix(c, (150, 152, 155), scratch + rub * (0.55 + cloud(p, 90, 1)))
+            c = [v * (1 + speck * 0.10) for v in c]
+            h = speck * 0.00002 - scratch * 0.00012 + cloud(p, 180, 6) * 0.00004
+            r = 0.42 + cloud(p, 40, 2) * 0.25 - rub * 0.12
+            me = 0.85 - max(0.0, cloud(p, 26, 3) - 0.18)
+        elif m == WOOD:
+            # Dark walnut: long grain that wanders, pores, and pale wear where hands go.
+            warp = n(p, (22, 22, 7), 4) * 0.009
+            ring = math.sin((p[0] * 0.55 + p[1] + warp) * 900 + n(p, (60, 60, 12), 1) * 3)
+            streak = n(p, (330, 330, 22), 6)
+            c = mix((58, 36, 22), (96, 63, 38), 0.5 + ring * 0.28 + streak * 0.55)
+            c = mix(c, (34, 22, 15), (cloud(p, 30, 7) - 0.15) * 1.6)
+            c = mix(c, (132, 100, 68), rub * (0.3 + cloud(p, 70, 2)) * 0.8)
+            pore = max(0.0, n(p, (1100, 1100, 160), 3) - 0.3)
+            c = [v * (1 - pore * 0.45) for v in c]
+            h = -pore * 0.00025 + ring * 0.00003
+            r = 0.52 + cloud(p, 45, 5) * 0.2 + pore * 0.3
+            me = 0.0
+        elif m == TAPE:
+            wind = (p[2] * 150 + math.atan2(p[1] + 0.028, p[0]) * 0.32) % 1
+            weave = math.sin(p[0] * 3800) * math.sin(p[2] * 3800)
+            c = mix((70, 70, 64), (44, 43, 39), cloud(p, 55, 1) * 1.5 + 0.4)
+            c = [v * (1 + weave * 0.07 - (0.3 if wind < 0.09 else 0)) for v in c]
+            h = weave * 0.00006 + (0.00035 if wind > 0.09 else -0.0001) + wind * 0.0002
+            r, me = 0.9, 0.0
+        elif m in (LEATHER, CANVAS):
+            # Work gloves: hide where they grip, with darker cloth and stitched seams.
+            grain = n(p, (650, 650, 650), 2)
+            crease = max(0.0, 1 - abs(n(p, (120, 120, 200), 5)) * 7)
+            if m == LEATHER:
+                c = mix((118, 96, 68), (84, 66, 47), cloud(p, 34, 2) * 1.4 + 0.45)
+                c = mix(c, (52, 41, 31), (cloud(p, 17, 9) - 0.05) * 1.8)
+                c = [v * (1 + grain * 0.13 - crease * 0.20) for v in c]
+                h = grain * 0.00010 - crease * 0.00035
+                r = 0.72 + grain * 0.1
+            else:
+                weave = math.sin(p[0] * 2900 + p[1] * 900) * math.sin(p[2] * 2900 - p[1] * 900)
+                c = mix((66, 66, 60), (46, 45, 40), cloud(p, 30, 6) + 0.4)
+                c = [v * (1 + weave * 0.12) for v in c]
+                h = weave * 0.00008
+                r = 0.95
+            me = 0.0
+        elif m in (JACKET, BAND):
+            weave = math.sin((p[0] + p[2]) * 2300) * math.sin((p[1] - p[2]) * 2300)
+            c = mix((58, 68, 66), (40, 47, 47), cloud(p, 16, 3) * 1.6 + 0.45)
+            c = mix(c, (96, 98, 88), (cloud(p, 45, 12) - 0.22) * 1.6 + rub * 0.5)
+            c = mix(c, (38, 32, 24), (cloud(p, 22, 21) - 0.2) * 1.8)
+            c = [v * (1 + weave * 0.09 + speck * 0.05) for v in c]
+            if m == BAND:
+                c = [v * 0.86 for v in c]
+            h = weave * 0.00012 + cloud(p, 55, 4) * 0.0006
+            r, me = 0.95, 0.0
+        elif m == BRASS:
+            c = mix((150, 122, 70), (98, 80, 50), cloud(p, 120, 1) * 1.5 + 0.4)
+            h, r, me = speck * 0.00002, 0.38, 0.9
+        else:
+            rib = math.sin(math.atan2(p[1], p[0]) * 40)
+            c = mix((62, 74, 52), (44, 52, 38), cloud(p, 90, 4) + 0.4)
+            h, r, me = rib * 0.00004, 0.55, 0.0
+        color[y, x] = c
+        height[y, x] = h
+        rough[y, x] = r
+        metal[y, x] = me
+
+    # Stitching: a row of short pale threads round each cuff and down each glove's fingers.
+    stitch(points, faces, uv, what, which, share, color, height)
+    soft = (0.30 + 0.70 * open_.clip(0, 1) ** 1.4)[:, :, None]
+    color = (color * soft).clip(0, 255).astype(np.uint8)
+
+    # The bumps, from how the height changes across the picture, measured in metres.
+    where = np.zeros((SIZE, SIZE, 3))
+    filled = which >= 0
+    where[filled] = np.einsum('ij,ijk->ik', share[filled], points[faces[which[filled]]])
+    bumps = np.zeros((SIZE, SIZE, 3))
+    bumps[:, :, 2] = 1
+    for axis, k in ((1, 0), (0, 1)):
+        rise = np.roll(height, -1, axis) - np.roll(height, 1, axis)
+        run = np.linalg.norm(np.roll(where, -1, axis) - np.roll(where, 1, axis), axis=2)
+        same = (np.roll(which, -1, axis) >= 0) & (np.roll(which, 1, axis) >= 0) & (run < 0.01) & (run > 1e-5)
+        bumps[:, :, k] = -np.where(same, rise / np.maximum(run, 1e-5), 0).clip(-1, 1)
+    bumps /= np.linalg.norm(bumps, axis=2)[:, :, None]
+    bumps[~filled] = (0, 0, 1)
+    pack = np.stack([open_, rough.clip(0.05, 1), metal.clip(0, 1)], -1)
+    return color, ((bumps * 0.5 + 0.5) * 255).astype(np.uint8), (pack * 255).astype(np.uint8)
+
+
+def stitch(points, faces, uv, what, which, share, color, height):
+    """Threads where two kinds of cloth meet and round the edges of the cuffs."""
+    filled = which >= 0
+    where = np.zeros((SIZE, SIZE, 3))
+    where[filled] = np.einsum('ij,ijk->ik', share[filled], points[faces[which[filled]]])
+    band = filled & np.isin(which, np.nonzero(what == BAND)[0])
+    if not band.any():
+        return
+    for left in (True, False):
+        side = band & ((where[:, :, 0] < 0) == left)
+        p = where[side]
+        # Along the arm, from the wrist.
+        wrist = np.array((-0.050, TUBE - 0.052, -0.325) if left else (0.040, -0.046, 0.106))
+        far = np.linalg.norm(p - wrist, axis=1)
+        low, high = np.percentile(far, 2), np.percentile(far, 98)
+        round_ = np.arctan2(p[:, 1] - p[:, 1].mean(), p[:, 0] - p[:, 0].mean())
+        for line in (low + (high - low) * 0.18, low + (high - low) * 0.82):
+            thread = (np.abs(far - line) < 0.0012) & (np.sin(round_ * 34) > -0.35)
+            ys, xs = np.nonzero(side)
+            color[ys[thread], xs[thread]] = (128, 122, 100)
+            height[ys[thread], xs[thread]] += 0.0002
+
+
+def write(thing, pictures):
+    points, faces, uv, flat, normals, what, bone = corners(thing)
+    keys, src = {}, []
+    index = []
+    for f, face in enumerate(faces):
+        for c, i in enumerate(face):
+            key = (int(i), *np.round(uv[f, c], 5), *np.round(normals[f, c], 3), int(bone[f]))
+            if key not in keys:
+                keys[key] = len(keys)
+                src.append((points[i], normals[f, c], uv[f, c], bone[f]))
+            index.append(keys[key])
+    blob, views, accessors = bytearray(), [], []
+
+    def add(a, kind, target=None, norm=False, ends=False, stride=None):
+        while len(blob) % 4:
+            blob.append(0)
+        view = {'buffer': 0, 'byteOffset': len(blob), 'byteLength': a.nbytes}
+        if target:
+            view['target'] = target
+        if stride:
+            view['byteStride'] = stride
+        views.append(view)
+        blob.extend(a.tobytes())
+        q = {'bufferView': len(views) - 1, 'componentType': {'f': 5126, 'B': 5121, 'b': 5120, 'H': 5123}[a.dtype.char], 'count': len(a), 'type': kind}
+        if norm:
+            q['normalized'] = True
+        if ends:
+            q['min'], q['max'] = a.min(0).tolist(), a.max(0).tolist()
+        accessors.append(q)
+        return len(accessors) - 1
+
+    n = len(src)
+    at = {'POSITION': add(np.array([s[0] for s in src], 'f4'), 'VEC3', 34962, ends=True)}
+    normal = np.zeros((n, 4), np.int8)
+    normal[:, :3] = np.round(np.array([s[1] for s in src]) * 127)
+    at['NORMAL'] = add(normal, 'VEC3', 34962, True, stride=4)
+    places = np.array([s[2] for s in src]).clip(0, 1)
+    at['TEXCOORD_0'] = add(np.round(places * 65535).astype(np.uint16), 'VEC2', 34962, True)
+    joints = np.zeros((n, 4), np.uint8)
+    joints[:, 0] = [s[3] for s in src]
+    weights = np.zeros((n, 4), np.uint8)
+    weights[:, 0] = 255
+    at['JOINTS_0'] = add(joints, 'VEC4', 34962)
+    at['WEIGHTS_0'] = add(weights, 'VEC4', 34962, True)
+    indices = add(np.array(index, np.uint16), 'SCALAR', 34963)
+    inverse = np.tile(np.eye(4, dtype='f4'), (len(NAMES), 1, 1))
+    for i, name in enumerate(NAMES):
+        inverse[i, 3, :3] = [-v for v in BONES[name][1]]
+    inverse = add(inverse.reshape(-1, 16), 'MAT4')
+    nodes = []
+    for name in NAMES:
+        parent, pivot = BONES[name]
+        base = BONES[parent][1] if parent else (0, 0, 0)
+        node = {'name': name, 'translation': [a - b for a, b in zip(pivot, base)]}
+        kids = [i for i, other in enumerate(NAMES) if BONES[other][0] == name]
+        if kids:
+            node['children'] = kids
+        nodes.append(node)
+    nodes += [{'name': 'weapon', 'mesh': 0, 'skin': 0}]
+    while len(blob) % 4:
+        blob.append(0)
+    doc = {
+        'asset': {'version': '2.0', 'generator': 'art/weapon.py'},
+        'extensionsUsed': ['KHR_mesh_quantization'],
+        'extensionsRequired': ['KHR_mesh_quantization'],
+        'scene': 0,
+        'scenes': [{'nodes': [0, len(NAMES)]}],
+        'nodes': nodes,
+        'meshes': [{'name': 'weapon', 'primitives': [{'attributes': at, 'indices': indices, 'material': 0}]}],
+        'skins': [{'joints': list(range(len(NAMES))), 'inverseBindMatrices': inverse, 'skeleton': 0}],
+        'materials': [{'name': 'weapon'}],
+        'accessors': accessors,
+        'bufferViews': views,
+        'buffers': [{'byteLength': len(blob)}],
+    }
+    js = json.dumps(doc, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    with open(MODEL, 'wb') as f:
+        f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(blob)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(blob), 0x004E4942) + blob)
+    print(f'{len(faces)} triangles, {n} vertices, {os.path.getsize(MODEL):,} bytes')
+    # The picture is laid out with its first row at the top, as glTF counts.
+    for name, pixels, quality in zip(('weapon', 'weapon-bumps', 'weapon-surface'), pictures, (82, 84, 80)):
+        to = os.path.join(PICTURES, f'{name}.webp')
+        Image.fromarray(pixels).save(to, 'WEBP', quality=quality, method=6)
+        print(f'{name}.webp: {os.path.getsize(to):,} bytes')
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    part = Part()
+    gun(part)
+    forend(part)
+    left_hand(part)
+    right_hand(part)
+    shell(part, 'shell', BONES['shell'][1])
+    shell(part, 'spent', BONES['spent'][1])
+    thing = joined(part)
+    unwrap(thing)
+    write(thing, paint(thing))
+
+
+if __name__ == '__main__':
+    main()

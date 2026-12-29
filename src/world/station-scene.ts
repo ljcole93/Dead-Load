@@ -72,7 +72,8 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
   // as the stored light takes it for a box. The real-time lamps still shade it.
   const slung = STATION.EQUIPMENT.filter((e) => e.name in pumpRoom.hangers);
   const holds = (e: (typeof slung)[number], r: Rect) => r.minX >= e.minX && r.maxX <= e.maxX && r.minZ >= e.minZ && r.maxZ <= e.maxZ && (r.bottom ?? 0) >= e.bottom;
-  const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))), surroundings(renderer), STATION.EMERGENCY_LAMPS.map(lightFrom));
+  const around = surroundings(renderer);
+  const lamps = createLamps(occluders.filter((r) => !slung.some((e) => holds(e, r))), around, STATION.EMERGENCY_LAMPS.map(lightFrom));
   const control = buildControlRoom(lamps);
   const kit = await loadKit();
   const signs = createSigns(lamps);
@@ -86,7 +87,12 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
   // After the rooms, so that a lamp is shared with a room before a yard.
   const yards = await buildYards(kit, lamps);
   const rooms = Object.entries({ control, ...halls }) as [Place, { group: Object3D }][];
-  const dead = await buildZombies(lamps, boiler.room);
+  const query = new URLSearchParams(location.search);
+  const dead = await buildZombies(lamps, boiler.room, query);
+  // Only what asks for the weapon loads any of it.
+  const asked = query.get('weapon');
+  const weapon = asked === null ? undefined : await (await import('./weapon.ts')).buildWeapon(lamps, around, asked);
+  if (weapon) scene.add(...weapon.meshes);
   const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside]), yards.group, yards.tall];
   scene.add(lamps.group, ...parts, dead.group);
   const steam = createSteam(lamps);
@@ -112,7 +118,7 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
   const windows = WINDOWS.map((w) => ({ hole: w, box: new Box3(new Vector3(w.minX, w.bottom, w.minZ), new Vector3(w.maxX, w.top, w.maxZ)) }));
   const eye = { x: 0, y: 0, z: 0 };
   return {
-    parts: [...parts, dead.group, steam.group, signs.group],
+    parts: [...parts, dead.group, steam.group, signs.group, ...(weapon?.meshes ?? [])],
     show(on, zombies, crowd) {
       dead.crowd(crowd);
       for (const group of [lamps.group, ...parts, steam.group, signs.group]) group.visible = on;
@@ -130,6 +136,7 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
       const among = lamps.serving(boiler.room);
       dead.shade(among);
       lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred || recast);
+      weapon?.update(walker, seconds);
     },
     turnWheels(feedwater, isolation) {
       if (wheel) wheel.rotation.z = feedwater;

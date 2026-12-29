@@ -60,6 +60,12 @@ export interface Lamps {
   cast(shapes: BufferGeometry[], room: Room): Group;
   /** True while the real-time lamps are in a room. Nothing outside it needs to cast a shadow. */
   serving(room: Room): boolean;
+  /**
+   * The light at a place from no real-time lamp, on something facing east, west,
+   * up, down, south and north, for what is carried about and can't keep its own.
+   * Returns how far the real-time lamps light the place, from 0 to 1.
+   */
+  probe(at: Point, out: readonly Color[]): number;
   /** Moves the lamps to the player's zone. Call once a frame. */
   follow(at: Point, seconds: number, moving: readonly Point[], stirred: boolean): void;
   /** How brightly the station's lamps burn: 1 as normal, 0 for a blackout. */
@@ -136,9 +142,39 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
     return best;
   }
 
+  /** Six points at one place, one facing each way, to take the stored light there. */
+  const sides = new BufferGeometry()
+    .setAttribute('position', new Float32BufferAttribute(new Float32Array(18), 3))
+    .setAttribute('normal', new Float32BufferAttribute([1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1], 3));
+  /** Where and in which room that light was last taken. */
+  let probed = '';
+
   return {
     group,
     power,
+    probe(at, out) {
+      const found = nearest(at);
+      if (!found) return 0;
+      const { room } = found;
+      // It changes slowly, so a step or so can go by before it is taken again.
+      const key = `${rooms.indexOf(room)},${Math.round(at.x * 3)},${Math.round(at.y * 3)},${Math.round(at.z * 3)}`;
+      if (key !== probed) {
+        probed = key;
+        const points = sides.getAttribute('position');
+        for (let i = 0; i < points.count; i++) points.setXYZ(i, at.x, at.y, at.z);
+        room.store(sides);
+      }
+      const [stored, toward] = [sides.getAttribute('stored'), sides.getAttribute('toward')];
+      const [liveA, liveB] = [room.live[0]!.value, room.live[1]!.value];
+      out.forEach((color, i) => {
+        const lit = (stored.getY(i) + stored.getZ(i) * (1 - liveA) + stored.getW(i) * (1 - liveB)) * power.value;
+        color.copy(room.ambient.value).multiplyScalar(stored.getX(i) * look.ambientStrength);
+        color.r += (lampColor.value.r * lit + spareColor.value.r * spare.value * toward.getW(i)) * look.storedStrength;
+        color.g += (lampColor.value.g * lit + spareColor.value.g * spare.value * toward.getW(i)) * look.storedStrength;
+        color.b += (lampColor.value.b * lit + spareColor.value.b * spare.value * toward.getW(i)) * look.storedStrength;
+      });
+      return Math.max(liveA, liveB);
+    },
     room(zones, others, ambient, ambientAt, inTheDark = 1) {
       const still = lightParts(others, occluders);
       const keyed = zones.map((zone) => lightParts(zone.lamps, occluders));
