@@ -148,9 +148,18 @@ export function follow(way: Way, from: Spot, barriers: Barriers): Heading | unde
   const start = grid.spotFor(from, barriers, price) ?? grid.spotFor(from, undefined, price);
   if (start === undefined || cost[start] === NEVER) return undefined;
 
+  // The first door or section up along the way.
+  let toBreak: number | undefined;
+  for (let n = start; next[n]! >= 0 && toBreak === undefined; n = next[n]!) {
+    for (let k = 0; k < STEPS.length; k++) {
+      if (links[n * STEPS.length + k] === next[n]) toBreak = crossed[n * STEPS.length + k]?.find((b) => grid.up(b, barriers));
+    }
+  }
+
   // Cut the corners that the body has room to cut: head for the furthest of the
-  // next few spots that it can go straight to. Doors and sections don't count
-  // here, since walking up against one is how it gets broken.
+  // next few spots that it can go straight to. The one that is next to be broken
+  // doesn't count, since walking up against it is how it gets broken. Any other
+  // that is up does, or beside a gap they would push at the section next to it.
   const ahead: Spot[] = [];
   for (let at = next[start]!, i = 0; i < AHEAD; at = next[at]!, i++) {
     ahead.push(at < 0 ? goal : spots[at]!);
@@ -158,7 +167,7 @@ export function follow(way: Way, from: Spot, barriers: Barriers): Heading | unde
   }
   let aim: Spot = spots[start]!;
   for (let i = ahead.length - 1; i >= 0; i -= 2) {
-    if (!straight(from, ahead[i]!)) continue;
+    if (!straight(from, ahead[i]!, barriers, toBreak)) continue;
     aim = ahead[i]!;
     break;
   }
@@ -167,14 +176,7 @@ export function follow(way: Way, from: Spot, barriers: Barriers): Heading | unde
     aim = next[start]! < 0 ? goal : spots[next[start]!]!;
   }
 
-  for (let n = start; next[n]! >= 0; n = next[n]!) {
-    let barrier: number | undefined;
-    for (let k = 0; k < STEPS.length; k++) {
-      if (links[n * STEPS.length + k] === next[n]) barrier = crossed[n * STEPS.length + k]?.find((b) => grid.up(b, barriers));
-    }
-    if (barrier === undefined) continue;
-    const doors = grid.ground.doors.length;
-    return { x: aim.x, z: aim.z, breaks: barrier < doors ? { kind: 'door', index: barrier } : { kind: 'section', index: barrier - doors } };
-  }
-  return { x: aim.x, z: aim.z };
+  if (toBreak === undefined) return { x: aim.x, z: aim.z };
+  const doors = grid.ground.doors.length;
+  return { x: aim.x, z: aim.z, breaks: toBreak < doors ? { kind: 'door', index: toBreak } : { kind: 'section', index: toBreak - doors } };
 }
