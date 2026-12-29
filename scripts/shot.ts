@@ -952,6 +952,18 @@ async function menu(say: Say): Promise<void> {
   if ((await howMany(page)) !== 20) errors.push(`Asking for 20 of the dead brought ${await howMany(page)}`);
   await stage.picture('test-menu-new');
   say(`With the dead: ${await page.locator('#stats').textContent()}`);
+  // The longest the numbers can get, which must not take a second line: that would cover the buttons.
+  const lines = await page.locator('#stats').evaluate((stats) => {
+    const was = stats.textContent;
+    const tall = (text: string) => {
+      stats.textContent = text;
+      return stats.getBoundingClientRect().height;
+    };
+    const taken = tall('100% size · 999 calls · 999999 triangles · dead 99.9 ms') / tall('0');
+    stats.textContent = was;
+    return taken;
+  });
+  if (lines > 1.5) errors.push(`The longest frame numbers take ${lines.toFixed(1)} lines in the test menu`);
   await page.locator('#dead').fill('0');
   await page.locator('#dead').dispatchEvent('change');
   await stage.play(1);
