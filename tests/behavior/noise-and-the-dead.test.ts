@@ -27,10 +27,20 @@ function run(dead: Dead, seconds: number, around: (tick: number) => Partial<Arou
 
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-/** How many of those in the yards have come well toward what they can now hear. */
+/**
+ * One night is luck: which way they happen to wander can leave one of them short
+ * whatever it can hear. So it is the average of several, each with its own luck.
+ */
+const NIGHTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+/** How many of those in the yards have come well toward what they can now hear, on average. */
 function drawn(noises: (tick: number) => Noise[], source: Spot, seconds = 30): number {
-  const after = run(nightOf(YARDS), seconds, (tick) => ({ noises: noises(tick) }));
-  return after.walkers.filter((w, i) => far(YARDS[i]!, source) - far(w, source) > 5).length;
+  const came = NIGHTS.map((seed) => {
+    const night = YARDS.reduce((dead, place) => addWalker(dead, place), createDead(seed));
+    const after = run(night, seconds, (tick) => ({ noises: noises(tick) }));
+    return after.walkers.filter((w, i) => far(YARDS[i]!, source) - far(w, source) > 5).length;
+  });
+  return came.reduce((a, b) => a + b) / came.length;
 }
 
 const sounding = (plant: Plant) => plantNoise(readPlant(plant));
@@ -59,7 +69,7 @@ test('Noise draws the dead. High load, safety valves and gunfire are all loud.',
   const shot = at(62, 14);
   const gunfire = drawn((tick) => (tick === 0 ? [noiseAt('shot', shot)] : []), shot, 20);
   expect(gunfire).toBeGreaterThanOrEqual(drawn(() => [], shot, 20) + 4);
-}, 60_000);
+}, 180_000);
 
 test('The dead go to the loudest thing they hear, and chase the player on sight', () => {
   // Out in the gate yard with a noise to the north and one to the south, as far off as each other.

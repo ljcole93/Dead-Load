@@ -352,7 +352,7 @@ export function createFloorPlan(canvas: HTMLCanvasElement, level: number): View 
 
   return {
     state: () => 'ready',
-    show() {},
+    dead() {},
     watch() {},
     stir() {},
     tune(brightness) {

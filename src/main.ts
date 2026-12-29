@@ -1,16 +1,18 @@
 import './ui/style.css';
 import boardData from './data/board.json' with { type: 'json' };
+import combat from './data/combat.json' with { type: 'json' };
 import night from './data/night.json' with { type: 'json' };
 import resolution from './data/resolution.json' with { type: 'json' };
 import player from './data/player.json' with { type: 'json' };
 import turbineHall from './data/turbine-hall.json' with { type: 'json' };
+import { createNight } from './combat/night.ts';
 import { NO_ALARMS, acknowledge, stepAlarms } from './sim/alarms.ts';
 import { createSchedule, stepCasualties } from './sim/casualties.ts';
 import { IDLE, type Job, WORKPLACES, dialNeedle, jobNow, jobsAt, letGo, startJob, stepJobs, wheelTurn } from './sim/jobs.ts';
 import { readPlant, stepPlant } from './sim/plant.ts';
 import { createBoard } from './ui/board.ts';
 import { press } from './ui/boardActions.ts';
-import { createFrameCounter, createJobPanel, createSliders, createStaminaBar, createUseButtons, createZombieSwitches, setUpFullScreen, setUpTestMenu, showLoadFailed } from './ui/controls.ts';
+import { createFrameCounter, createJobPanel, createSliders, createStaminaBar, createUseButtons, createDeadSwitches, setUpFullScreen, setUpTestMenu, showLoadFailed } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createHandheld } from './ui/handheld.ts';
 import { jobLabel, jobText } from './ui/jobText.ts';
@@ -62,8 +64,10 @@ function standAt(place: string): void {
 standAt(query.get('at') ?? '');
 // Used by scripts/look.ts to go from view to view.
 Object.assign(window, { standAt, stir: view.stir });
-// The zombies are off until the test menu or ?zombies puts them there.
-const dead = createZombieSwitches(query.has('zombies'), query.has('crowd'));
+// There are no dead until the test menu or ?dead=20 brings them, and &hunt has them know where the player is.
+const deadSwitches = createDeadSwitches(Number(query.get('dead') ?? 0), query.has('hunt'), combat.horde.most);
+/** How long a tick of the dead has been taking, in milliseconds. */
+let deadTook = 0;
 // The picture stays covered until the station is ready, and the night waits for it.
 const cover = find('loading');
 let ready = overhead !== undefined;
@@ -98,7 +102,9 @@ let plant =
 let lamps = lampsFor(readPlant(plant));
 // The seed for what breaks down is chosen here, once. Add ?seed=7 to the address
 // to have the same ones every time, or ?calm to start with random breakdowns off.
-let schedule = createSchedule(Number(query.get('seed') ?? Date.now()), plant);
+const seed = Number(query.get('seed') ?? Date.now());
+let schedule = createSchedule(seed, plant);
+const dead = createNight(seed);
 /** What is seen to move, as the plant has it now. */
 const moving = (): Moving => ({
   feedwaterValve: wheelTurn('feedwaterValve', plant),
@@ -166,7 +172,8 @@ function inReach(): InReach {
   }));
   near.push({ distance: reachTo(walker, BOARD, SOLIDS), choices: [{ label: 'Use board', act: openBoard }] });
   const door = doorInReach(walker, DOORS, doors, SOLIDS);
-  if (door !== undefined) {
+  // Nor can it be shut on one of the dead standing in it.
+  if (door !== undefined && !(doors[door]!.open && dead.holds(DOORS[door]!))) {
     const { open } = doors[door]!;
     const act = (): void => {
       doors = doors.map((d, i) => (i === door ? { ...d, open: !open } : d));
@@ -197,7 +204,8 @@ window.addEventListener('blur', () => touch.release());
 
 function frame(now: number): void {
   if (!ready) {
-    view.show(dead.zombies, dead.crowd);
+    dead.count(deadSwitches.count);
+    view.dead(dead.shown(0), dead.gaps);
     view.draw(walker, settings.fieldOfView, doors, moving(), 0);
     // There is no game to show without the station, so it stops here.
     if (view.state() === 'failed') return showLoadFailed();
@@ -220,7 +228,9 @@ function frame(now: number): void {
   const input = { stick: touch.stick(), sprint: touch.sprint() && !work };
   doors = doors.map((door) => stepDoor(door, seconds, DOOR_SECONDS));
   const solids = [...SOLIDS, ...doorSolids(DOORS, doors)];
+  const rested = stamina.level;
   ({ walker, stamina } = move(walker, stamina, input, settings, seconds, solids, FLOORS));
+  const sprinting = stamina.level < rested;
   const job = jobNow(hands);
   work = work && job && keepWorking(work, walker, workplace(job.at));
   if (!work) hands = letGo(hands);
@@ -233,7 +243,11 @@ function frame(now: number): void {
     // In the same order as scripts/operator.ts, so that both play by the same rules.
     if (breakdownsOn()) ({ schedule, plant } = stepCasualties(schedule, plant));
     plant = stepPlant(plant);
-    alarms = stepAlarms(alarms, readPlant(plant));
+    const reading = readPlant(plant);
+    alarms = stepAlarms(alarms, reading);
+    const began = performance.now();
+    dead.tick({ count: deadSwitches.count, hunting: deadSwitches.hunting, player: walker, sprinting, doors, readings: reading });
+    deadTook += (performance.now() - began - deadTook) * 0.05;
     if (untilSample-- > 0) continue;
     untilSample = night.ticksPerSecond / boardData.samplesPerSecond - 1;
     const now = readPlant(plant);
@@ -261,7 +275,7 @@ function frame(now: number): void {
   showJob(place === undefined ? undefined : jobText(place, hands, plant, refused));
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);
-  view.show(dead.zombies, dead.crowd);
+  view.dead(dead.shown(owed / TICK), dead.gaps);
   const reading = readPlant(plant);
   lamps = fadeLamps(lamps, lampsFor(reading), seconds);
   view.burn(lamps);
@@ -270,7 +284,7 @@ function frame(now: number): void {
   view.draw(walker, settings.fieldOfView, doors, shown, seconds);
   if (!menu.hidden) {
     const { calls, triangles } = view.counts();
-    const text = `Resolution ${Math.round(drawn.scale * 100)}% · ${calls} draw calls · ${triangles} triangles`;
+    const text = `Resolution ${Math.round(drawn.scale * 100)}% · ${calls} draw calls · ${triangles} triangles${dead.shown(0).length > 0 ? ` · the dead ${deadTook.toFixed(1)} ms` : ''}`;
     if (stats.textContent !== text) stats.textContent = text;
   }
   countFrame(now);
@@ -278,5 +292,10 @@ function frame(now: number): void {
 }
 requestAnimationFrame(frame);
 
+// Used by the scripts: where the dead are, and to stand them all in view.
+Object.assign(window, {
+  deadWalkers: () => dead.report(),
+  gatherDead: () => dead.gather(walker, walker.yaw),
+});
 // Read by scripts/shot.ts to check the controls and count the drawing work.
 Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, station: view.state(), sound: sound.state(), ...view.counts() }) });

@@ -136,7 +136,16 @@ body {
   gap: 8px;
 }
 
-#sliders #looks input {
+#looks #dead {
+  flex: 1;
+  width: 0;
+}
+
+#sliders #looks #deadValue {
+  width: 1.4em;
+}
+
+#sliders #looks #hunting {
   flex: none;
   width: 24px;
 }

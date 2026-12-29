@@ -10,7 +10,7 @@
 import data from '../data/combat.json' with { type: 'json' };
 import night from '../data/night.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
-import { floorUnder, inTheWay, slide } from '../world/collision.ts';
+import { type Rect, floorUnder, inTheWay, slide } from '../world/collision.ts';
 import type { Barrier, Barriers } from './ground.ts';
 import { type Grid, type Spot, RADIUS } from './grid.ts';
 import type { Noise } from './noise.ts';
@@ -29,6 +29,9 @@ const BLOW_TICKS = ticks(rules.blowSeconds);
 const FORGET_TICKS = ticks(rules.forgetSeconds);
 const WAIT_TICKS = ticks(rules.waitSeconds);
 
+/** Where a shot landed, which picks how it is taken. */
+export type Where = 'head' | 'chest' | 'left' | 'right' | 'legs';
+
 export type Doing = 'idle' | 'walk' | 'chase' | 'beat' | 'reach' | 'hit' | 'fall' | 'down';
 
 export interface Walker {
@@ -43,6 +46,8 @@ export interface Walker {
   /** How many ticks it has been doing that. */
   ticks: number;
   health: number;
+  /** Where the last shot landed. */
+  struck: Where;
   /** Its own speed, as a part of the usual one. */
   pace: number;
   /** Ticks left before it forgets the player. More than 0 and it is after them. */
@@ -95,6 +100,7 @@ export function addWalker(dead: Dead, at: Spot, yaw = 0): Dead {
     doing: 'idle',
     ticks: 0,
     health: rules.health,
+    struck: 'chest',
     pace: 1 + (roll.value * 2 - 1) * rules.paceSpread,
     seen: 0,
     heard: null,
@@ -109,14 +115,14 @@ export function addWalker(dead: Dead, at: Spot, yaw = 0): Dead {
 const standing = (w: Walker) => w.doing !== 'fall' && w.doing !== 'down';
 
 /** A shot or a blow landing on one of them. It staggers, or falls if that was enough. */
-export function hitWalker(dead: Dead, id: number, damage = 1): Dead {
+export function hitWalker(dead: Dead, id: number, damage = 1, struck: Where = 'chest'): Dead {
   return {
     ...dead,
     walkers: dead.walkers.map((w): Walker => {
       if (w.id !== id || !standing(w)) return w;
       const health = w.health - damage;
       // Whoever did it is now known about.
-      return { ...w, health, doing: health > 0 ? 'hit' : 'fall', ticks: 0, seen: FORGET_TICKS, head: null, aim: null };
+      return { ...w, health, struck, doing: health > 0 ? 'hit' : 'fall', ticks: 0, seen: FORGET_TICKS, head: null, aim: null };
     }),
   };
 }
@@ -176,6 +182,21 @@ function touching(grid: Grid, at: Spot, barriers: Barriers, on: Barrier): boolea
   const dz = at.z - Math.min(r.maxZ, Math.max(r.minZ, at.z));
   return Math.hypot(dx, dz) < RADIUS + rules.beatMetres;
 }
+
+/** How far a body at a place is into whatever of these it is furthest into. */
+export function sunk(at: Spot, solids: readonly Rect[]): number {
+  let most = 0;
+  for (const r of solids) {
+    if (!inTheWay(r, at.x, at.z, at.y)) continue;
+    const dx = at.x - Math.min(r.maxX, Math.max(r.minX, at.x));
+    const dz = at.z - Math.min(r.maxZ, Math.max(r.minZ, at.z));
+    most = Math.max(most, RADIUS - Math.hypot(dx, dz));
+  }
+  return most;
+}
+
+/** All of them know where the player is, as though each had just seen them. */
+export const hunt = (dead: Dead): Dead => ({ ...dead, walkers: dead.walkers.map((w) => (standing(w) ? { ...w, seen: FORGET_TICKS } : w)) });
 
 /** A tick of the dead. */
 export function stepDead(siege: Siege, dead: Dead, around: Around): { dead: Dead; blows: Blow[] } {
@@ -241,13 +262,22 @@ export function stepDead(siege: Siege, dead: Dead, around: Around): { dead: Dead
     return (way && follow(way, w, barriers)) ?? null;
   };
 
-  /** Moves a body, keeping it out of everything solid. */
+  /**
+   * Moves a body, keeping it out of everything solid. `slide` pushes out of one
+   * thing at a time, so a gap narrower than a body would leave it in one side or
+   * the other: a step that ends further into anything than it began isn't taken.
+   */
   const move = (w: Walker, dx: number, dz: number) => {
     const solids = grid.solidsAlong(w, { x: w.x + dx, z: w.z + dz }, barriers);
-    const to = slide(w, dx, dz, RADIUS, solids, grid.ground.floors);
-    w.x = to.x;
-    w.y = to.y;
-    w.z = to.z;
+    const was = sunk(w, solids);
+    for (const [x, z] of [[dx, dz], [dx, 0], [0, dz]] as const) {
+      const to = slide(w, x, z, RADIUS, solids, grid.ground.floors);
+      if (sunk(to, solids) > was + 1e-7) continue;
+      w.x = to.x;
+      w.y = to.y;
+      w.z = to.z;
+      return;
+    }
   };
 
   const start = walkers.map((w) => ({ x: w.x, z: w.z }));

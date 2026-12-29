@@ -43,11 +43,13 @@
         <label for="sound">Sound</label>
         <input id="sound" type="range" />
         <output id="soundValue" for="sound"></output>
+        <!-- One row: with two, the menu reaches down over the Use button. -->
         <div id="looks">
-          <label for="zombies">Zombies</label>
-          <input id="zombies" type="checkbox" />
-          <label for="crowd">Crowd of 20</label>
-          <input id="crowd" type="checkbox" />
+          <label for="dead">The dead</label>
+          <input id="dead" type="range" min="0" step="1" />
+          <output id="deadValue" for="dead"></output>
+          <input id="hunting" type="checkbox" />
+          <label for="hunting">Hunting you</label>
         </div>
         <p id="stats"></p>
       </div>
