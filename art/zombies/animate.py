@@ -75,7 +75,7 @@ def to_q(m):
     if k:  # the biggest part is sure, so take the rest from it
         i = k - 1
         j, l = (i + 1) % 3, (i + 2) % 3
-        s = 2 * q[k]
+        s = 2 * abs(q[k])
         v = np.zeros(4)
         v[k] = abs(q[k])
         v[0] = (m[l, j] - m[j, l]) / (2 * s)
@@ -93,11 +93,14 @@ def main():
     json.dump({n: list(p) for n, p in J.items()}, open(f'{work}/joints.json', 'w'))
     sys.argv = [sys.argv[0], work, work]
     import moves
+    import ragdoll
 
     at = doc['meshes'][0]['primitives'][0]['attributes']
     points = back(numbers(doc, blob, at['POSITION'])) - np.array([0, 0, SOLE])
     bone = numbers(doc, blob, at['JOINTS_0']).astype(int)
     share = numbers(doc, blob, at['WEIGHTS_0'])
+
+    moves.BODY = ragdoll.Body(moves.J, points, bone, share)
 
     def lowest(p):
         """How far the lowest point of the body is above the floor."""
@@ -148,16 +151,10 @@ def main():
     for name, (f, seconds, count, loop) in moves.CLIPS.items():
         poses = [f(k / count) for k in range(count)]
         poses.append(poses[0] if loop else f(1))
-        if name in ('Fall', 'Down'):
-            # Nothing sinks into the floor, and once it has landed it lies on it.
-            for k, p in enumerate(poses):
-                low = lowest(p)
-                gone = k / count if name == 'Fall' else 1
-                if gone >= moves.LANDS:
-                    bounce = 0.05 * max(0, np.sin(np.pi * (gone - moves.LANDS) / 0.2)) if gone < moves.LANDS + 0.2 else 0
-                    p.lift = p.lift + np.array([0, 0, bounce - low])
-                elif low < 0:
-                    p.lift = p.lift - np.array([0, 0, low])
+        if name in moves.FALLS:
+            # What the joints give a little must not sink it into the floor.
+            for p in poses:
+                p.lift = p.lift - np.array([0, 0, min(0.0, lowest(p))])
         when = add(np.linspace(0, seconds, count + 1).astype('f'), 'SCALAR', ends=True)
         channels, samplers = [], []
 

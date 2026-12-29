@@ -284,7 +284,8 @@ function frame(now: number): void {
   view.draw(walker, settings.fieldOfView, doors, shown, seconds);
   if (!menu.hidden) {
     const { calls, triangles } = view.counts();
-    const text = `Resolution ${Math.round(drawn.scale * 100)}% · ${calls} draw calls · ${triangles} triangles${dead.shown(0).length > 0 ? ` · the dead ${deadTook.toFixed(1)} ms` : ''}`;
+    // Short, so that it stays on one line and off the buttons under the menu.
+    const text = `${Math.round(drawn.scale * 100)}% size · ${calls} calls · ${triangles} triangles${dead.shown(0).length > 0 ? ` · dead ${deadTook.toFixed(1)} ms` : ''}`;
     if (stats.textContent !== text) stats.textContent = text;
   }
   countFrame(now);

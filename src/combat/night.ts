@@ -58,6 +58,7 @@ export function createNight(seed: number) {
           yaw: w.yaw,
           doing: w.doing,
           struck: w.struck,
+          near: w.near,
           ticks: was.doing === w.doing && w.ticks > 0 ? w.ticks - 1 + part : w.ticks,
         };
       });
