@@ -190,7 +190,7 @@ power reaches it. Their settings are in src/data/signs.json.
 | Folder | Contents |
 | --- | --- |
 | src/sim | Plant physics, casualties, trips, wear |
-| src/combat | Enemies, defenses, damage |
+| src/combat | The dead and the way they find, the defenses, damage. No screen code, as in src/sim |
 | src/game | Day/night loop, economy |
 | src/world | 3D scene, player movement, collision, interaction |
 | src/storage | Versioned saves |
