@@ -65,6 +65,8 @@ export interface MapData {
    * if left out, and only turns how it is drawn.
    */
   equipment?: (Cells & { name: string; bottom: number; h: number; shape?: string; high?: boolean; legs?: number; faces?: string })[];
+  /** The doors of the switchgear with a motor's breaker behind them, each a part of that machine. */
+  breakers?: (Cells & { name: string; bottom: number; h: number; faces: string })[];
   /**
    * Pipes and belts. Points are x, height, z. A belt has four sides. The valves
    * are only for show: each stands on its pipe with its wheel, cover or lever
@@ -319,6 +321,9 @@ export function buildLayout(map: MapData) {
     return sides.map((side) => ({ ...side, ...lift(s.base), kind: 'rail' as const, ramp }));
   });
 
+  /** A hand can be put to each, but the switchgear is what is drawn and walked into. */
+  const BREAKERS = (map.breakers ?? []).map((b) => ({ ...rect(b), name: b.name, bottom: b.bottom, top: b.h, faces: b.faces as keyof typeof FACES }));
+
   const EQUIPMENT = (map.equipment ?? []).map((e) => ({
     ...rect(e),
     name: e.name,
@@ -420,6 +425,7 @@ export function buildLayout(map: MapData) {
     EMERGENCY_LAMPS,
     VALVE,
     HAND_VALVES,
+    BREAKERS,
     FLOORS,
     SOLIDS,
     START,

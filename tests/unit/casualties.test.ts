@@ -14,6 +14,7 @@ import {
   coldPlant,
   type Equipment,
   openBreaker,
+  type Motor,
   type Plant,
   readPlant,
   resetBoiler,
@@ -80,7 +81,7 @@ test('a tripped pump or fan is refused until it is reset, and then waits to be s
   for (const machine of TRIPPING) {
     const broken = breakDown(startMachine(runningPlant(0.6), machine), machine);
     expect(readPlant(broken).running[machine]).toBe(false);
-    expect(whyNot(broken, machine)).toMatch(/has tripped/);
+    expect(whyNot(broken, machine)).toMatch(/won’t start/);
     expect(startMachine(broken, machine)).toBe(broken);
     const reset = run(fix(broken, machine), 5);
     expect(readPlant(reset).running[machine]).toBe(false);
@@ -151,6 +152,9 @@ test('stopping a fan by hand trips a lit boiler too, and it stays tripped until 
   }
 });
 
+/** Broken, whether a motor went by its overload or its breaker. */
+const stopped = (p: Plant, e: Equipment): boolean => p.broken[e] || (e in p.motorBreakerTripped && p.motorBreakerTripped[e as Motor]);
+
 /** Lets casualties strike a plant that is held just as it is, and gives the wait before each and what it hit. */
 function strikes(seed: number, plant: Plant, count: number): { seconds: number; equipment: Equipment }[] {
   const seen: { seconds: number; equipment: Equipment }[] = [];
@@ -159,7 +163,7 @@ function strikes(seed: number, plant: Plant, count: number): { seconds: number; 
     const next = stepCasualties(schedule, plant);
     schedule = next.schedule;
     if (next.plant === plant) continue;
-    seen.push({ seconds: ticks / TICKS_PER_SECOND, equipment: EQUIPMENT.find((e) => next.plant.broken[e])! });
+    seen.push({ seconds: ticks / TICKS_PER_SECOND, equipment: EQUIPMENT.find((e) => stopped(next.plant, e))! });
     ticks = 0;
   }
   return seen;
@@ -195,7 +199,7 @@ test('the four casualties are equally likely, and strike only what is running', 
     const next = stepCasualties(schedule, oneFeeder);
     if (next.schedule.ticksLeft > schedule.ticksLeft) expect(next.plant).not.toBe(oneFeeder);
     schedule = next.schedule;
-    for (const e of EQUIPMENT) if (next.plant.broken[e] && !oneFeeder.broken[e]) left.add(e);
+    for (const e of EQUIPMENT) if (stopped(next.plant, e) && !stopped(oneFeeder, e)) left.add(e);
   }
   expect(left).toEqual(new Set(['feedPumpA', 'chuteA', 'airFan', 'exhaustFan']));
 });
@@ -224,7 +228,7 @@ test('the same seed gives the same casualties, even after a save, and another se
   const plant = setFeedwater(runningPlant(0.6), 0.61);
   const start = (seed: number): { schedule: Schedule; plant: Plant } => ({ schedule: createSchedule(seed, plant), plant });
   const saved = JSON.parse(JSON.stringify(withCasualties(start(7), 160))) as { schedule: Schedule; plant: Plant };
-  expect(EQUIPMENT.some((e) => saved.plant.broken[e])).toBe(true);
+  expect(EQUIPMENT.some((e) => stopped(saved.plant, e))).toBe(true);
   expect(withCasualties(saved, 200)).toEqual(withCasualties(start(7), 360));
   const hits = (seed: number): string => strikes(seed, plant, 10).map((s) => s.equipment).join();
   expect(new Set([1, 2, 3, 4].map(hits)).size).toBe(4);

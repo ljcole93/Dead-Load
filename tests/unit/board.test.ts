@@ -108,7 +108,7 @@ test('a machine that broke down shows as stopped, and says why it will not start
   const p = breakDown(runningPlant(0.6), 'feedPumpA');
   const now = readPlant(p);
   expect(SWITCHES.feedPumpA.state(now)).toBe('Stopped');
-  expect(press(p, SWITCHES.feedPumpA.press(now)).reason).toMatch(/reset it by hand/i);
+  expect(press(p, SWITCHES.feedPumpA.press(now)).reason).toMatch(/won’t start/);
   // The standby pump starts from the board.
   const { plant: after } = press(p, SWITCHES.feedPumpB.press(now));
   expect(SWITCHES.feedPumpB.state(readPlant(after))).toBe('Running');

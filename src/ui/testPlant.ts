@@ -1,7 +1,7 @@
 // The plant's part of the hidden test menu. It can do things to the plant that
 // the player can't, or can't yet.
 import data from '../data/board.json' with { type: 'json' };
-import { breakDown } from '../sim/casualties.ts';
+import { breakDown, tripBreaker } from '../sim/casualties.ts';
 import {
   coldPlant,
   type Plant,
@@ -25,16 +25,20 @@ export const startingPlant = (): Plant => setLevelControl(runningPlant(data.star
 /** Takes away both things that power the station. The rest stops by itself. */
 export const blackOut = (p: Plant): Plant => stopMachine(tripTurbine(p), 'backupGenerator');
 
+const runningPump = (p: Plant) => (p.running.feedPumpB ? 'feedPumpB' : 'feedPumpA');
+
 const BUTTONS: [string, (p: Plant) => Plant][] = [
   ['Raise load', (p) => setLoad(p, p.loadDemand + data.testLoadStep)],
   ['Cut load', (p) => setLoad(p, p.loadDemand - data.testLoadStep)],
   ['Running plant', startingPlant],
   ['Trip boiler', tripBoiler],
   ['Trip turbine', tripTurbine],
-  ['Trip feed pump', (p) => breakDown(p, p.running.feedPumpB ? 'feedPumpB' : 'feedPumpA')],
+  ['Trip feed pump', (p) => breakDown(p, runningPump(p))],
+  ['Trip pump breaker', (p) => tripBreaker(p, runningPump(p))],
   ['Stick valve', (p) => breakDown(p, 'feedwaterValve')],
   ['Plug chute', (p) => breakDown(p, 'chuteA')],
   ['Trip fan', (p) => breakDown(p, 'airFan')],
+  ['Trip fan breaker', (p) => tripBreaker(p, 'airFan')],
   ['Black out', blackOut],
 ];
 

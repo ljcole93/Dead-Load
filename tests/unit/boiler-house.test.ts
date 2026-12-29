@@ -95,8 +95,8 @@ test('a tripped fan: reset it and start it by hand, then purge and relight', () 
   for (const [fan, at] of [['airFan', 'Air fan'], ['exhaustFan', 'Exhaust fan']] as const) {
     let p = pass(breakDown(runningPlant(0.6), fan), 1).plant;
     expect(readPlant(p).boilerTripped).toBe(true);
-    expect(lookAt(at, p)).toBe('Tripped');
-    expect(labels(at, p)).toEqual([]);
+    expect(lookAt(at, p)).toBe('Stopped');
+    expect(labels(at, p)).toEqual(['Start fan']);
     expect(labels(`${at} controller`, p)).toEqual(['Reset fan']);
     p = does(p, `fix ${fan}`);
     expect(labels(at, p)).toEqual(['Start fan']);

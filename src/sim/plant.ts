@@ -46,6 +46,8 @@ export interface Plant {
   running: Readonly<Record<Machine, boolean>>;
   /** Tripped, stuck or plugged, until someone puts it right by hand. */
   broken: Readonly<Record<Equipment, boolean>>;
+  /** A motor stopped by its breaker in the switchgear. `broken` is then its overload, so the two are reset apart. */
+  motorBreakerTripped: Readonly<Record<Motor, boolean>>;
   /** Charge left in the batteries. They run down in the dark and refill with the supply. */
   battery: number;
   /** Fuel waiting above the feeders. */
@@ -105,10 +107,12 @@ export interface Readings {
   isolationValve: number;
   /** How far open the boiler drain is. */
   boilerDrain: number;
-  /** A feed pump that has tripped and hasn't been reset, whether or not the other carries the flow. */
+  /** A feed pump that has tripped, either way, and hasn't been reset, whether or not the other carries the flow. */
   feedPumpTripped: Readonly<Record<'feedPumpA' | 'feedPumpB', boolean>>;
   /** A motor whose overload has tripped and hasn't been reset at its controller. */
   overloadTripped: Readonly<Record<Motor, boolean>>;
+  /** A motor whose breaker has tripped and hasn't been reset at the switchgear. */
+  motorBreakerTripped: Readonly<Record<Motor, boolean>>;
   airDemand: number;
   airFlow: number;
   /** Fuel reaching the furnace, which is less than demand if a feeder stops. */
@@ -162,6 +166,16 @@ const NOTHING_BROKEN: Plant['broken'] = {
   exhaustFan: false,
 };
 
+const NO_BREAKER_TRIPPED: Plant['motorBreakerTripped'] = {
+  feedPumpA: false,
+  feedPumpB: false,
+  airFan: false,
+  exhaustFan: false,
+};
+
+/** Stopped by its overload or its breaker, and so not to be started. */
+export const motorTripped = (p: Plant, motor: Motor): boolean => p.broken[motor] || p.motorBreakerTripped[motor];
+
 /**
  * A steady plant at this load, with every control worked by hand and nothing
  * due to go wrong. The locked tests start here, so keep it that way.
@@ -190,6 +204,7 @@ export function runningPlant(load: number): Plant {
       backupGenerator: true,
     },
     broken: NOTHING_BROKEN,
+    motorBreakerTripped: NO_BREAKER_TRIPPED,
     battery: 1,
     fuelBin: data.normalBinLevel,
     air,
@@ -298,7 +313,8 @@ export function whyNot(p: Plant, step: Step): string | undefined {
     case 'exhaustFan':
     case 'feedPumpA':
     case 'feedPumpB':
-      return p.broken[step] ? 'It has tripped. Reset it by hand, at the controller by the machine.' : undefined;
+      // The same words whichever it was: finding out is the player's job.
+      return motorTripped(p, step) ? 'It won’t start.' : undefined;
     case 'startPurge':
       if (p.fireLit) return 'The fire is lit. Put it out first.';
       if (p.purgeTicks > 0) return p.purgeTicks < PURGE_TICKS ? 'The purge is already running.' : 'The furnace is already purged.';
@@ -479,9 +495,9 @@ export function readPlant(p: Plant): Readings {
     steamFlow: steamFlow(p),
     safetyValves: safetyValves(p),
     feedwaterFlow: feedwaterFlow(p),
-    feedPumpTripped: { feedPumpA: p.broken.feedPumpA, feedPumpB: p.broken.feedPumpB },
-    // Nothing else trips a motor yet.
+    feedPumpTripped: { feedPumpA: motorTripped(p, 'feedPumpA'), feedPumpB: motorTripped(p, 'feedPumpB') },
     overloadTripped: { feedPumpA: p.broken.feedPumpA, feedPumpB: p.broken.feedPumpB, airFan: p.broken.airFan, exhaustFan: p.broken.exhaustFan },
+    motorBreakerTripped: p.motorBreakerTripped,
     isolationValve: p.isolationValve,
     boilerDrain: p.boilerDrain,
     airDemand: p.airDemand,

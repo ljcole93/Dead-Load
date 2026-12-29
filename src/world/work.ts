@@ -7,7 +7,7 @@ import { type Body, gapTo } from './reach.ts';
 
 /** Everything on the map with this name, as there are three drum gauges alike. */
 export function workplaces(name: string): Rect[] {
-  const found = [STATION.VALVE, ...STATION.HAND_VALVES, ...STATION.EQUIPMENT].filter((place) => place.name === name);
+  const found = [STATION.VALVE, ...STATION.HAND_VALVES, ...STATION.BREAKERS, ...STATION.EQUIPMENT].filter((place) => place.name === name);
   if (found.length === 0) throw new Error(`Nothing on the map is called ${name}`);
   return found;
 }
