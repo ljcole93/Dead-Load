@@ -110,6 +110,15 @@ def hand(body, side, wrist, paths, radii, axes, triangles):
     round_ = np.zeros(len(body.points))
     crease = np.zeros(len(body.points))
     wanted = set(used)
+    # How far each corner goes with a finger's knuckle, its outer joints and the thumb.
+    loose = {name: np.zeros(len(body.points)) for name in ('curl', 'tips', 'thumb')}
+    for bone, ws in body.weights.items():
+        if not bone.endswith(f'.{side}') or not bone.startswith('finger'):
+            continue
+        finger, joint = bone[6], bone[8]
+        name = 'thumb' if finger == '1' else 'curl' if joint == '1' else 'tips'
+        for i, w in ws:
+            loose[name][i] += w * (0.5 if finger == '1' and joint == '1' else 1)
     for bone, (a, was, to_a, to, stretch, swell, long) in moves.items():
         for i, w in body.weights.get(bone, []):
             if i not in wanted:
@@ -127,7 +136,7 @@ def hand(body, side, wrist, paths, radii, axes, triangles):
     mesh = bpy.data.meshes.new('hand')
     at = {i: n for n, i in enumerate(used)}
     mesh.from_pydata([tuple(posed[i]) for i in used], [], [[at[i] for i in f] for f in faces])
-    for name, values in (('seam', round_), ('crease', crease)):
+    for name, values in (('seam', round_), ('crease', crease), *loose.items()):
         mesh.attributes.new(name, 'FLOAT', 'POINT').data.foreach_set('value', np.array(values[used], 'f4'))
     thing = bpy.data.objects.new('hand', mesh)
     bpy.context.collection.objects.link(thing)

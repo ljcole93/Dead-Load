@@ -1,7 +1,7 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import data from '../../src/data/weapon.json' with { type: 'json' };
-import { type Frame, type Moment, createMotion, elbow, playing, shoulder } from '../../src/world/weapon-motion.ts';
+import { type Frame, type Moment, arm, createMotion, playing, shoulder, strain } from '../../src/world/weapon-motion.ts';
 import { chances, flashAt, lightAt } from '../../src/world/weapon-shot.ts';
 import type { Walker } from '../../src/world/walker.ts';
 
@@ -131,55 +131,92 @@ test('held for a moment, the gun stops dead and then goes on as if it had not', 
   expect(held.advance(0.1, still).gun.distanceTo(plain.advance(0.1, still).gun)).toBeLessThan(1e-9);
 });
 
-test('neither wrist bends further than a wrist does', () => {
-  const { along, bend } = data.arms.leftWristBend;
-  for (const frame of film('', 9, 30)) {
-    for (const [side, at, turned, natural, most] of [
-      ['left', frame.hand, frame.handTurn, along, Math.hypot(bend, data.arms.leftWristBend.aside)],
-      ['right', frame.rightWrist, frame.gunTurn, [0.2, -0.1, 0.97], 75],
-    ] as const) {
-      const top = shoulder(side, frame.back);
-      const forearm = elbow(top, at, new Vector3(...(data.arms[side].out as [number, number, number]))).sub(at);
-      const straight = new Vector3(...(natural as [number, number, number])).applyQuaternion(turned);
-      expect(degrees(forearm.angleTo(straight)), `${side} in ${frame.move}`).toBeLessThan(most);
-    }
+const vector = (v: number[]) => new Vector3(v[0], v[1], v[2]);
+const grip = vector(data.arms.wristLeft);
+
+/** Every movement, a sixtieth of a second at a time: all of ?weapon, and a shot and the pump called for. */
+function everything(): Frame[][] {
+  const called = (name: 'fire' | 'pump') => {
+    const motion = createMotion('hold');
+    motion.advance(0.5, still);
+    motion[name]();
+    return Array.from({ length: 60 }, () => motion.advance(1 / 60, still));
+  };
+  return [film('', 9.5), called('fire'), called('pump'), film('load', 4.5)];
+}
+
+const loading = (frame: Frame) => frame.move === 'loadStart' || frame.move === 'loadShell' || frame.move === 'loadEnd';
+/** The arms of one picture, as weapon.ts lays them. */
+const arms = (frame: Frame) =>
+  (
+    [
+      ['left', frame.hand, frame.handTurn],
+      ['right', frame.rightWrist, frame.gunTurn],
+    ] as const
+  ).map(([side, wrist, turned]) => ({ side, wrist, turned, ...arm(side, wrist, turned, frame.back) }));
+
+test('the left hand is fixed to the fore-end whenever it holds it: the same place and the same turn', () => {
+  for (const frames of everything()) {
+    frames.forEach((frame, i) => {
+      // Loading, it has hold at the very start of the first movement and the very end of the last.
+      if (loading(frame)) return;
+      const on = grip.clone().add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);
+      // A picture part way between two steps is a hair off.
+      expect(frame.hand.distanceTo(on), `${frame.move} place at ${i}`).toBeLessThan(0.002);
+      expect(degrees(frame.handTurn.angleTo(frame.gunTurn)), `${frame.move} turn at ${i}`).toBeLessThan(0.1);
+      expect(degrees(frame.fingers.curl.angleTo(new Quaternion())), `${frame.move} fingers at ${i}`).toBeLessThan(0.1);
+    });
   }
 });
 
-test('the left hand stays on the fore-end while the gun is held and fired', () => {
-  const grip = new Vector3(...(data.arms.wristLeft as [number, number, number]));
-  for (const frame of film('fire', 4)) {
-    const on = grip.clone().add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);
-    // A picture part way between two steps is a hair off.
-    expect(frame.hand.distanceTo(on)).toBeLessThan(0.002);
+test('neither wrist bends further than a wrist does', () => {
+  for (const frames of everything()) {
+    frames.forEach((frame, i) => {
+      for (const { side, wrist, turned, elbow } of arms(frame)) {
+        expect(strain(side, turned, elbow.clone().sub(wrist).normalize()).share, `${side} in ${frame.move} at ${i}`).toBeLessThan(1.001);
+      }
+    });
   }
 });
 
 test('nothing jumps from one picture to the next, but for the blow of a shot', () => {
-  const frames = film('', 9);
-  frames.slice(1).forEach((b, i) => {
-    const a = frames[i]!;
-    // Metres a second. A hand going for a shell is quick.
-    // The second picture of a shot is still the blow.
-    const most = b.move === 'fire' && b.age < 0.05 ? 9 : 5;
-    for (const name of ['gun', 'hand', 'rightWrist'] as const) expect(a[name].distanceTo(b[name]) * 60, `${b.move} ${name} at ${i}`).toBeLessThan(most);
-    expect(degrees(a.gunTurn.angleTo(b.gunTurn)) * 60, `${b.move} turn at ${i}`).toBeLessThan(600);
-    expect(Math.abs(a.pump - b.pump) * 60).toBeLessThan(2);
-  });
+  for (const frames of everything()) {
+    frames.slice(1).forEach((b, i) => {
+      const a = frames[i]!;
+      const where = `${b.move} at ${i}`;
+      // Metres a second. A hand going for a shell is quick.
+      // The second picture of a shot is still the blow.
+      const blow = b.move === 'fire' && b.age < 0.05;
+      const most = blow ? 9 : 5;
+      for (const name of ['gun', 'hand', 'rightWrist'] as const) expect(a[name].distanceTo(b[name]) * 60, `${name}, ${where}`).toBeLessThan(most);
+      arms(b).forEach((arm, n) => {
+        const was = arms(a)[n]!;
+        expect(was.elbow.distanceTo(arm.elbow) * 60, `${arm.side} elbow, ${where}`).toBeLessThan(most);
+        expect(was.top.distanceTo(arm.top) * 60, `${arm.side} shoulder, ${where}`).toBeLessThan(most);
+      });
+      expect(degrees(a.gunTurn.angleTo(b.gunTurn)) * 60, `turn, ${where}`).toBeLessThan(600);
+      expect(degrees(a.handTurn.angleTo(b.handTurn)) * 60, `hand's turn, ${where}`).toBeLessThan(900);
+      for (const name of ['curl', 'tips', 'thumb'] as const) expect(degrees(a.fingers[name].angleTo(b.fingers[name])) * 60, `${name}, ${where}`).toBeLessThan(600);
+      expect(Math.abs(a.pump - b.pump) * 60).toBeLessThan(2);
+    });
+  }
 });
 
-test('both arms stay bent, with the elbows below the view', () => {
+test('both arms stay bent, with the elbows below the view and the shoulders near their place', () => {
   const tall = Math.tan((data.fieldOfView * Math.PI) / 360);
-  for (const frame of film('', 9, 30)) {
-    for (const [side, wrist] of [['left', frame.hand], ['right', frame.rightWrist]] as const) {
-      const top = shoulder(side, frame.back);
-      const bend = elbow(top, wrist, new Vector3(...(data.arms[side].out as [number, number, number])));
-      const angle = degrees(top.clone().sub(bend).angleTo(wrist.clone().sub(bend)));
-      expect(angle, `${side} in ${frame.move}`).toBeGreaterThan(30);
-      expect(angle, `${side} in ${frame.move}`).toBeLessThan(165);
-      // Behind the eyes is out of sight too.
-      if (bend.z < -0.05) expect(bend.y / (-bend.z * tall), `${side} in ${frame.move}`).toBeLessThan(-0.95);
-    }
+  for (const frames of everything()) {
+    frames.forEach((frame, i) => {
+      for (const { side, wrist, elbow, top } of arms(frame)) {
+        const where = `${side} in ${frame.move} at ${i}`;
+        const angle = degrees(top.clone().sub(elbow).angleTo(wrist.clone().sub(elbow)));
+        expect(angle, where).toBeGreaterThan(30);
+        // An arm reaching out may be all but straight, but never folded back on itself.
+        expect(angle, where).toBeLessThan(179);
+        expect(top.distanceTo(shoulder(side, frame.back)), where).toBeLessThan(0.25);
+        // Behind the eyes is out of sight too.
+        if (elbow.z < -0.05) expect(elbow.y / (-elbow.z * tall), where).toBeLessThan(-0.95);
+      }
+    });
   }
 });
 

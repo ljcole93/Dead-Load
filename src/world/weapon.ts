@@ -29,7 +29,7 @@ import data from '../data/weapon.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Lamps } from './lamps.ts';
 import type { Walker } from './walker.ts';
-import { type Motion, elbow, playing, shoulder } from './weapon-motion.ts';
+import { type Motion, arm, playing } from './weapon-motion.ts';
 import { buildShot, lightAt } from './weapon-shot.ts';
 
 /** Radians of turn, and metres to the right, up and back. */
@@ -139,7 +139,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
     if (!found) throw new Error(`The weapon has no ${name}`);
     return found;
   };
-  const names = ['gun', 'pump', 'hand', 'thumb', 'shell', 'spent', 'foreL', 'upperL', 'foreR', 'upperR'] as const;
+  const names = ['gun', 'pump', 'hand', 'thumb', 'curl', 'tips', 'shell', 'spent', 'foreL', 'upperL', 'foreR', 'upperR'] as const;
   const bones = Object.fromEntries(names.map((name) => [name, bone(name)])) as Record<(typeof names)[number], Bone>;
   // Those with no parent hang from the file's own root, which is moved with the eyes.
   const root = bones.gun.parent!;
@@ -150,8 +150,6 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
   const light = new PointLight(FLASH_COLOR, 0, data.shot.reach, 1);
   const [muzzle, along, way] = [new Vector3(), new Vector3(), new Vector3()];
   const straight = new Vector3(0, 0, 1);
-  const thumbAxis = new Vector3(1, 0, 0);
-  const outwards = { left: new Vector3(...(data.arms.left.out as [number, number, number])), right: new Vector3(...(data.arms.right.out as [number, number, number])) };
 
   const motion = playing(asked);
   const eyes = new Bone();
@@ -182,7 +180,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
       bones.pump.position.z += now.pump;
       bones.hand.position.copy(now.hand);
       bones.hand.quaternion.copy(now.handTurn);
-      bones.thumb.quaternion.setFromAxisAngle(thumbAxis, -now.thumb * data.load.thumb * RADIANS);
+      for (const name of ['curl', 'tips', 'thumb'] as const) bones[name].quaternion.copy(now.fingers[name]);
       for (const [part, at, turned, seen] of [
         [bones.shell, now.shell, now.shellTurn, now.shellSeen],
         [bones.spent, now.spent, now.spentTurn, now.spentSeen],
@@ -191,14 +189,13 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
         part.quaternion.copy(turned);
         part.scale.setScalar(seen ? 1 : 0);
       }
-      for (const [side, wrist, fore, upper] of [
-        ['left', now.hand, bones.foreL, bones.upperL],
-        ['right', now.rightWrist, bones.foreR, bones.upperR],
+      for (const [side, wrist, turned, fore, upper] of [
+        ['left', now.hand, now.handTurn, bones.foreL, bones.upperL],
+        ['right', now.rightWrist, now.gunTurn, bones.foreR, bones.upperR],
       ] as const) {
-        const top = shoulder(side, now.back);
-        const bend = elbow(top, wrist, outwards[side]);
-        lay(fore, wrist, bend);
-        lay(upper, bend, top);
+        const { elbow, top } = arm(side, wrist, turned, now.back);
+        lay(fore, wrist, elbow);
+        lay(upper, elbow, top);
       }
       stood.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eyes.position.copy(stood);
