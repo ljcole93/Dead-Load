@@ -3,7 +3,7 @@
 import controlRoom from '../data/control-room.json' with { type: 'json' };
 import type { Door } from './doors.ts';
 import { STATION } from './layout.ts';
-import { BUILDING, type Box, CONTROL_ROOM, HALLS, type HallName, hallAt, within } from './rooms.ts';
+import { BUILDING, type Box, CONTROL_ROOM, HALLS, type HallName, hallAt, outdoors, within } from './rooms.ts';
 
 const { CELL, DECKS } = STATION;
 
@@ -11,6 +11,16 @@ const { CELL, DECKS } = STATION;
 export type Place = HallName | 'control' | 'open';
 
 const placeAt = (x: number, y: number, z: number, margin = 0): Place | undefined => (within(CONTROL_ROOM, x, y, z, margin) ? 'control' : hallAt(x, y, z, margin));
+
+/** The places that something there is in: one as a rule, and in a doorway, whose wall is between them, those on both sides. */
+export function placesAt(x: number, y: number, z: number): Place[] {
+  const inside = placeAt(x, y, z);
+  if (inside) return [inside];
+  if (outdoors(x, z)) return ['open'];
+  // In the thickness of a wall. A doorway is as deep as a cell.
+  const past = CELL / 2 + 0.2;
+  return [[past, 0], [-past, 0], [0, past], [0, -past]].map(([dx, dz]) => placeAt(x + dx!, y, z + dz!) ?? 'open');
+}
 
 /** What each door has on its two sides. */
 export const SIDES: readonly [Place, Place][] = STATION.DOORS.map((door) => {

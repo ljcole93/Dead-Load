@@ -146,8 +146,11 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
   const sides = new BufferGeometry()
     .setAttribute('position', new Float32BufferAttribute(new Float32Array(18), 3))
     .setAttribute('normal', new Float32BufferAttribute([1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1], 3));
-  /** Where and in which room that light was last taken. */
-  let probed = '';
+  /**
+   * The light stored for each place it has been asked for, as six points' `stored`
+   * and `toward`. Working it out is the dear part, and it never changes.
+   */
+  const probed = new Map<string, [Float32Array, Float32Array]>();
 
   return {
     group,
@@ -156,22 +159,26 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
       const found = nearest(at);
       if (!found) return 0;
       const { room } = found;
-      // It changes slowly, so a step or so can go by before it is taken again.
+      // It changes slowly, so places a step or so apart share it.
       const key = `${rooms.indexOf(room)},${Math.round(at.x * 3)},${Math.round(at.y * 3)},${Math.round(at.z * 3)}`;
-      if (key !== probed) {
-        probed = key;
+      let taken = probed.get(key);
+      if (!taken) {
         const points = sides.getAttribute('position');
         for (let i = 0; i < points.count; i++) points.setXYZ(i, at.x, at.y, at.z);
         room.store(sides);
+        taken = [sides.getAttribute('stored').array as Float32Array, sides.getAttribute('toward').array as Float32Array];
+        if (probed.size >= 8000) probed.clear();
+        probed.set(key, taken);
       }
-      const [stored, toward] = [sides.getAttribute('stored'), sides.getAttribute('toward')];
+      const [stored, toward] = taken;
       const [liveA, liveB] = [room.live[0]!.value, room.live[1]!.value];
       out.forEach((color, i) => {
-        const lit = (stored.getY(i) + stored.getZ(i) * (1 - liveA) + stored.getW(i) * (1 - liveB)) * power.value;
-        color.copy(room.ambient.value).multiplyScalar(stored.getX(i) * look.ambientStrength);
-        color.r += (lampColor.value.r * lit + spareColor.value.r * spare.value * toward.getW(i)) * look.storedStrength;
-        color.g += (lampColor.value.g * lit + spareColor.value.g * spare.value * toward.getW(i)) * look.storedStrength;
-        color.b += (lampColor.value.b * lit + spareColor.value.b * spare.value * toward.getW(i)) * look.storedStrength;
+        const lit = (stored[i * 4 + 1]! + stored[i * 4 + 2]! * (1 - liveA) + stored[i * 4 + 3]! * (1 - liveB)) * power.value;
+        const batteries = spare.value * toward[i * 4 + 3]!;
+        color.copy(room.ambient.value).multiplyScalar(stored[i * 4]! * look.ambientStrength);
+        color.r += (lampColor.value.r * lit + spareColor.value.r * batteries) * look.storedStrength;
+        color.g += (lampColor.value.g * lit + spareColor.value.g * batteries) * look.storedStrength;
+        color.b += (lampColor.value.b * lit + spareColor.value.b * batteries) * look.storedStrength;
       });
       return Math.max(liveA, liveB);
     },
