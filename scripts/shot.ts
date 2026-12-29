@@ -662,6 +662,13 @@ async function gauges(say: Say): Promise<void> {
   await stage.picture('gauge-blackout');
   say('Pictured pump A’s discharge gauge running, tripped, with the valve stuck and in a blackout.');
   await stage.close();
+
+  // A drive's door seen straight on, with nothing over it.
+  const door = await open(`${RUNNING}&at=8.05,2,0,0,-22`);
+  await door.page.addStyleTag({ content: '#job, #handheld, #fullscreen, #use { display: none !important }' });
+  await door.picture('drive-door');
+  say('Pictured a drive’s door straight on.');
+  await door.close();
 }
 
 /**
