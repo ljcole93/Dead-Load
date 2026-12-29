@@ -47,5 +47,10 @@
   "batteryChargeSeconds": 600,
   "wearSeconds": 1800,
   "bothPumpsWear": 2,
-  "tripWear": 0.05
+  "tripWear": 0.05,
+  "leastSpeed": 0.4,
+  "dischargeOver": 0.15,
+  "dischargeRise": 0.5,
+  "littleFlow": 0.15,
+  "dischargeShortfall": 0.3
 }
