@@ -358,9 +358,11 @@ Starting numbers, to be tuned:
 - The four controller cabinets are the drives: a screen, the ammeter, the Overload
   lamp and the reset. The game draws all but the lamp as one shape for each
   cabinet (`src/world/controllers.ts`).
-- Each feed pump's two painted dials are gone, and a live outlet gauge stands over
-  it, facing where you start it (`src/world/discharge.ts`, placed by
-  `src/data/signs.json`).
+- Each feed pump's two painted dials are gone, and a live outlet gauge stands by
+  it, clear from the aisle (`src/world/discharge.ts`, placed by
+  `src/data/signs.json`). From pump B's motor end a pipe crosses its gauge.
+- What is on a drive's door is laid out in `src/data/drive-door.json`, which the
+  model and the game both read. A patch is left bare for a warning sign.
 - The panel naming what is in reach moved from the bottom of the screen to under
   the top row, where it hides no lamp or breaker handle.
 - **Done when:** you can tell at the pump whether it is pumping, and at its drive
