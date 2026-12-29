@@ -37,9 +37,9 @@ class Spring {
     this.at = at;
   }
   /** push is how hard anything else drives it, for each unit of its weight. */
-  step(to = 0, push = 0): void {
+  step(to = 0, push = 0, damping = this.damping): void {
     const k = this.stiffness;
-    this.speed += (push + k * k * (to - this.at) - 2 * this.damping * k * this.speed) * STEP;
+    this.speed += (push + k * k * (to - this.at) - 2 * damping * k * this.speed) * STEP;
     this.at += this.speed * STEP;
   }
 }
@@ -110,6 +110,10 @@ function sequence(name: string): Part[] {
 export interface Motion {
   /** Goes on by so long, with the player as given, and says what is now seen. */
   advance(seconds: number, walker: Walker): Frame;
+  /** A shot now, and the pump that follows it. Whatever was being done is dropped. */
+  fire(): void;
+  /** Works the pump now, with no shot. */
+  pump(): void;
 }
 
 /**
@@ -123,14 +127,18 @@ export function createMotion(asked = ''): Motion {
   let within = 0;
   let loaded = 0;
   let length = parts[0]!.seconds;
+  /** A shot or a pump asked for from outside, waiting for the next step, and the one playing. */
+  let asking: 'fire' | 'pump' | undefined;
+  let called: Part | undefined;
 
   const hold = Array.from({ length: 6 }, (_, i) => new Spring(weight.stiffness, weight.damping, parts[0]!.move === 'raise' ? carry.lowered[i]! : 0));
   const back = new Spring(recoil.shoulder.stiffness, recoil.shoulder.damping);
   const rise = new Spring(recoil.muzzle.stiffness, recoil.muzzle.damping);
   const [slew, twist] = [new Spring(recoil.twist.stiffness, recoil.twist.damping), new Spring(recoil.twist.stiffness, recoil.twist.damping)];
   const [headUp, headAside, headRoll] = [0, 1, 2].map(() => new Spring(camera.stiffness, camera.damping)) as [Spring, Spring, Spring];
-  const [lagYaw, lagPitch, lagRoll] = [new Spring(13, 0.75), new Spring(13, 0.75), new Spring(10, 0.7)];
-  const [going, sprinting] = [new Spring(7, 1), new Spring(9, 0.85)];
+  // Slow to get going and to stop, as a heavy thing is.
+  const [lagYaw, lagPitch, lagRoll] = [new Spring(9.5, 0.62), new Spring(9.5, 0.62), new Spring(7.5, 0.6)];
+  const [going, sprinting] = [new Spring(5.5, 0.9), new Spring(8, 0.75)];
 
   let steps = 0;
   let clock = 0;
@@ -185,7 +193,13 @@ export function createMotion(asked = ''): Motion {
   function step(): void {
     steps++;
     clock = steps * STEP;
-    const part = parts[index]!;
+    if (asking) {
+      called = { move: 'fire', seconds: LENGTHS.fire };
+      // The pump alone starts where the hand takes hold of it, past the shot.
+      [within, length] = [asking === 'fire' ? 0 : pump.from - 0.07, LENGTHS.fire];
+      asking = undefined;
+    }
+    const part = called ?? parts[index]!;
     const t = within;
     age += STEP;
 
@@ -196,11 +210,22 @@ export function createMotion(asked = ''): Motion {
         const next = chances(shot + 40);
         const off = () => (next() - 0.5) * 2;
         leans = [off(), off(), 1 + off() * recoil.spread];
+        // The blow is all there at once, so that the very first picture has it.
+        back.at += recoil.snap.back * leans[2]!;
+        rise.at += recoil.snap.rise * RADIANS * leans[2]!;
+        headUp.at += camera.snap * RADIANS * camera.strength;
         back.speed += (recoil.impulse * leans[2]!) / recoil.mass;
       }
       if (passed(t, pump.from)) tug(pump.tugs.pull);
-      if (passed(t, pump.from + pump.back)) tug(pump.tugs.back);
-      if (passed(t, pump.from + pump.back + pump.wait + pump.forward)) tug(pump.tugs.shut);
+      // Each stop is hard enough to be seen in the gun and felt in the head.
+      if (passed(t, pump.from + pump.back)) {
+        tug(pump.tugs.back);
+        headUp.speed += camera.stops[0]! * RADIANS * camera.strength;
+      }
+      if (passed(t, pump.from + pump.back + pump.wait + pump.forward)) {
+        tug(pump.tugs.shut);
+        headUp.speed += camera.stops[1]! * RADIANS * camera.strength;
+      }
     }
 
     // Where the hands want the gun.
@@ -214,7 +239,7 @@ export function createMotion(asked = ''): Motion {
 
     // The shoulder's push, which also lifts the muzzle and throws the head back.
     const shoulder = recoil.mass * (back.stiffness ** 2 * back.at + 2 * back.damping * back.stiffness * back.speed);
-    back.step();
+    back.step(0, 0, back.speed < 0 ? recoil.shoulder.return : recoil.shoulder.damping);
     let lift = shoulder * recoil.rise;
     let twisting = 0;
 
@@ -225,9 +250,9 @@ export function createMotion(asked = ''): Motion {
       lift += force * load.lever;
       twisting += force * recoil.side;
     }
-    if (part.move === 'loadShell' && passed(t, length * load.click)) tug([-0.14, -0.22]);
+    if (part.move === 'loadShell' && passed(t, length * load.click)) tug([-0.35, -0.5]);
 
-    rise.step(0, lift / recoil.inertia);
+    rise.step(0, lift / recoil.inertia, rise.speed < 0 && rise.at > 0 ? recoil.muzzle.return : recoil.muzzle.damping);
     slew.step(0, (shoulder * recoil.side * leans[0]!) / recoil.twistInertia);
     twist.step(0, (shoulder * recoil.side * (0.5 + leans[1]!) + twisting) / recoil.twistInertia);
     // Only a shot's blow moves the head: not the pump's tugs.
@@ -250,6 +275,12 @@ export function createMotion(asked = ''): Motion {
     within += STEP;
     if (within >= length - 1e-9) {
       within = 0;
+      if (called) {
+        // Back to what was being played, from its start.
+        called = undefined;
+        length = parts[index]!.seconds;
+        return;
+      }
       index = (index + 1) % parts.length;
       length = parts[index]!.seconds;
       if (parts[index]!.move === 'loadShell') length *= 1 + (chances(++loaded + 90)() - 0.5) * 2 * load.spread;
@@ -294,7 +325,7 @@ export function createMotion(asked = ''): Motion {
         else if (u < load.click) {
           // Slowly against the spring, and then quickly past the catch.
           const v = clamp((u - load.enter) / (load.pushed - load.enter));
-          const gone = v < 0.75 ? 0.62 * smooth(v / 0.75) : 0.62 + 0.38 * intoStop((v - 0.75) / 0.25);
+          const gone = v < 0.68 ? 0.55 * smooth(v / 0.68) : 0.55 + 0.45 * intoStop((v - 0.68) / 0.32);
           hand = holding(mix(vector(load.port), vector(load.seated), gone).toArray());
           thumb = smooth(v);
         } else {
@@ -349,6 +380,8 @@ export function createMotion(asked = ''): Motion {
   let previous = now!;
   let time = 0;
   return {
+    fire: () => void (asking = 'fire'),
+    pump: () => void (asking = 'pump'),
     advance(seconds, walker) {
       if (before && seconds > 0) {
         const gone = Math.hypot(walker.x - before.x, walker.z - before.z) / seconds;
@@ -374,15 +407,15 @@ export function createMotion(asked = ''): Motion {
  * What ?weapon asks for, as createMotion takes it, or with a moment as
  * fire:0.04, held that many seconds into its first fire, raise or load.
  */
-export function playing(asked: string): (seconds: number, walker: Walker) => Frame {
+export function playing(asked: string): Motion {
   const [name = '', moment] = asked.split(':');
   const motion = createMotion(name);
-  if (moment === undefined) return (seconds, walker) => motion.advance(seconds, walker);
+  if (moment === undefined) return motion;
   const parts = sequence(name);
   const starts = parts.findIndex((p) => p.move === name || (name === 'load' && p.move === 'loadStart'));
   const before = parts.slice(0, Math.max(0, starts)).reduce((sum, p) => sum + p.seconds, 0);
   let held: Frame | undefined;
-  return (_, walker) => (held ??= motion.advance(before + Number(moment), walker));
+  return { ...motion, advance: (_, walker) => (held ??= motion.advance(before + Number(moment), walker)) };
 }
 
 /** Where the elbow is between a shoulder and a wrist, pushed out towards one side. */

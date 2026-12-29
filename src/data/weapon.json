@@ -5,40 +5,43 @@
   "place": [0.085, -0.122, -0.335, 1.5, 3.5, 0],
   "weight": {
     "about": "How the gun follows where the hands want it: a spring of this many swings a second, times two pi, and how much it is damped.",
-    "stiffness": 19,
-    "damping": 0.8
+    "stiffness": 16,
+    "damping": 0.74
   },
   "recoil": {
-    "about": "A shot gives the gun a blow of impulse newton seconds, straight back: about what a 12 gauge load of buckshot gives a 3.4 kg gun. The gun, with what of the arms goes with it, weighs mass and sits on the shoulder's spring. The shoulder's push comes rise metres under the bore, so it also turns the muzzle up about pivot, the butt, against the spring of the hands and arms. side is how far off the middle it can come, which twists the gun. spread is how much one shot differs from another, as a share.",
-    "impulse": 15.2,
+    "about": "Tuned for weight and a hit that is felt, as in heavy third and first person shooters, over what a real gun would do. A shot gives the gun a blow of impulse newton seconds, straight back (a real 12 gauge load of buckshot gives a 3.4 kg gun about 15). snap is how far it is already gone in the first picture: metres back and degrees muzzle up. The gun, with what of the arms goes with it, weighs mass and sits on the shoulder's spring. The shoulder's push comes rise metres under the bore, so it also turns the muzzle up about pivot, the butt, against the spring of the hands and arms. Coming back, both are damped by return, which is what makes the recovery slow and heavy. side is how far off the middle the push can come, which twists the gun. spread is how much one shot differs from another, as a share.",
+    "impulse": 17,
+    "snap": { "back": 0.042, "rise": 3.2 },
     "mass": 4.4,
-    "shoulder": { "stiffness": 22, "damping": 0.62 },
+    "shoulder": { "stiffness": 21, "damping": 0.55, "return": 1.05 },
     "pivot": [0, -0.07, 0.34],
-    "rise": 0.135,
+    "rise": 0.14,
     "inertia": 0.62,
-    "muzzle": { "stiffness": 11.5, "damping": 0.52 },
+    "muzzle": { "stiffness": 12.5, "damping": 0.45, "return": 0.8 },
     "side": 0.035,
     "twistInertia": 0.3,
-    "twist": { "stiffness": 16, "damping": 0.55 },
+    "twist": { "stiffness": 17, "damping": 0.5 },
     "spread": 0.08
   },
   "camera": {
-    "about": "The head's jump with a shot, only ever seen: aiming never changes. strength 1 is as made and 0 none, for the whole of it. kick is radians a second for each newton second the shoulder takes, and the spring brings it back.",
+    "about": "The head's jolt with a shot and with the pump's hard stops, only ever seen: aiming never changes. It is sharp and gone in a fifth of a second. strength 1 is as made and 0 none, for the whole of it. snap is degrees it has already jumped in the first picture, kick is radians a second for each newton second the shoulder takes, roll the same to the side, and stops degrees a second at the back and front of the pump.",
     "strength": 1,
-    "kick": 0.047,
-    "roll": 0.012,
-    "stiffness": 9,
-    "damping": 0.72
+    "snap": 2.1,
+    "kick": 0.072,
+    "roll": 0.025,
+    "stops": [20, -24],
+    "stiffness": 27,
+    "damping": 0.68
   },
   "pump": {
-    "about": "The left arm works it. After a shot it starts at from, is pulled back for back seconds into its stop, waits, and is pushed forward for forward seconds. travel is how far the fore-end goes. tugs are what the pull's start, back stop and forward stop give the gun, in metres a second back and radians a second muzzle up. pose is how the gun is turned meanwhile, to let the port be seen.",
-    "from": 0.27,
-    "back": 0.135,
-    "wait": 0.04,
-    "forward": 0.125,
-    "travel": 0.095,
-    "tugs": { "pull": [0.18, 0.1], "back": [0.55, 0.35], "shut": [-0.75, -0.5] },
-    "pose": [-0.012, -0.004, 0.012, 1.5, 6.5, -17]
+    "about": "The left arm works it, hard. After a shot it starts at from, is pulled back for back seconds into its stop, waits, and is slammed forward for forward seconds. travel is how far the fore-end goes. tugs are what the pull's start, back stop and forward stop give the gun, in metres a second back and radians a second muzzle up. pose is how the gun is turned meanwhile, to let the port be seen.",
+    "from": 0.25,
+    "back": 0.11,
+    "wait": 0.045,
+    "forward": 0.095,
+    "travel": 0.1,
+    "tugs": { "pull": [0.3, 0.2], "back": [1.05, 0.85], "shut": [-1.35, -1.0] },
+    "pose": [-0.016, -0.006, 0.015, 1.5, 7.5, -20]
   },
   "eject": {
     "about": "The empty shell is thrown from port once the pull is at this share of its way, at velocity (from the gun) and spinning (radians a second), and falls.",
@@ -52,9 +55,9 @@
   "load": {
     "about": "Loading one shell at a time. The gun is held in pose. Each shell takes seconds, more or less by up to spread. The hand starts at pouch (from the eyes, below the view), takes a shell at grab, has it at below, puts its nose to the port at enter, and by pushed has thumbed it up the tube; click is when the catch takes it. All are shares of its time, and the places are where the shell is, from the gun. push is the spring it is pushed against, in newtons, and lever how far that is from where the gun is held.",
     "pose": [0.035, 0.03, -0.02, 9, 17, -78],
-    "startSeconds": 0.5,
-    "endSeconds": 0.55,
-    "seconds": 0.86,
+    "startSeconds": 0.38,
+    "endSeconds": 0.42,
+    "seconds": 0.66,
     "spread": 0.08,
     "grab": 0.14,
     "below": 0.45,
@@ -67,7 +70,7 @@
     "seated": [0, -0.022, -0.222],
     "handTurn": [10, -4, 22],
     "thumb": 34,
-    "push": 30,
+    "push": 40,
     "lever": 0.16,
     "shells": 3
   },
@@ -77,14 +80,14 @@
     "rise": 0.0035,
     "nod": 0.35,
     "drift": 0.25,
-    "stride": 1.5,
-    "bobUp": 0.009,
-    "bobAcross": 0.008,
-    "bobRoll": 1.3,
+    "stride": 1.6,
+    "bobUp": 0.012,
+    "bobAcross": 0.011,
+    "bobRoll": 1.8,
     "walkSpeed": 3,
-    "lag": 0.028,
-    "roll": 0.02,
-    "most": 6,
+    "lag": 0.05,
+    "roll": 0.035,
+    "most": 9,
     "sprintSpeed": 4,
     "sprint": [-0.03, -0.045, 0.02, -20, 27, -14],
     "lowered": [0.05, -0.27, 0.07, -38, 18, -22]
@@ -104,7 +107,7 @@
     "about": "How long raising, a rest and a shot with its pump last, in the order ?weapon plays them.",
     "raise": 0.6,
     "hold": 1.6,
-    "fire": 1.05
+    "fire": 0.92
   },
   "shot": {
     "about": "What a shot throws out. The flash is soft, uneven and gone in flashSeconds, turned and sized afresh each time. Its light falls on the gun, the hands and whatever is near for lightSeconds. A thin smoke then drifts off and is gone after smokeSeconds. Strengths are how bright, sizes metres.",

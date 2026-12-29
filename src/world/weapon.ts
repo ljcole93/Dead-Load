@@ -41,6 +41,9 @@ export interface Weapon {
    * Only the view takes it: the aim never does.
    */
   update(walker: Walker, seconds: number): { pitch: number; yaw: number; roll: number };
+  /** Fires, or only works the pump, as of the next picture. */
+  fire(): void;
+  pump(): void;
 }
 
 const RADIANS = Math.PI / 180;
@@ -138,7 +141,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
   const thumbAxis = new Vector3(1, 0, 0);
   const outwards = { left: new Vector3(...(data.arms.left.out as [number, number, number])), right: new Vector3(...(data.arms.right.out as [number, number, number])) };
 
-  const show = playing(asked);
+  const motion = playing(asked);
   const eyes = new Bone();
   eyes.rotation.order = 'YXZ';
   /** The last shot drawn, how long ago it was when first drawn, and how long it has been drawn for. */
@@ -154,8 +157,10 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
   return {
     meshes: [mesh, blast.mesh],
     light,
+    fire: motion.fire,
+    pump: motion.pump,
     update(walker, seconds) {
-      const now = show(seconds, walker);
+      const now = motion.advance(seconds, walker);
       bones.gun.position.copy(now.gun);
       bones.gun.quaternion.copy(now.gunTurn);
       bones.pump.position.copy(pumpRest);
