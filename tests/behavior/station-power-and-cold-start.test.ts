@@ -3,7 +3,6 @@ import night from '../../src/data/night.json' with { type: 'json' };
 import {
   closeBreaker,
   coldPlant,
-  lightFire,
   type Machine,
   type Plant,
   type Readings,
@@ -75,8 +74,10 @@ test('With the plant off and no backup power, the station goes dark and needs a 
     const live = after(startMachine(later, 'backupGenerator'), 10);
     expect(readPlant(live).stationPowered).toBe(true);
     for (const machine of POWERED) expect(readPlant(live).running[machine], machine).toBe(false);
-    for (const machine of ['primaryAirFan', 'idFan', 'feedPumpA'] satisfies Machine[]) {
-      expect(readPlant(after(startMachine(live, machine), 1)).running[machine], machine).toBe(true);
+    let started = live;
+    for (const machine of ['idFan', 'primaryAirFan', 'feedPumpA'] satisfies Machine[]) {
+      started = startMachine(started, machine);
+      expect(readPlant(after(started, 1)).running[machine], machine).toBe(true);
     }
   }
 });
@@ -100,7 +101,8 @@ const JOBS: { part: string; job: string; press: (p: Plant) => Plant }[] = [
   { part: 'fans and feed pump', job: 'exhaust fan', press: (p) => startMachine(p, 'idFan') },
   { part: 'fans and feed pump', job: 'feed pump', press: (p) => startMachine(p, 'feedPumpA') },
   { part: 'purge', job: 'start it', press: startPurge },
-  { part: 'fire', job: 'light it', press: lightFire },
+  { part: 'fire', job: 'oil pump', press: (p) => startMachine(p, 'oilPump') },
+  { part: 'fire', job: 'burner', press: (p) => startMachine(p, 'burnerA') },
   { part: 'pressure', job: 'feed the fire', press: (p) => startMachine(startMachine(p, 'feederA'), 'feederB') },
   { part: 'turbine', job: 'raise the load', press: (p) => setLoad(p, 0.3) },
   { part: 'breaker', job: 'close it in step', press: closeWhenInStep },
@@ -135,7 +137,7 @@ test('From cold and dark, the plant only comes back in order: backup generator, 
   expect(readPlant(cold)).toMatchObject({ stationPowered: false, fireLit: false, steamPressure: 0, turbineSpeed: 0, breakerClosed: false });
   for (const machine of POWERED) expectRefused(cold, machine, (p) => startMachine(p, machine));
   expectRefused(cold, 'startPurge', startPurge);
-  expectRefused(cold, 'lightFire', lightFire);
+  expectRefused(cold, 'burnerA', (p) => startMachine(p, 'burnerA'));
   expectRefused(cold, 'closeBreaker', closeBreaker);
 
   // Each part gets done, and only after the one before it.
@@ -161,9 +163,11 @@ test('From cold and dark, the plant only comes back in order: backup generator, 
 
 test('Water swells as the boiler warms, so drum level climbs on its own during a cold start.', () => {
   let ready = startMachine(setAir(coldPlant(), 0.8), 'backupGenerator');
-  for (const machine of ['primaryAirFan', 'idFan', 'feedPumpA'] satisfies Machine[]) ready = startMachine(ready, machine);
+  for (const machine of ['idFan', 'primaryAirFan', 'feedPumpA'] satisfies Machine[]) ready = startMachine(ready, machine);
   const purged = after(startPurge(after(ready, 15)), 30);
-  const lit = setFuel(startMachine(startMachine(lightFire(purged), 'feederA'), 'feederB'), 0.3);
+  // The burners warm the bed until it will light wood.
+  const warmed = after(startMachine(startMachine(startMachine(purged, 'oilPump'), 'burnerA'), 'burnerB'), 45);
+  const lit = setFuel(startMachine(startMachine(warmed, 'feederA'), 'feederB'), 0.3);
   expect(readPlant(lit).fireLit).toBe(true);
 
   // The feedwater valve stays shut the whole time, so no water is added.

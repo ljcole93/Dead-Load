@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import night from '../../src/data/night.json' with { type: 'json' };
 import {
   closeBreaker,
-  lightFire,
   openBreaker,
   type Plant,
   readPlant,
@@ -51,7 +50,8 @@ function secondsToRestart(p: Plant): number {
   for (let ticks = 0; ticks < 1800 * night.ticksPerSecond; ticks++) {
     const now = readPlant(p);
     if (now.fireLit && now.townPower > VISIBLE) return ticks / night.ticksPerSecond;
-    p = lightFire(startPurge(setAir(resetTurbine(resetBoiler(p)), 0.8)));
+    p = startPurge(setAir(resetTurbine(resetBoiler(p)), 0.8));
+    p = startMachine(startMachine(startMachine(p, 'oilPump'), 'burnerA'), 'burnerB');
     p = setFuel(startMachine(startMachine(p, 'feederA'), 'feederB'), 0.5);
     p = setFeedwater(p, now.steamFlow + 4 * (0.5 - now.drumLevel));
     p = setLoad(p, now.steamPressure > 0.7 ? 0.3 : 0);
@@ -119,11 +119,12 @@ test("A step taken too early is refused with a reason and never breaks the plant
   // Relighting the boiler out of order.
   const boilerDown = after(tripBoiler(running), 10);
   expectRefused(running, 'startPurge', startPurge);
-  expectRefused(boilerDown, 'lightFire', lightFire);
+  const light = (p: Plant): Plant => startMachine(p, 'burnerA');
+  expectRefused(startMachine(boilerDown, 'oilPump'), 'burnerA', light);
   expectRefused(boilerDown, 'setFuel', (p) => setFuel(p, 0.5));
   const unpurged = resetBoiler(boilerDown);
   expect(readPlant(unpurged).boilerTripped).toBe(false);
-  expectRefused(unpurged, 'lightFire', lightFire);
+  expectRefused(startMachine(unpurged, 'oilPump'), 'burnerA', light);
   expectRefused(unpurged, 'feederA', (p) => startMachine(p, 'feederA'));
   expectRefused(after(setAir(unpurged, 0), 30), 'startPurge', startPurge);
 

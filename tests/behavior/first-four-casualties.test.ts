@@ -3,7 +3,6 @@ import night from '../../src/data/night.json' with { type: 'json' };
 import { breakDown, fix, whyNotFix } from '../../src/sim/casualties.ts';
 import {
   closeBreaker,
-  lightFire,
   type Plant,
   readPlant,
   resetBoiler,
@@ -131,8 +130,9 @@ test('Fuel chute plugs: pressure sags, and one feeder turns with no fuel. Stop t
 /** Presses everything on the board that could bring the plant back, every tick. */
 function pressEverything(p: Plant, purge = startPurge): Plant {
   const now = readPlant(p);
-  p = startMachine(startMachine(setAir(p, 0.8), 'primaryAirFan'), 'idFan');
-  p = lightFire(purge(resetTurbine(resetBoiler(p))));
+  p = startMachine(startMachine(setAir(p, 0.8), 'idFan'), 'primaryAirFan');
+  p = purge(resetTurbine(resetBoiler(p)));
+  p = startMachine(startMachine(startMachine(p, 'oilPump'), 'burnerA'), 'burnerB');
   p = setFuel(startMachine(startMachine(p, 'feederA'), 'feederB'), 0.5);
   p = setFeedwater(p, now.steamFlow + 4 * (0.5 - now.drumLevel));
   p = setLoad(p, now.steamPressure > 0.7 ? 0.3 : 0);
