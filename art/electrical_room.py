@@ -209,6 +209,7 @@ def switchgear(name, w, h, d, bottom):
             with door.item('handle'):
                 m.box((x, y - tall / 2, z - across / 2), (x + 0.008, y + tall / 2, z + across / 2), DARK, bevel=0.008)
                 m.tube([(x + 0.008, HUB, z), (x + 0.022, HUB, z)], 0.062, WORN, sides=14)
+            warning(door, 'sign', 'Arc flash')
         else:
             door = upright('switchgear window middle', 0.63, 1.4)
             # A window to see that the breaker behind it really is open.
@@ -253,6 +254,7 @@ def switchgear(name, w, h, d, bottom):
         for y in (0.3, 1.1, 1.9):
             for x in (back + 0.08, front - 0.08):
                 m.stud((x, y, z), way, 0.01, DARK)
+    PLATES.sign(m, ((back + front) / 2, 1.5, d / 2 - 0.004), SOUTH, 0.3, 'Arc flash')
     return m
 
 
@@ -329,6 +331,10 @@ def generator(name, w, h, d, bottom):
         m.box((-0.48, y, 1.464), (0.48, y + 0.014, 1.478), STEEL, skip='north')
     for x in (-0.24, 0, 0.24):
         m.box((x - 0.012, 0.5, 1.464), (x + 0.012, 1.32, 1.49), STEEL, skip='north')
+    # On each side of the radiator, where somebody walking past would put a hand or an ear.
+    for s, way in ((-1, WEST), (1, EAST)):
+        PLATES.sign(m, (s * 0.562, 1.24, 1.33), way, 0.22, 'Hot surface')
+        PLATES.sign(m, (s * 0.562, 0.93, 1.33), way, 0.22, 'Hearing protection')
     m.tube([(0.3, 1.45, 1.33), (0.3, 1.5, 1.33)], 0.045, DARK, sides=10)
     m.tube([(0.12, 1.08, 0.86), (0.12, 1.24, 0.96), (0.12, 1.3, 1.2)], 0.038, CABLE, sides=8, caps=False)
     m.tube([(-0.2, 0.66, 0.9), (-0.3, 0.56, 1.02), (-0.3, 0.56, 1.2)], 0.038, CABLE, sides=8, caps=False)
@@ -512,7 +518,7 @@ def motor_side(sections, h, d):
                 m.tube([(x + 0.016, y, z), (x + 0.024, y, z)], 0.06, WORN, sides=12)
                 m.box((x + 0.024, y - 0.03, z - 0.016), (x + 0.044, y + 0.12, z + 0.016), WORN, skip='west')
             word(door, 'plate', 'Main breaker')
-            warning(door, 'sign', 'Live parts')
+            warning(door, 'sign', 'Arc flash')
             vent(door, 'vent', 6, door_paint)
             door.close()
             continue
@@ -543,7 +549,7 @@ def motor_side(sections, h, d):
             if part == 12:
                 # A big motor is brought up to speed gently, and that takes the whole height.
                 meter(door, 'meter', 'A', 0.03)
-                warning(door, 'sign', 'Live parts')
+                warning(door, 'sign', 'Arc flash')
                 vent(door, 'vent', 4, door_paint, out=0.01)
                 vent(door, 'ventLow', 3, door_paint, out=0.01)
             elif part >= 4:
@@ -573,6 +579,8 @@ def motor_control_center(name, w, h, d, bottom):
                     m.stud(at, way, 0.008, DARK)
             if side == 'left':
                 word(door, 'name', 'Motor control|center|MCC1')
+            else:
+                warning(door, 'sign', 'Arc flash')
             door.close()
     return m
 
@@ -622,7 +630,7 @@ def station_service_transformer(name, w, h, d, bottom):
     # The upper doors, seen from in front: the one to the south is on the left.
     door = Door(m, 'station transformer left', (face, 1.59, middle + 0.855), EAST, (0.85, 0.42))
     vent(door, 'vent', 5, DOOR)
-    warning(door, 'sign', 'Live parts')
+    warning(door, 'sign', 'High voltage')
     door.close()
     door = Door(m, 'station transformer right', (face, 1.59, middle - 0.005), EAST, (0.85, 0.42))
     word(door, 'name', 'Station service transformer T2|13.8 kV to 480 V')
@@ -692,9 +700,9 @@ def fuel_tank(name, w, h, d, bottom):
         m.flat((gx - 0.045 - (0.004 if k % 4 else 0), 1.0 + k * 0.045, gz + 0.003), NORTH, 0.03 if k % 4 == 0 else 0.018, 0.005, DARK)
 
     front = mid - r - 0.006
-    m.panel((0, 1.18, mid - r + 0.05), NORTH, 0.38, 0.36, 0.054, STEEL)
-    PLATES.word(m, (0, 1.3, front), NORTH, 0.34, 'Diesel')
-    PLATES.sign(m, (0, 1.12, front), NORTH, 0.22, 'No flames')
+    m.panel((0, 1.16, mid - r + 0.05), NORTH, 0.42, 0.44, 0.054, STEEL)
+    PLATES.word(m, (0, 1.305, front), NORTH, 0.34, 'Diesel')
+    PLATES.sign(m, (0, 1.104, front), NORTH, 0.22, 'No open flame')
 
     # A hand pump, for filling it out of a drum.
     px, pz = 0.66, -0.3
@@ -785,13 +793,14 @@ def distribution_board(name, tag):
     wide, tall = door.size('breakers')
     with door.item('breakers'):
         m.box((x - wide / 2, y - tall / 2, face), (x + wide / 2, y + tall / 2, face + 0.004), DARK, skip='north')
-        for i in range(8):
-            foot = y - 0.275 + i * 0.07
+        # Ten breakers, as many as the lines on the card beside it.
+        for i in range(5):
+            foot = y - 0.272 + i * 0.11
             for s in (-1, 1):
                 lo, hi = sorted((s * 0.03, s * 0.2))
-                m.flat(((lo + hi) / 2, foot + 0.026, face + 0.006), SOUTH, hi - lo, 0.052, CABLE)
+                m.flat(((lo + hi) / 2, foot + 0.045, face + 0.006), SOUTH, hi - lo, 0.09, CABLE)
                 toggle = s * (0.085 if (i * 7 + s) % 5 else 0.06)
-                m.box((toggle - 0.014, foot + 0.014, face + 0.006), (toggle + 0.014, foot + 0.038, face + 0.025), PALE, skip='north')
+                m.box((toggle - 0.014, foot + 0.031, face + 0.006), (toggle + 0.014, foot + 0.059, face + 0.025), PALE, skip='north')
     word(door, 'name', f'Lighting panel {tag}|208Y/120 V|Fed from T3')
     x, y, _ = door.at('latch')
     wide, tall = door.size('latch')
@@ -830,6 +839,7 @@ def transfer_switch(name):
         for k in range(4):
             foot = y - 0.0585 + k * 0.035
             m.box((-0.3, foot, at), (0.3, foot + 0.012, at + 0.008), STEEL, skip='north')
+    warning(door, 'sign', 'Arc flash')
     door.close()
     conduits(m, h, RUN, (-0.3, -0.18, 0.18, 0.3), radius=0.028)
     return m
@@ -980,8 +990,8 @@ def fan_and_louvre(name):
     m.tube([(cx + 0.26, 1.06, 0.045), (cx + 0.26, 1.32, 0.045)], 0.014, WORN, sides=6, caps=False)
     m.tube([(cx + 0.3, 0.97, 0.05), (cx + 0.3, cy - 0.02, 0.11), (cx + 0.07, cy + 0.01, 0.16)], 0.009, CABLE, sides=5, caps=False)
     # Kept in sight of anybody working on the batteries.
-    m.box((-0.13, -0.33, 0), (0.13, -0.07, OFF_WALL), STEEL, skip='north')
-    PLATES.sign(m, (0, -0.2, OFF_WALL + 0.002), SOUTH, 0.24, 'No flames')
+    m.box((-0.14, -0.358, 0), (0.14, -0.042, OFF_WALL), STEEL, skip='north')
+    PLATES.sign(m, (0, -0.2, OFF_WALL + 0.002), SOUTH, 0.25, 'No open flame')
     return m
 
 
@@ -1000,8 +1010,8 @@ def eye_wash(name):
         m.tube([(s * 0.06, 0.12, 0.185), (s * 0.05, 0.135, 0.215)], [0.018, 0.024], MOULD, sides=10)
         m.box((s * 0.172 - 0.008, 0.05, 0.04), (s * 0.172 + 0.008, 0.2, 0.07), WORN)
     m.tube([(0.1, 0.05, 0.06), (0.1, 0.0, 0.06), (0.1, -0.12, 0.05)], 0.013, CABLE, sides=6)
-    m.box((-0.125, 0.675, 0), (0.125, 0.925, OFF_WALL), STEEL, skip='north')
-    PLATES.sign(m, (0, 0.8, OFF_WALL + 0.002), SOUTH, 0.235, 'Eye wash')
+    m.box((-0.135, 0.65, 0), (0.135, 0.962, OFF_WALL), STEEL, skip='north')
+    PLATES.sign(m, (0, 0.806, OFF_WALL + 0.002), SOUTH, 0.25, 'Eye wash')
     return m
 
 
@@ -1024,8 +1034,8 @@ def extinguisher(name):
     # A stiff hose and the horn, clipped to the side.
     m.tube([(0.02, 0.628, z), (0.06, 0.632, z), (0.1, 0.6, z), (0.112, 0.52, z), (0.112, 0.4, z)], 0.012, CABLE, sides=6, caps=False)
     m.tube([(0.112, 0.4, z), (0.112, 0.36, z), (0.112, 0.33, z), (0.112, 0.13, z)], [0.016, 0.018, 0.022, 0.047], DARK, sides=10)
-    m.box((-0.125, 0.82, 0), (0.125, 1.07, OFF_WALL), STEEL, skip='north')
-    PLATES.sign(m, (0, 0.945, OFF_WALL + 0.002), SOUTH, 0.235, 'Fire extinguisher')
+    m.box((-0.135, 0.8, 0), (0.135, 1.112, OFF_WALL), STEEL, skip='north')
+    PLATES.sign(m, (0, 0.956, OFF_WALL + 0.002), SOUTH, 0.25, 'Fire extinguisher')
     return m
 
 
