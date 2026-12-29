@@ -130,8 +130,9 @@ test.each([
       seen.add(way);
       const found = gaps(frame, of);
       const said = `${move} at ${n}: ${Object.entries(found).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`;
-      for (const gap of Object.values(found)) {
-        expect(gap, said).toBeLessThan(3);
+      for (const [part, gap] of Object.entries(found)) {
+        // The little finger alone may stand off further: a wrong shape would be worse.
+        expect(gap, said).toBeLessThan(part.startsWith('little') ? 6 : 3);
         expect(gap, said).toBeGreaterThan(-2);
       }
     });

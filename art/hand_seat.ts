@@ -22,7 +22,7 @@ const start = data[side].grip as { at: number[]; turn: number[]; pose: Pose };
 // --- The gun's distances, worked out where asked for and kept ---------------------
 
 const CELL = 0.0025;
-const FAR = 0.02;
+const FAR = 0.045;
 /** Signed metres from one of the gun's two parts, less than nothing inside it. */
 function field(bone: 'gun' | 'pump') {
   const pieces = gun.filter((p: Piece) => p.bone === bone);
@@ -86,6 +86,14 @@ const turn0 = new Quaternion(...(start.turn as [number, number, number, number])
 const at0 = new Vector3(...(start.at as [number, number, number]));
 const webOf = (pose: Pose) => joints(side, pose, 'thumb')[1]!.clone().add(joints(side, pose, 'index')[0]!).multiplyScalar(0.5);
 const web0 = webOf(start.pose).applyQuaternion(turn0).add(at0);
+/** Where the web of the right hand belongs: the top right of the stock's wrist, as measured. */
+const SEAT = new Vector3(0.016, -0.006, 0.055);
+// With RESEAT set, it begins there, however the hand was turned.
+if (side === 'right' && process.env.RESEAT) {
+  const move = SEAT.clone().sub(web0);
+  at0.add(move);
+  web0.add(move);
+}
 
 /** Where in x the holding fingers' turns to the side begin. */
 const ASIDE = 10 + 3 * holding.length + (side === 'right' ? 3 : 0);
@@ -109,7 +117,11 @@ function grip(x: number[]) {
     const end = near(x[12 + 3 * f]!, 2, middle * 0.5, 70);
     pose[name] = (next = [knuckle, middle, end, clip(x[ASIDE + f]!, [-10, 10])]);
   });
-  if (side === 'right') pose.index = [clip(x[19]!, [0, 60]), clip(x[20]!, [0, 95]), clip(x[21]!, [0, 66]), start.pose.index[3]!];
+  // The forefinger curves to the trigger: bent at the middle, the end less.
+  if (side === 'right') {
+    const middle = clip(x[20]!, [20, 95]);
+    pose.index = [clip(x[19]!, [0, 60]), middle, clip(x[21]!, [middle * 0.3, Math.min(66, middle * 0.9)]), start.pose.index[3]!];
+  }
   return { at: where, turn: turned, pose: Object.fromEntries(FINGERS.map((n) => [n, pose[n]])) as Pose };
 }
 
@@ -159,7 +171,7 @@ function score(x: number[], say = false): number {
     deepest = Math.max(deepest, worst);
     if (n === 1 || n === 3)
       PATCHES.forEach((list, p) => {
-        const gap = list.reduce((least, s) => Math.min(least, far(s)), 20);
+        const gap = list.reduce((least, s) => Math.min(least, far(s)), 45);
         if (n === 1) gaps[p] = gap;
         // The little finger alone may stand off a little more, if nothing else will do.
         const slack = p === PATCHES.length - 1 ? 2.5 : 0;
@@ -169,7 +181,7 @@ function score(x: number[], say = false): number {
     const wrist = side === 'left' ? arms.L : arms.R;
     const [turned, hand] = side === 'left' ? [frame.handTurn, frame.hand] : [frame.rightTurn, frame.rightWrist];
     const { share } = strain(side, turned, wrist.elbow.clone().sub(hand).normalize());
-    mark += Math.max(0, share - 0.9) * 20;
+    mark += Math.max(0, share - (side === 'right' ? Number(process.env.SHARE ?? 0.55) : 0.9)) * 40;
   });
   holding.forEach((name) => {
     const tip = joints(side, of.pose, name)[3]!.clone().applyQuaternion(of.turn).add(of.at);
@@ -180,8 +192,16 @@ function score(x: number[], say = false): number {
     // Over the top to the left, and the forefinger's pad at the trigger.
     mark += Math.max(0, thumb.x + 0.004) * 300 + Math.max(0, -0.016 - thumb.y) * 300;
     const index = joints(side, of.pose, 'index');
+    // The web stays on the wood behind the receiver, on its top and right, and
+    // the hand stays turned much as it was: this is a hand on a stock.
+    const web = webOf(of.pose).applyQuaternion(of.turn).add(of.at);
+    mark += (Math.max(0, 0.035 - web.z) + Math.max(0, web.z - 0.075) + Math.max(0, -0.024 - web.y) + Math.max(0, -web.x)) * 2000;
+    mark += Math.max(0, of.turn.angleTo(turn0) / RADIANS - Number(process.env.TURN ?? 15)) * 2;
+    mark += web.distanceTo(SEAT) * 600;
     const pad = index[2]!.clone().lerp(index[3]!, 0.5).applyQuaternion(of.turn).add(of.at);
-    mark += pad.distanceTo(trigger) * 250;
+    mark += pad.distanceTo(trigger) * 700;
+    // Low enough that the forearm leaves downwards, out of the view's corner.
+    mark += Math.max(0, of.at.y + 0.022) * 2500;
   } else mark += Math.max(0, thumb.x + 0.012) * 200 + Math.max(0, -0.475 - of.at.z) * 200;
   // Of two as good, the one nearer where it was.
   mark += (Math.abs(x[0]!) + Math.abs(x[1]!) + Math.abs(x[2]!)) * 30;
@@ -196,7 +216,7 @@ const chance = () => (state = (Math.imul(state ^ (state >>> 15), 2246822519) + 3
 const normal = () => Math.sqrt(-2 * Math.log(chance() + 1e-12)) * Math.cos(2 * Math.PI * chance());
 
 const x0 = [0, 0, 0, 0, 0, 0, ...start.pose.thumb, ...holding.flatMap((n) => start.pose[n].slice(0, 3)), ...(side === 'right' ? start.pose.index.slice(0, 3) : []), ...holding.map((n) => start.pose[n][3]!)];
-const spread = [0.004, 0.004, 0.005, 5, 5, 5, 6, 6, 8, 10, ...[0, 1, 2, 3].slice(0, holding.length).flatMap(() => [8, 10, 8]), ...(side === 'right' ? [8, 10, 8] : []), ...holding.map(() => 4)];
+const spread = [0.006, 0.006, 0.007, 8, 8, 8, 6, 6, 8, 10, ...[0, 1, 2, 3].slice(0, holding.length).flatMap(() => [8, 10, 8]), ...(side === 'right' ? [8, 10, 8] : []), ...holding.map(() => 4)];
 
 let best = { x: x0, mark: score(x0, true) };
 // First many very different ones: the best of them may be nowhere near the start.
@@ -231,7 +251,9 @@ function exact(x: number[], say = false): number {
     const slack = p === stood.length - 1 ? 2.5 : 0;
     mark += Math.max(0, gap - 2.6 - slack) * 30 + Math.max(0, -1.6 - gap) * 30;
   });
-  const deep = Object.values(deepest(frames)).map((d) => d.deep);
+  const inMost = Object.values(deepest(frames));
+  const deep = inMost.map((d) => d.deep);
+  if (say) console.log('in most:', inMost[1]!.what, inMost[3]!.what);
   mark += deep.reduce((sum, d) => sum + Math.max(0, d - 1.7) * 30, 0);
   if (say) console.log('exact gaps mm', stood.map((g) => g.toFixed(1)).join(' '), 'deepest', deep.map((d) => d.toFixed(1)).join(' '), 'mark', mark.toFixed(1));
   return mark;
