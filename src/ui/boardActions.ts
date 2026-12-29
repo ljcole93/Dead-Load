@@ -3,7 +3,6 @@
 import data from '../data/board.json' with { type: 'json' };
 import plant from '../data/plant.json' with { type: 'json' };
 import {
-  lightFire,
   type Machine,
   type Plant,
   type Readings,
@@ -11,9 +10,11 @@ import {
   resetTurbine,
   setAir,
   setFeedwater,
+  setFgr,
   setFuel,
   setLevelControl,
   setLoad,
+  setSecondaryAir,
   startMachine,
   startPurge,
   type Step,
@@ -53,13 +54,15 @@ export interface Control {
   read: (now: Readings) => number;
   most: number;
   move: (direction: 1 | -1) => Press;
+  /** Set on the boiler page, beside its fan, under this word. The rest are on the controls page. */
+  boiler?: string;
   /** Something that can work it instead of the player. */
   auto?: { on: (now: Readings) => boolean; press: (now: Readings) => Press };
 }
 
 function control(
   label: string,
-  demand: 'loadDemand' | 'fuelDemand' | 'airDemand' | 'feedwaterDemand',
+  demand: 'loadDemand' | 'fuelDemand' | 'airDemand' | 'secondaryDemand' | 'fgrDemand' | 'feedwaterDemand',
   set: (p: Plant, to: number) => Plant,
   step?: Step,
   most = 1,
@@ -75,7 +78,9 @@ function control(
 export const CONTROLS: Control[] = [
   control('Load', 'loadDemand', setLoad, 'setLoad'),
   control('Fuel', 'fuelDemand', setFuel, 'setFuel'),
-  control('Air', 'airDemand', setAir),
+  { ...control('Air', 'airDemand', setAir), boiler: 'Air' },
+  { ...control('Secondary air', 'secondaryDemand', setSecondaryAir), boiler: 'Air' },
+  { ...control('FGR', 'fgrDemand', setFgr), boiler: 'FGR' },
   {
     ...control('Feedwater', 'feedwaterDemand', setFeedwater, undefined, plant.feedwaterMost),
     // The old level controller. Working the feedwater by hand switches it off too.
@@ -93,11 +98,11 @@ export interface Switch {
   press: (now: Readings) => Press;
 }
 
-function machine(label: string, name: Machine): Switch {
+function machine(label: string, name: Machine, words: [on: string, off: string] = ['Running', 'Stopped']): Switch {
   const on = (now: Readings): boolean => now.running[name];
   return {
     label: () => label,
-    state: (now) => (on(now) ? 'Running' : 'Stopped'),
+    state: (now) => (on(now) ? words[0] : words[1]),
     on,
     lamp: true,
     press: (now) =>
@@ -129,6 +134,8 @@ export const SWITCHES = {
   feedPumpB: machine('Feed pump B', 'feedPumpB'),
   boiler: trip('boiler', (now) => now.boilerTripped, tripBoiler, { act: resetBoiler, step: 'resetBoiler' }),
   primaryAirFan: machine('Primary air fan', 'primaryAirFan'),
+  secondaryAirFan: machine('Secondary fan', 'secondaryAirFan'),
+  fgrFan: machine('FGR fan', 'fgrFan'),
   idFan: machine('ID fan', 'idFan'),
   purge: {
     label: () => 'Purge',
@@ -139,13 +146,9 @@ export const SWITCHES = {
   },
   feederA: machine('Feeder A', 'feederA'),
   feederB: machine('Feeder B', 'feederB'),
-  light: {
-    label: () => 'Light fire',
-    state: (now) => (now.fireLit ? 'Lit' : 'Out'),
-    on: (now) => now.fireLit,
-    lamp: true,
-    press: () => ({ act: lightFire, step: 'lightFire' }),
-  },
+  burnerA: machine('Burner A', 'burnerA', ['On', 'Off']),
+  burnerB: machine('Burner B', 'burnerB', ['On', 'Off']),
+  oilPump: machine('Oil pump', 'oilPump'),
   conveyor: machine('Conveyor', 'conveyor'),
   turbine: trip('turbine', (now) => now.turbineTripped, tripTurbine, { act: resetTurbine, step: 'resetTurbine' }),
 } satisfies Record<string, Switch>;

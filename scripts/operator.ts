@@ -6,7 +6,6 @@ import { createSchedule, EQUIPMENT, fix, resetBreaker, type Schedule, stepCasual
 import {
   closeBreaker,
   coldPlant,
-  lightFire,
   type Machine,
   type Motor,
   type Plant,
@@ -41,7 +40,9 @@ const WARMING_AIR = 0.6;
 const inSteps = (value: number): number => Math.min(1, Math.max(0, Math.round(value / STEP) * STEP));
 
 const MOTORS: Motor[] = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'];
-const START_UP: Machine[] = ['backupGenerator', 'primaryAirFan', 'idFan', 'conveyor'];
+/** The ID fan first, as no other starts without it. */
+const START_UP: Machine[] = ['backupGenerator', 'idFan', 'primaryAirFan', 'conveyor', 'secondaryAirFan', 'fgrFan'];
+const LIGHTING: Machine[] = ['oilPump', 'burnerA', 'burnerB'];
 
 /** What to press before walking out to a casualty, or no change if nothing is that urgent. */
 function pressFirst(p: Plant): Plant {
@@ -58,6 +59,18 @@ function pressFirst(p: Plant): Plant {
 
 const startFeedPump = (p: Plant): Plant => startMachine(p, whyNot(p, 'feedPumpA') ? 'feedPumpB' : 'feedPumpA');
 
+/** From a trip or from cold to wood on the bed: purge, warm the bed if it needs it, then feed it. */
+function light(p: Plant): Plant {
+  const now = readPlant(p);
+  if (now.boilerTripped && !whyNot(p, 'resetBoiler')) return resetBoiler(p);
+  if (now.airDemand !== WARMING_AIR) return setAir(p, WARMING_AIR);
+  if (!now.fireLit && now.purgeProgress < 1) return startPurge(p);
+  if (now.fuelDemand !== WARMING_FUEL) return setFuel(p, WARMING_FUEL);
+  if (!whyNot(p, 'feederA')) return startMachine(p, 'feederA');
+  const cold = LIGHTING.find((machine) => !now.running[machine]);
+  return cold ? startMachine(p, cold) : p;
+}
+
 /** The next press, or no change if there is nothing to do. The breaker is timed separately. */
 function press(p: Plant): Plant {
   const now = readPlant(p);
@@ -65,12 +78,7 @@ function press(p: Plant): Plant {
   if (stopped) return startMachine(p, stopped);
   if (!now.running.feedPumpA && !now.running.feedPumpB) return startFeedPump(p);
   if (now.turbineTripped && !whyNot(p, 'resetTurbine')) return resetTurbine(p);
-  if (!now.fireLit) {
-    if (now.boilerTripped && !whyNot(p, 'resetBoiler')) return resetBoiler(p);
-    if (now.airDemand !== WARMING_AIR) return setAir(p, WARMING_AIR);
-    return now.purgeProgress < 1 ? startPurge(p) : lightFire(p);
-  }
-  if (!now.running.feederA) return startMachine(p, 'feederA');
+  if (!now.running.feederA) return light(p);
   if (!now.running.feederB) return startMachine(p, 'feederB');
   if (!now.breakerClosed) {
     if (now.fuelDemand !== WARMING_FUEL) return setFuel(p, WARMING_FUEL);
