@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { AnimationClip, AnimationMixer, Euler, LoopOnce, type Object3D, SkinnedMesh, Vector3 } from 'three';
+import { AnimationClip, AnimationMixer, Euler, LoopOnce, type Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { beforeAll, expect, test } from 'vitest';
 import limits from '../../art/zombies/limits.json' with { type: 'json' };
@@ -146,6 +146,16 @@ function bones(name: string, seconds: number): (bone: string) => Object3D {
   return (bone) => scene.getObjectByName(bone)!;
 }
 const place = (of: Object3D) => of.getWorldPosition(new Vector3());
+
+test('the one thrown back lies flat on its back', () => {
+  const bone = bones('FallBack', length('FallBack'));
+  // It faces +z standing, so on its back that way is up.
+  const up = (of: string) => new Vector3(0, 0, 1).applyQuaternion(bone(of).getWorldQuaternion(new Quaternion())).y;
+  expect(up('hips')).toBeGreaterThan(0.85);
+  expect(up('chest')).toBeGreaterThan(0.85);
+  // A slack head may roll to one side, but not over onto its face.
+  expect(up('head')).toBeGreaterThan(0.3);
+});
 
 test('a body lying still has its hands and feet down', () => {
   for (const name of FALLS) {

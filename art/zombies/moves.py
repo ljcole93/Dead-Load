@@ -676,17 +676,23 @@ def fall_back():
         0.0,
         {
             'shin': (fading(30, 0.5), 45),
-            'thigh': (fading(50, 0.5), (15, 10)),
-            'belly': (fading(120, 0.5), (0, 0, 0)),
-            'chest': (fading(120, 0.5), (-4, 0, 0)),
-            'neck': (fading(45, 0.6), (25, 0, 0)),
-            'head': (fading(25, 0.6), (15, 0, 0)),
+            'thigh': (fading(50, 1.11), (15, 8)),
+            'belly': (fading(200, 1.11), (0, 0, 0)),
+            'chest': (fading(200, 1.11), (0, 0, 0)),
+            'neck': (fading(45, 1.11), (20, 0, 0)),
+            'head': (fading(25, 1.11), (15, 0, 0)),
             'arm': (fading(3, 0.3), None),
             'forearm': (fading(2, 0.3), 20),
         },
-        # The chest first and hardest; the head, the legs and last the arms follow.
-        thrown=({'chest': (5.2, 1.3), 'belly': (3.9, 1.3), 'hips': (3.4, 1.3), 'neck': (1.6, 0.8), 'head': (1.2, 0.6),
-                 'thigh': (2.2, 1.1), 'shin': (1.0, 0.6), 'foot': (0.3, 0.3)}, 5.0),
+        # The chest first and hardest (m/s back, m/s up); the head, the legs and
+        # last the arms follow. Tried over and over until it landed flat.
+        thrown=(
+            {
+                'chest': (4.38, 0.91), 'belly': (3.57, 0.91), 'hips': (2.76, 0.91), 'neck': (3.5, 0.91),
+                'head': (3.07, 0.73), 'thigh': (1.24, 0.73), 'shin': (0.62, 0.46), 'foot': (0.3, 0.3),
+            },
+            1.57,
+        ),
         jolt=(('belly', 12), ('chest', 16), ('neck', 16)),
     )
 
