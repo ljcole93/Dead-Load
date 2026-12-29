@@ -1,11 +1,11 @@
-// How the new look lays its own surfaces over the plain walls. Two surfaces in
-// the same place flicker, so every new one has to stand clear of the old.
+// How a room lays its surfaces over the walls of the map. Each stands a hair
+// proud of the block it covers, which also closes the joins between them.
 import type { BufferGeometry } from 'three';
 import type { Rect } from './collision.ts';
 import { STATION } from './layout.ts';
 import type { Box } from './rooms.ts';
 
-/** How far a new surface stands proud of the old one under it. */
+/** How far a surface stands proud of the block under it. */
 export const SKIN = 0.006;
 
 /** Brings a surface a hair nearer the eye, so that what it is laid over never shows through it. */

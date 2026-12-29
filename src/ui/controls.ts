@@ -60,50 +60,42 @@ export function createSliders(): Settings {
   return settings;
 }
 
-export interface LookSwitches {
-  readonly newLook: boolean;
+export interface ZombieSwitches {
   readonly zombies: boolean;
   readonly crowd: boolean;
-  /** Shows what the new look is up to beside its switch. */
-  report(state: 'plain' | 'loading' | 'new' | 'failed'): void;
 }
 
-/** The test menu's switches for the new look, and for the zombies standing in it. */
-export function createLookSwitches(newLook: boolean, zombies: boolean, crowd: boolean): LookSwitches {
-  const look = find<HTMLInputElement>('newLook');
+/** The test menu's switches for the zombies standing about. */
+export function createZombieSwitches(zombies: boolean, crowd: boolean): ZombieSwitches {
   const dead = find<HTMLInputElement>('zombies');
   const many = find<HTMLInputElement>('crowd');
-  const lookState = find('newLookState');
-  look.checked = newLook;
   dead.checked = zombies || crowd;
   many.checked = crowd;
-  look.checked ||= crowd;
-  // The zombies are only made for the new look, so asking for them turns it on.
+  // A crowd is zombies too.
   dead.addEventListener('change', () => {
-    if (dead.checked) look.checked = true;
-    else many.checked = false;
+    if (!dead.checked) many.checked = false;
   });
   many.addEventListener('change', () => {
-    if (many.checked) look.checked = dead.checked = true;
+    if (many.checked) dead.checked = true;
   });
-  look.addEventListener('change', () => {
-    if (!look.checked) dead.checked = many.checked = false;
-  });
-  const words = { plain: 'Off', loading: 'Loading', new: 'On', failed: 'Failed' };
   return {
-    get newLook() {
-      return look.checked;
-    },
     get zombies() {
       return dead.checked;
     },
     get crowd() {
       return many.checked;
     },
-    report(state) {
-      if (lookState.textContent !== words[state]) lookState.textContent = words[state];
-    },
   };
+}
+
+/** Says on the loading screen that the station couldn't load, and offers to start again. */
+export function showLoadFailed(): void {
+  find('loadingWords').textContent = 'The station couldn’t load.';
+  find('loadingTrack').hidden = true;
+  const retry = find<HTMLButtonElement>('retry');
+  retry.hidden = false;
+  // The page starts over, as the browser won't ask again for code that failed to load.
+  onPress(retry, () => location.reload());
 }
 
 /** The bar is on screen only while some stamina is missing. */

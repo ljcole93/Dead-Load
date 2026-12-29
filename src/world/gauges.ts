@@ -1,4 +1,4 @@
-// The sight glass and the drum gauges, which show the real level in both looks.
+// The sight glass and the drum gauges, which show the real level.
 // They need no power, so they are never too dark to read.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Sphere, Vector3 } from 'three';
 import { STATION } from './layout.ts';
@@ -9,13 +9,11 @@ const DIMMEST = 0.4;
 // Where art/boiler_house.py leaves room for them, from the middle of each machine's foot.
 const FACE = { out: 0.119, up: 0.855, radius: 0.185 };
 const GLASS = { from: 0.048, to: 0.094, half: 0.04, bottom: 0.38, top: 0.92 };
-// The plain look has bare boxes, so they go on the outside of those.
-const PROUD = 0.004;
 
 export interface DrumGauges {
   mesh: Mesh;
   /** level is the drum's, from 0, empty, to 1. */
-  set(level: number, newLook: boolean): void;
+  set(level: number): void;
   /** How brightly the station's lamps burn, from 0 to 1. */
   burn(station: number): void;
 }
@@ -64,8 +62,8 @@ export function createDrumGauges(): DrumGauges {
   const corner = new Vector3();
   const place = new Matrix4();
   let shown = '';
-  function set(level: number, newLook: boolean): void {
-    const now = `${level.toFixed(3)} ${newLook}`;
+  function set(level: number): void {
+    const now = level.toFixed(3);
     if (now === shown) return;
     shown = now;
     let at = 0;
@@ -79,7 +77,7 @@ export function createDrumGauges(): DrumGauges {
     // The scale on a face runs clockwise from low on the left to low on the right.
     const turn = Math.PI * (0.75 - 1.5 * level);
     for (const e of dials) {
-      const out = newLook ? middle(e).x + FACE.out : e.maxX + PROUD;
+      const out = middle(e).x + FACE.out;
       place.makeTranslation(out, e.bottom + FACE.up, middle(e).z);
       put(disc);
       place.makeRotationX(turn).setPosition(out + 0.002, e.bottom + FACE.up, middle(e).z);
@@ -87,20 +85,19 @@ export function createDrumGauges(): DrumGauges {
     }
     for (const e of glasses) {
       const { x, z } = middle(e);
-      const deep = newLook ? GLASS.half * 2 : e.maxZ - e.minZ + PROUD * 2;
       const across = GLASS.to - GLASS.from;
       const centreX = x + (GLASS.from + GLASS.to) / 2;
       const low = e.bottom + GLASS.bottom;
       const tall = GLASS.top - GLASS.bottom;
       const full = Math.max(0.01, level) * tall;
       for (const [part, foot, height] of [[water, low, full], [empty, low + full, Math.max(0.001, tall - full)]] as const) {
-        place.makeScale(across, height, deep).setPosition(centreX, foot, z);
+        place.makeScale(across, height, GLASS.half * 2).setPosition(centreX, foot, z);
         put(part);
       }
     }
     positions.needsUpdate = true;
   }
-  set(0.5, false);
+  set(0.5);
   shape.computeBoundingBox();
 
   return {

@@ -1,4 +1,4 @@
-// What both looks share when they draw pipes and the valves on them.
+// What the rooms, the yards and the floor plan share when they draw pipes and the valves on them.
 import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
 import pipes from '../data/pipes.json' with { type: 'json' };
 

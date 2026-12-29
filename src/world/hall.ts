@@ -1,4 +1,4 @@
-// One of the station's big rooms in the new look. Walls, floors, decks, stairs
+// One of the station's big rooms. Walls, floors, decks, stairs
 // and rails are built from the layout, and the machines come from the scripts in
 // art/. It only dresses the room. What can be walked into is still the map's.
 import {
@@ -234,7 +234,7 @@ export interface Hall {
   handwheel: Mesh | undefined;
   /** The wheels of the hand valves on its pipes, which turn the same way. */
   drainWheels: Mesh[];
-  /** A door leaf in this look, where the leaf stands when shut. */
+  /** A door leaf of this room's, where the leaf stands when shut. */
   door(leaf: Rect & { bottom: number; top: number }): { shape: BufferGeometry; paint: Material };
 }
 
@@ -690,7 +690,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       // Only the bare floors and walls take the shade of a machine's box where it stands. What is drawn inside it is the machine itself.
       const mesh = new Mesh(room.store(mergeGeometries(some), kind === 'paint' || kind === 'dial'), paints[kind]);
       mesh.receiveShadow = kind !== 'glow';
-      // Drawn before the plain look, which these mostly hide.
+      // Drawn before the little that lies under them.
       mesh.renderOrder = -1;
       (where === 'beyond' ? outside : group).add(mesh);
       still.push(mesh);

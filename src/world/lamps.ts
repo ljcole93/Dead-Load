@@ -1,4 +1,4 @@
-// The new look's light. A few real-time lamps with shadows serve whichever zone
+// The station's light. A few real-time lamps with shadows serve whichever zone
 // the player is in. Every other lamp, and those same lamps once the player has
 // left, are worked out once and kept in the surfaces. So are the emergency lamps,
 // which only light up when all the others are out.

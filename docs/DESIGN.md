@@ -138,16 +138,16 @@ and warning amber are used only for alarms and warnings.
 Art is original or CC0, with no real brands. Textures are muted, so that lamps,
 alarms and warnings stand out. Names and sound stay original.
 
-Every room, both yards, the fence and the outside walls have this look. It is on
-from the start. Until the plain look is removed, the hidden test menu still
-switches back to it, and so does `?plain` in the address.
+Every room, both yards, the fence and the outside walls have this look, and it is
+the only one. If it can't be loaded, the loading screen says so and offers to try
+again. The night never starts in an empty world.
 
 Out of doors the walls are ribbed sheet on a concrete plinth, the fuel is waste
 wood in a dry pile and a darker, shining wet one, and the fence is one section
 between each two posts, so that one can be knocked down by itself. The only light
 at night is the yard lamps, the fence lights and a faint moon.
 
-A room in this look has up to three real-time lamps with shadows, which move to
+A room has up to three real-time lamps with shadows, which move to
 wherever the player is. All other light is worked out once and kept in the
 surfaces, in three parts: the sky's, the lamps' and the emergency lamps'. So the
 lamps can go out, and the emergency lamps shine only in a blackout. Soft dark
@@ -175,7 +175,7 @@ power reaches it. Their settings are in src/data/signs.json.
 ## Architecture
 - TypeScript, Vite and Three.js. No physics engine: the player and enemies are
   simple shapes that collide with walls and boxes.
-- three.quarks draws the steam and the smoke. It is not used in the plain look.
+- three.quarks draws the steam and the smoke.
 - Plain DOM for menus, the handheld and touch buttons, over the 3D view.
 - Capacitor wraps the finished web build for Android. GitHub Actions builds it.
 - Everything ships inside the app and works offline, except ads.

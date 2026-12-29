@@ -66,12 +66,6 @@ export const deckHall = (deck: Rect): HallName | undefined => hallOf(deck, deck.
 export const pipeHall = (pipe: { points: readonly { x: number; y: number; z: number }[] }): HallName | undefined =>
   NAMES.find((n) => pipe.points.some((p) => within(HALLS[n], p.x, p.y, p.z)));
 
-/** True for a machine, stair or rail that the new look draws its own version of. */
-export const redrawn = (r: Rect, name?: string) => hallOf(r) !== undefined || (name !== undefined && controlRoom.replaces.includes(name));
-
-/** True for a lamp that hangs in a dressed room. */
-export const roomLamp = (at: { x: number; y: number; z: number }) => within(CONTROL_ROOM, at.x, at.y, at.z) || hallAt(at.x, at.y, at.z) !== undefined;
-
 /** Which dressed room a door belongs to, if any. One between two belongs to the first. */
 export function doorRoom(door: Rect & { bottom: number }): 'control' | HallName | undefined {
   const [x, z] = [(door.minX + door.maxX) / 2, (door.minZ + door.maxZ) / 2];

@@ -2,6 +2,7 @@
 // without a graphics chip draws a few pictures a second, so a script that went
 // by its own clock would find the game somewhere else each time. Here time only
 // passes in the game when a script plays it, by the same step for every picture.
+// Only some of those pictures reach the screen, as nobody sees the rest.
 import { type Browser, type CDPSession, type Page, chromium } from 'playwright-core';
 import { type PreviewServer, preview } from 'vite';
 
@@ -19,7 +20,7 @@ export interface State {
   valve: number;
   /** How brightly each kind of lamp burns, from 0 to 1. */
   lamps: { station: number; emergency: number };
-  look: 'plain' | 'loading' | 'new' | 'failed';
+  station: 'loading' | 'ready' | 'failed';
   /** Things the graphics chip has been given so far. */
   prepared: number;
   /** Puffs of steam in the air. */
@@ -38,13 +39,33 @@ export const FULL = { width: 844, height: 390 };
 const FINE = 2;
 /** The same for the 3D world while nobody is looking. The words and buttons over it stay fine. */
 const COARSE = 0.25;
+/** While time passes, the 3D world is drawn on the screen for one picture in this many, and for the last. */
+const DRAWN = 4;
 
 /** Runs in the page, before the game. Time runs freely until the first call to play. */
-function addClock([step, coarse]: [number, number]): void {
+function addClock([step, coarse, drawn]: [number, number, number]): void {
   const fine = window.devicePixelRatio;
   let ratio = coarse;
   Object.defineProperty(window, 'devicePixelRatio', { get: () => ratio });
   const draw = window.requestAnimationFrame.bind(window);
+  // What goes to the screen can be left out without the game knowing: it still
+  // does all its work for the picture, shadows included, and counts it.
+  let skipping = false;
+  let offScreen = false;
+  let taken = 0;
+  const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const bind = gl['bindFramebuffer']!;
+  gl['bindFramebuffer'] = function (this: unknown, target: unknown, to: unknown) {
+    // 0x8ca8 is the framebuffer that is only read from.
+    if (target !== 0x8ca8) offScreen = to !== null;
+    return bind.call(this, target, to);
+  };
+  for (const name of ['clear', 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+    const real = gl[name]!;
+    gl[name] = function (this: unknown, ...args: unknown[]) {
+      if (!skipping || offScreen) return real.apply(this, args);
+    };
+  }
   const forget = window.clearTimeout.bind(window);
   let now = 0;
   let left = Infinity;
@@ -67,6 +88,8 @@ function addClock([step, coarse]: [number, number]): void {
     for (const [id, { due, act }] of [...timers].sort(([, a], [, b]) => a.due - b.due)) {
       if (due <= now && timers.delete(id)) act();
     }
+    // The last one played is always drawn, so that what is on the screen is now.
+    skipping = left !== 1 && ++taken % drawn !== 0;
     const these = waiting;
     waiting = [];
     for (const next of these) next(now);
@@ -109,12 +132,22 @@ export interface Stage {
   close(): Promise<void>;
 }
 
+export interface Options {
+  width?: number;
+  height?: number;
+  step?: number;
+  ready?: boolean;
+  /** Files the page can't have, as a pattern of addresses. What the page says about them is not held against it. */
+  block?: string;
+  /** Random breakdowns are off unless asked for, so that each part finds the plant as it left it. */
+  breakdowns?: boolean;
+}
+
 export interface Theatre {
   /** All that has gone wrong so far. The page's own errors are added to it. */
   errors: string[];
   /** Opens the game and holds it still, once it is ready. Each picture of it takes `step` seconds. */
-  /** Random breakdowns are off unless asked for, so that each part finds the plant as it left it. */
-  open(query: string, options?: { width?: number; height?: number; step?: number; ready?: boolean; breakdowns?: boolean }): Promise<Stage>;
+  open(query: string, options?: Options): Promise<Stage>;
   close(): Promise<void>;
 }
 
@@ -127,22 +160,23 @@ export async function openTheatre(): Promise<Theatre> {
   const errors: string[] = [];
   return {
     errors,
-    async open(query, { width = FULL.width, height = FULL.height, step = 1 / 15, ready = true, breakdowns = false } = {}) {
+    async open(query, { width = FULL.width, height = FULL.height, step = 1 / 15, ready = true, block, breakdowns = false } = {}) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: FINE, hasTouch: true, isMobile: true });
       page.on('pageerror', (e) => errors.push(`${query} ${e.message}`));
       page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(`${query} ${m.text()}`);
+        if (m.type() === 'error' && !block) errors.push(`${query} ${m.text()}`);
       });
       const thumbs = await page.context().newCDPSession(page);
       const fine = (on: boolean): Promise<void> => page.evaluate((yes) => (window as unknown as Game).clock.fine(yes), on);
       const pictures = (count: number): Promise<void> => page.evaluate((n) => (window as unknown as Game).clock.play(n), count);
       const play = (seconds: number): Promise<void> => pictures(Math.max(1, Math.round(seconds / step)));
       const snap = async (name: string): Promise<void> => void (await page.screenshot({ path: `shots/${name}.png` }));
-      await page.addInitScript(addClock, [step, COARSE] as [number, number]);
+      if (block) await page.route(block, (route) => route.abort());
+      await page.addInitScript(addClock, [step, COARSE, DRAWN] as [number, number, number]);
       await page.goto(url + query + (breakdowns ? '' : `${query ? '&' : '?'}calm`));
       await page.waitForFunction('window.deadLoad', undefined, { timeout: 30000 });
       if (ready) {
-        await page.waitForFunction(() => (window as unknown as Game).deadLoad().look !== 'loading' && document.getElementById('loading')!.hidden, undefined, { timeout: 90000 });
+        await page.waitForFunction(() => (window as unknown as Game).deadLoad().station !== 'loading' && document.getElementById('loading')!.hidden, undefined, { timeout: 90000 });
         await play(1);
       }
       return {

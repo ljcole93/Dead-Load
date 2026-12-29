@@ -277,7 +277,7 @@ test('every doorway of a dressed room has a sill that reaches from the room to t
   }
 });
 
-test('no new surface in a dressed room is level with the plain one under it, which would flicker', () => {
+test('every surface a dressed room lays over a wall stands proud of it, which closes the joins', () => {
   for (const room of [CONTROL_ROOM, ...Object.values(HALLS)]) {
     let covered = 0;
     for (const solid of STATION.SOLIDS.filter((s) => s.kind === 'wall' || s.kind === 'box')) {
@@ -345,7 +345,7 @@ test('the gallery hides the control room’s windows from those right under it',
   expect(hidden(27, 4 + eye, 25)).toBe(false);
 });
 
-test('shut in a dressed room, nothing of the plain look is drawn but its signs', () => {
+test('shut in a hall, nothing is drawn that no room builds but its signs', () => {
   const box = (x: number, top = 3, z = 5) => ({ min: { x, y: 0, z }, max: { x: x + 1, y: top, z: z + 1 } });
   const [inside, away, yard, stack] = [box(20), box(40), box(-8), box(-8, STATION.WALL_HEIGHT + 5)];
   const only = (...places: Place[]) => new Set(places);
@@ -357,12 +357,10 @@ test('shut in a dressed room, nothing of the plain look is drawn but its signs',
   // Over the walls of the boiler house, which has no roof, show only the tallest things in the yard.
   expect(couldShow(only('boiler'), stack, 'rest')).toBe(true);
   expect(couldShow(only('boiler'), yard, 'rest')).toBe(false);
-  // From the yards show the yards and the outsides of the walls.
-  const wall = { min: { x: 15, y: 0, z: -1 }, max: { x: 46, y: STATION.WALL_HEIGHT, z: 31 } };
+  // From the yards shows what is out of doors, and none of the indoors.
   expect(couldShow(only('open'), yard, 'rest')).toBe(true);
-  expect(couldShow(only('open'), wall, 'shell')).toBe(true);
-  // Indoors every wall has a new surface. The control room keeps some of its plain furniture.
-  expect(couldShow(only('turbine', 'control'), wall, 'shell')).toBe(false);
+  expect(couldShow(only('open'), inside, 'sign')).toBe(false);
+  // The control room has a few things of its own that it doesn't build.
   expect(couldShow(only('turbine', 'control'), box(20, 6, 20), 'rest')).toBe(true);
   expect(couldShow(only('turbine', 'control'), yard, 'rest')).toBe(false);
 });

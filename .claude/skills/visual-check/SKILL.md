@@ -5,10 +5,10 @@ description: Check a visible change and its drawing cost. Use after any change t
 1. Run the typecheck and the tests, both at once. Fix any failure first.
 2. In `SPOTS` in scripts/look.ts, find the spots that show the change. If none
    does, add one. A name that ends in `-open` opens the door there first. Pick
-   only the looks it affects: `old`, `new`, `zombies`, `crowd`, `dark` or
-   `flat`. `new` is used if you name none.
+   only the looks it affects: `lit`, `zombies`, `crowd`, `dark` or `flat`.
+   `lit` is used if you name none.
 3. Count them: `npm run look -- <spots> <looks>`, for example
-   `npm run look -- pump-room pump-valve new`. It loads the station once, so
+   `npm run look -- pump-room pump-valve lit`. It loads the station once, so
    six spots take about 15 seconds. The counts are the most a view can cost,
    with shadows being worked out again. Fix any page error it reports.
 4. When the change is finished, not after each edit, add the word `pictures` for

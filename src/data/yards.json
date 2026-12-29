@@ -1,5 +1,5 @@
 {
-  "about": "Everything out of doors in the new look. Positions are cells and heights metres. The two zones are the yards where the three real-time lamps are lit, each with one of the map's lamps and where it points. Everywhere else out of doors keeps only the stored light. A fixture is part of an outside wall: x and z are the middle of its back, height is its foot, and it faces away from the wall. Plates holds all that is written on the machines. After changing Plates, run art/yards.py again.",
+  "about": "Everything out of doors. Positions are cells and heights metres. The two zones are the yards where the three real-time lamps are lit, each with one of the map's lamps and where it points. Everywhere else out of doors keeps only the stored light. A fixture is part of an outside wall: x and z are the middle of its back, height is its foot, and it faces away from the wall. Plates holds all that is written on the machines. After changing Plates, run art/yards.py again.",
   "building": { "x": -1, "z": -1, "w": 47, "d": 32, "top": 11.2 },
   "zones": [
     {

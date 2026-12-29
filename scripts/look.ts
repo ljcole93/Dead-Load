@@ -1,7 +1,7 @@
 // Counts the drawing work at named spots, and takes their pictures if asked to:
-//   npm run look -- pump-room pump-valve new
-//   npm run look -- pump-room new pictures
-// Without spots it does them all, and without looks only the new one. The station
+//   npm run look -- pump-room pump-valve lit
+//   npm run look -- pump-room dark pictures
+// Without spots it does them all, and without looks only the lit one. The station
 // is loaded once for each look, and the player is moved from spot to spot.
 import { mkdirSync } from 'node:fs';
 import { type Page, chromium } from 'playwright-core';
@@ -95,7 +95,7 @@ const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
 const EMPTY = /^(control|safe|pump|electrical|turbine|steam|gate|strip)-/;
 // In the last two the station has no power, and in the very last its batteries are flat too.
-const LOOKS: Record<string, string> = { old: '&plain', new: '', zombies: '&zombies', crowd: '&crowd', dark: '&dark', flat: '&dark=0' };
+const LOOKS: Record<string, string> = { lit: '', zombies: '&zombies', crowd: '&crowd', dark: '&dark', flat: '&dark=0' };
 const LIMITS = { calls: 100, triangles: 100_000 };
 
 // Counting needs no detail, only the shape of the screen, so it is done small.
@@ -117,12 +117,12 @@ if (unknown.length > 0) {
 const spotsAsked = Object.keys(SPOTS).filter((s) => asked.has(s));
 const looksAsked = Object.keys(LOOKS).filter((l) => asked.has(l));
 const spots = spotsAsked.length > 0 ? spotsAsked : Object.keys(SPOTS);
-const looks = looksAsked.length > 0 ? looksAsked : ['new'];
+const looks = looksAsked.length > 0 ? looksAsked : ['lit'];
 
 /** Why a spot can't be done in a look, if it can't. */
 function pointless(spot: string, look: string): string | undefined {
   if ((look === 'zombies' || look === 'crowd') && EMPTY.test(spot)) return 'no zombies can be seen from there';
-  return steamy(spot) && look !== 'new' ? 'steam is only for the new look' : undefined;
+  return steamy(spot) && look !== 'lit' ? 'steam is only counted in the lit look' : undefined;
 }
 
 /** Spots that one page can do, one after the other. */
@@ -156,7 +156,7 @@ interface Count {
   puffs: number;
 }
 interface Game {
-  deadLoad: () => Count & { look: string };
+  deadLoad: () => Count & { station: string };
   standAt: (place: string) => void;
   stir: () => void;
   /** Not the game's own: go() adds it. */
@@ -236,7 +236,7 @@ async function go({ look, spots: stops }: Round): Promise<void> {
   // A lit, running plant, as a session starts cold and dark. Nothing breaks down in it.
   await page.goto(`${url}?calm&sharp&running&at=${SPOTS[at]}${LOOKS[look]}`);
   await page.addStyleTag({ content: '#fps { visibility: hidden; }' });
-  await page.waitForFunction((want) => (window as unknown as Partial<Game>).deadLoad?.().look === want, look === 'old' ? 'plain' : 'new', { timeout: 60000 });
+  await page.waitForFunction(() => (window as unknown as Partial<Game>).deadLoad?.().station === 'ready', undefined, { timeout: 60000 });
   if (steamy(at)) {
     await pressButton(page, 'Trip turbine');
     // Enough for it to have risen all the way.

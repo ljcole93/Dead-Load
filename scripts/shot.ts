@@ -1,8 +1,7 @@
 // Opens the built game on a phone-sized screen and plays through all that a
 // player can do in it, with real touches on it, and saves pictures. Fails if the
-// page reports an error or anything does not do what it should. Most of it is
-// done in the plain look, as a computer without a graphics chip draws the new
-// one slowly. `npm run look` takes the pictures of the new look.
+// page reports an error or anything does not do what it should. `npm run look`
+// counts the drawing work and takes pictures at named spots.
 //
 // The parts run side by side. Name some to do only those:
 //   npm run shot -- board jobs
@@ -16,7 +15,7 @@ import { SIZES, workBoard } from './shot-board.ts';
 import { FULL, type Game, type Stage, openTheatre } from './stage.ts';
 
 const { BOUNDS } = STATION;
-const PLAIN = '?plain&sharp&running';
+const RUNNING = '?sharp&running';
 const began = performance.now();
 mkdirSync('shots', { recursive: true });
 const theatre = await openTheatre();
@@ -88,7 +87,7 @@ const crowded = (page: Page): Promise<string[]> =>
 
 /** Both thumbs at once: the left pushes forward and to the right while the right one drags. */
 async function thumbs(say: Say): Promise<void> {
-  const stage = await open(PLAIN);
+  const stage = await open(RUNNING);
   const touch = (type: Touch, points: [number, number, number][] = []) =>
     stage.thumbs.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
   async function push(): Promise<void> {
@@ -126,7 +125,7 @@ async function thumbs(say: Say): Promise<void> {
 
 /** Steps up to the board, makes the drum swell, trips the turbine, acknowledges the alarms and leaves. */
 async function board(say: Say): Promise<void> {
-  const stage = await open(PLAIN);
+  const stage = await open(RUNNING);
   const { page } = stage;
   const press = (name: string) => tap(stage, name);
   const gauge = async (name: string): Promise<number> =>
@@ -174,14 +173,14 @@ async function board(say: Say): Promise<void> {
 }
 
 async function operate(say: Say): Promise<void> {
-  const stage = await open(PLAIN);
+  const stage = await open(RUNNING);
   say(await workBoard(stage, errors));
   await stage.close();
 }
 
 /** Pushes the left thumb straight up, well past the edge of the stick. */
 async function sprint(say: Say): Promise<void> {
-  const stage = await open(PLAIN);
+  const stage = await open(RUNNING);
   const { page } = stage;
   const drag = (type: Touch, y?: number) => stage.thumbs.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ id: 1, x: 150, y }] });
   async function push(): Promise<void> {
@@ -281,7 +280,7 @@ function walkerOn(stage: Stage, say: Say) {
 
 /** From the control room through every room, by every stair, to the pump room's far door. */
 async function indoors(say: Say): Promise<void> {
-  const stage = await open(PLAIN);
+  const stage = await open(RUNNING);
   const { goTo, visit, picture } = walkerOn(stage, say);
   await picture('control-room', 44, 19);
   // At the window, looking out and down into the turbine hall.
@@ -313,7 +312,7 @@ async function indoors(say: Say): Promise<void> {
 
 /** From the pump room round the outside of the station, and home through the boiler house. */
 async function outdoors(say: Say): Promise<void> {
-  const stage = await open(`${PLAIN}&at=24,11,0,0,0`);
+  const stage = await open(`${RUNNING}&at=24,11,0,0,0`);
   const { send, visit, picture } = walkerOn(stage, say);
   // Out of the turbine hall's east door to the gate, and look up at the sky.
   await visit('gate yard', 0, [26, 4], [30, 4], [43, 4], [43, 15], [48, 15], [62, 15]);
@@ -337,7 +336,7 @@ async function outdoors(say: Say): Promise<void> {
 
 /** The hands-on jobs: the feed pumps, the stuck valve, and a blackout. Starts where the way in from the turbine hall ends. */
 async function jobs(say: Say): Promise<void> {
-  const stage = await open(`${PLAIN}&at=26,4,0,90,0`);
+  const stage = await open(`${RUNNING}&at=26,4,0,90,0`);
   const { page } = stage;
   const { send, turn, face, goTo, visit, picture } = walkerOn(stage, say);
   const panel = page.locator('#job .words');
@@ -474,7 +473,7 @@ async function jobs(say: Say): Promise<void> {
  * thumb. With this seed the first to go is the chute above feeder A.
  */
 async function casualty(say: Say): Promise<void> {
-  const stage = await open(`${PLAIN}&seed=48&at=14,17,4,0,0`, { breakdowns: true, step: 0.1 });
+  const stage = await open(`${RUNNING}&seed=48&at=14,17,4,0,0`, { breakdowns: true, step: 0.1 });
   const { page } = stage;
   const { goTo, face } = walkerOn(stage, say);
   const panel = page.locator('#job .words');
@@ -521,14 +520,14 @@ async function plans(): Promise<void> {
     await above.picture(`overhead-${name}`);
     await above.close();
   }
-  const upright = await open(PLAIN, { width: 390, height: 844 });
+  const upright = await open(RUNNING, { width: 390, height: 844 });
   await upright.picture('portrait');
   await upright.close();
 }
 
-/** Three taps on the frame counter open the test menu, which can switch the looks. */
+/** Three taps on the frame counter open the test menu, which can bring in the zombies. */
 async function menu(say: Say): Promise<void> {
-  const stage = await open('?plain&running');
+  const stage = await open('?running');
   const { page } = stage;
   if (await page.locator('#sliders').isVisible()) errors.push('The test menu was open at the start');
   await toggleTestMenu(stage);
@@ -546,47 +545,59 @@ async function menu(say: Say): Promise<void> {
   await stage.play(3);
   await stage.picture('test-menu');
   say(`Test menu: ${await page.locator('#stats').textContent()}`);
-  // Both looks can be switched while playing. Asking for zombies turns the new one on.
-  const [look, zombies] = [page.locator('#newLook'), page.locator('#zombies')];
-  const looks = (wanted: string) => page.waitForFunction((want) => (window as unknown as Game).deadLoad().look === want, wanted, { timeout: 90000 });
-  if ((await look.isChecked()) || (await zombies.isChecked())) errors.push('?plain did not start in the plain look');
-  if (await page.locator('#loading').isVisible()) errors.push('The loading screen covered the plain look');
-  await zombies.check();
-  if (!(await look.isChecked())) errors.push('Asking for zombies did not turn on the new look');
-  // It loads alongside the game, so the game has to go on.
-  await page.evaluate(() => (window as unknown as Game).clock.run());
-  await looks('new');
+  // The zombies can be brought in while playing.
+  if (await page.locator('#zombies').isChecked()) errors.push('The zombies were on without being asked for');
+  await page.locator('#zombies').check();
   await stage.play(2);
   await stage.picture('test-menu-new');
-  say(`New look: ${await page.locator('#stats').textContent()}`);
-  await look.uncheck();
-  await stage.play(0.5);
-  await looks('plain');
-  if (await zombies.isChecked()) errors.push('The zombies stayed on in the plain look');
+  say(`With zombies: ${await page.locator('#stats').textContent()}`);
   await stage.close();
 }
 
-/** The game starts in the new look, without its zombies, behind a loading screen. The night waits until that is gone. */
+/** The game starts without its zombies, behind a loading screen. The night waits until that is gone. */
 async function start(say: Say): Promise<void> {
   const stage = await open('', { ready: false });
   const { page } = stage;
   const cover = page.locator('#loading');
   if (!(await cover.isVisible())) errors.push('There was no loading screen');
-  if ((await stage.state()).look !== 'loading') errors.push('The new look was not loading at the start');
+  if ((await stage.state()).station !== 'loading') errors.push('The station was not loading at the start');
   await stage.fine(true);
   await stage.snap('loading');
   await stage.fine(false);
   await cover.waitFor({ state: 'hidden', timeout: 90000 });
-  if ((await stage.state()).look !== 'new') errors.push('The loading screen went before the new look was ready');
+  if ((await stage.state()).station !== 'ready') errors.push('The loading screen went before the station was ready');
   if (await page.locator('#zombies').isChecked()) errors.push('The zombies were on at the start');
   await stage.play(1);
   await stage.picture('start');
-  say('Started behind the loading screen, then in the new look.');
+  say('Started behind the loading screen, then in the station.');
+  await stage.close();
+}
+
+/** If a model can't be loaded, the loading screen says so and offers to try again. There is never an empty world. */
+async function broken(say: Say): Promise<void> {
+  const stage = await open('?running', { ready: false, block: '**/pump-room*.glb' });
+  const { page } = stage;
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  await retry.waitFor({ timeout: 90000 });
+  await stage.pictures(5);
+  if (!(await page.locator('#loading').isVisible()) || !(await page.getByText('The station couldn’t load.').isVisible())) errors.push('A model that would not load was not said on the loading screen');
+  const size = (await retry.boundingBox())!;
+  const others = (await page.locator('#fullscreen').boundingBox())!;
+  if (size.width < others.width || size.height < others.height) errors.push(`"Try again" is only ${size.width} by ${size.height}`);
+  await stage.fine(true);
+  await stage.snap('load-failed');
+  await stage.fine(false);
+  await page.unrouteAll();
+  await Promise.all([page.waitForEvent('load'), retry.tap()]);
+  await page.waitForFunction(() => (window as unknown as Partial<Game>).deadLoad?.().station !== 'loading', undefined, { timeout: 90000 });
+  await stage.play(1);
+  if ((await stage.state()).station !== 'ready' || (await page.locator('#loading').isVisible())) errors.push('Trying again did not load the station');
+  say('Blocked a model, was told so on the loading screen, and got in by trying again.');
   await stage.close();
 }
 
 /**
- * Everything the new look needs is made ready while it loads. Making it when a
+ * Everything the station needs is made ready while it loads. Making it when a
  * door opens or steam starts would stop the game for a moment.
  */
 async function doors(say: Say): Promise<void> {
@@ -604,7 +615,7 @@ async function doors(say: Say): Promise<void> {
     const late = (await stage.state()).prepared - ready;
     if (late !== 0) errors.push(`Opening the ${door} door had to get ${late} more things ready`);
     if (!(await page.getByRole('button', { name: 'Shut door', exact: true }).isVisible())) errors.push(`The ${door} door did not open`);
-    say(`Opened the ${door} door in the new look, with ${late} things left to get ready.`);
+    say(`Opened the ${door} door, with ${late} things left to get ready.`);
   }
 
   // Steam starts and stops with the safety valves.
@@ -628,7 +639,7 @@ async function doors(say: Say): Promise<void> {
  * by hand, then tries the breaker with nothing to match.
  */
 async function cold(say: Say): Promise<void> {
-  const colder = await open('?plain&sharp&at=35,10,4,0,-10');
+  const colder = await open('?sharp&at=35,10,4,0,-10');
   const reads = async (stage: Stage, wanted: RegExp, seconds = 40): Promise<void> => {
     const words = stage.page.locator('#job .words');
     if (!(await stage.until(async () => (await words.isVisible()) && wanted.test((await words.textContent()) ?? ''), seconds)))
@@ -642,7 +653,7 @@ async function cold(say: Say): Promise<void> {
   await colder.pictures(1);
   if (!(await colder.page.getByRole('button', { name: 'Close valve', exact: true }).isVisible())) errors.push('An open steam valve could not be shut again');
   await colder.close();
-  const breaker = await open('?plain&sharp&at=37.5,19.8,4,-90,-6');
+  const breaker = await open('?sharp&at=37.5,19.8,4,-90,-6');
   await tap(breaker, 'Close breaker');
   await reads(breaker, /backup generator/, 10);
   await breaker.picture('cold-breaker');
@@ -651,10 +662,10 @@ async function cold(say: Say): Promise<void> {
 }
 
 // The longest first, so that none is left running alone at the end.
-const PARTS = { doors, indoors, jobs, menu, outdoors, start, operate, board, sprint, casualty, cold, thumbs, plans };
+const PARTS = { doors, indoors, jobs, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
 type Part = keyof typeof PARTS;
 /** The order to report them in. */
-const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'casualty', 'outdoors', 'plans', 'menu', 'start', 'doors', 'cold'];
+const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'casualty', 'outdoors', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
 const TOGETHER = 4;
 
 const asked = process.argv.slice(2);
