@@ -29,7 +29,7 @@ import data from '../data/weapon.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Lamps } from './lamps.ts';
 import type { Walker } from './walker.ts';
-import { type Motion, arm, playing } from './weapon-motion.ts';
+import { type Motion, arm, cuff, playing } from './weapon-motion.ts';
 import { buildShot, lightAt } from './weapon-shot.ts';
 
 /** Radians of turn, and metres to the right, up and back. */
@@ -139,7 +139,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
     if (!found) throw new Error(`The weapon has no ${name}`);
     return found;
   };
-  const names = ['gun', 'pump', 'hand', 'thumb', 'curl', 'tips', 'shell', 'spent', 'foreL', 'upperL', 'foreR', 'upperR'] as const;
+  const names = ['gun', 'pump', 'hand', 'thumb', 'curl', 'tips', 'shell', 'spent', 'foreL', 'upperL', 'foreR', 'upperR', 'cuffL', 'cuffR'] as const;
   const bones = Object.fromEntries(names.map((name) => [name, bone(name)])) as Record<(typeof names)[number], Bone>;
   // Those with no parent hang from the file's own root, which is moved with the eyes.
   const root = bones.gun.parent!;
@@ -189,13 +189,15 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
         part.quaternion.copy(turned);
         part.scale.setScalar(seen ? 1 : 0);
       }
-      for (const [side, wrist, turned, fore, upper] of [
-        ['left', now.hand, now.handTurn, bones.foreL, bones.upperL],
-        ['right', now.rightWrist, now.gunTurn, bones.foreR, bones.upperR],
+      for (const [side, wrist, turned, fore, upper, knit] of [
+        ['left', now.hand, now.handTurn, bones.foreL, bones.upperL, bones.cuffL],
+        ['right', now.rightWrist, now.gunTurn, bones.foreR, bones.upperR, bones.cuffR],
       ] as const) {
         const { elbow, top } = arm(side, wrist, turned, now.back);
         lay(fore, wrist, elbow);
         lay(upper, elbow, top);
+        knit.position.copy(wrist);
+        cuff(side, turned, way.copy(elbow).sub(wrist), knit.quaternion);
       }
       stood.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eyes.position.copy(stood);

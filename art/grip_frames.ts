@@ -1,7 +1,7 @@
 // Where every bone of the weapon is at each sixtieth of a second of each
 // movement, for art/grip_check.py:  node art/grip_frames.ts > frames.json
 import { Quaternion, Vector3 } from 'three';
-import { type Frame, arm, createMotion } from '../src/world/weapon-motion.ts';
+import { type Frame, arm, createMotion, cuff } from '../src/world/weapon-motion.ts';
 import data from '../src/data/weapon.json' with { type: 'json' };
 
 const still = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -24,6 +24,8 @@ function bones(frame: Frame) {
     upperL: lay(left.elbow, left.top),
     foreR: lay(frame.rightWrist, right.elbow),
     upperR: lay(right.elbow, right.top),
+    cuffL: pose(frame.hand, cuff('left', frame.handTurn, left.elbow.clone().sub(frame.hand))),
+    cuffR: pose(frame.rightWrist, cuff('right', frame.gunTurn, right.elbow.clone().sub(frame.rightWrist))),
   };
 }
 

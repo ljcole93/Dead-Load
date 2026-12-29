@@ -539,6 +539,15 @@ export function strain(side: 'left' | 'right', turned: Quaternion, forearm: Vect
 }
 
 /**
+ * How the end of a glove's knit cuff is turned: with the hand, then bent at the
+ * wrist to run the forearm's way, so that the cuff never twists against the glove.
+ */
+export function cuff(side: 'left' | 'right', turned: Quaternion, forearm: Vector3, into = new Quaternion()): Quaternion {
+  const straight = vector(data.arms.wrist[side].along).normalize().applyQuaternion(turned);
+  return into.setFromUnitVectors(straight, forearm.clone().normalize()).multiply(turned);
+}
+
+/**
  * The elbow and shoulder end of an arm whose hand is here and turned so. The
  * hand stays where it is put: the elbow swings, and the shoulder follows, as far
  * as it takes for the wrist to bend no further than a wrist does.

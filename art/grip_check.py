@@ -110,9 +110,9 @@ def sampled(at, index, names, gun):
     for i, bone in enumerate(bones):
         if bone in SLEEVES:
             groups.append('left sleeve' if bone.endswith('L') else 'right sleeve')
-        elif bone in ('hand', 'thumb', 'curl', 'tips'):
+        elif bone in ('hand', 'thumb', 'curl', 'tips', 'cuffL'):
             groups.append('left glove')
-        elif bone == 'gun' and tree.find(Vector(position[i]))[2] > 2e-5:
+        elif bone == 'cuffR' or bone == 'gun' and tree.find(Vector(position[i]))[2] > 2e-5:
             groups.append('right glove')
         else:
             groups.append(None)

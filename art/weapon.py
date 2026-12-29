@@ -159,6 +159,10 @@ BONES = {
     'upperL': (None, moved(AWAY_L, z=FORE)),
     'foreR': (None, AWAY_R),
     'upperR': (None, moved(AWAY_R, z=FORE)),
+    # The end of each glove's knit cuff, up inside the sleeve: it turns about
+    # the wrist with the forearm, but never twists against the glove.
+    'cuffL': (None, WRIST_L),
+    'cuffR': (None, WRIST_R),
 }
 NAMES = list(BONES)
 
@@ -417,6 +421,7 @@ def left_hand(part, body):
     made = hand(body, 'L', WRIST_L, PATHS_L, RADII_L, {k: AXIS for k in FINGERS}, HAND_TRIANGLES)
     settle(made, solids(part, (WOOD, 'pump'), (STEEL, 'gun'), (DARK, 'gun')))
     part.add(made, LEATHER, 'hand', worth=1.5)
+    cuff(part, made, 'L', 'hand')
     arm(part, 'L')
 
 
@@ -425,11 +430,87 @@ def right_hand(part, body):
     made = hand(body, 'R', WRIST_R, PATHS_R, RADII_R, AXES_R, HAND_TRIANGLES)
     settle(made, solids(part, (WOOD, 'gun'), (TAPE, 'gun'), (STEEL, 'gun'), (DARK, 'gun')))
     part.add(made, LEATHER, 'gun', worth=1.5)
+    cuff(part, made, 'R', 'gun')
     arm(part, 'R')
 
 
+# The end of the knit cuff: how far up the forearm from the wrist, how wide, and of
+# how many corners. It lies inside the sleeve's band at any bend of the wrist.
+CUFF_END, CUFF_RADIUS, CUFF_CORNERS = 0.046, 0.029, 10
+
+
+def rim(bm):
+    """A glove's one open edge, its corners in the order that goes with its faces."""
+    after = {}
+    for f in bm.faces:
+        for loop in f.loops:
+            if loop.edge.is_boundary:
+                after[loop.vert] = loop.link_loop_next.vert
+    start = min(after, key=lambda v: (v.co.x, v.co.y, v.co.z))
+    out = [start]
+    while after[out[-1]] is not start:
+        out.append(after[out[-1]])
+    assert len(out) == len(after), 'a glove has one opening'
+    return out
+
+
+def cuff(part, glove, side, bone):
+    """
+    The knit cuff: one surface from the glove's open edge, corner for corner, to a
+    ring up the forearm, so that no bend of the wrist can part the two.
+    """
+    wrist = Vector(WRIST_L if side == 'L' else WRIST_R)
+    along = Vector(ARMS['wrist']['left' if side == 'L' else 'right']['along']).normalized()
+    u = along.orthogonal().normalized()
+    v = along.cross(u)
+    edge = rim(glove)
+
+    def angle(p):
+        return math.atan2((p - wrist).dot(v), (p - wrist).dot(u))
+
+    # How far round each corner of the edge is from the first, going one way.
+    turns = [angle(p.co) for p in edge]
+    steps = [(b - a + math.pi) % (2 * math.pi) - math.pi for a, b in zip(turns, turns[1:] + turns[:1])]
+    way = 1 if sum(steps) > 0 else -1
+    gone = [0.0]
+    for step in steps:
+        gone.append(gone[-1] + step * way)
+
+    bm = bmesh.new()
+    loose = {name: bm.verts.layers.float.new(name) for name in ('curl', 'tips', 'thumb')}
+    far = bm.verts.layers.float.new('far')
+    made = []
+    for p in edge:
+        q = bm.verts.new(p.co)
+        for name, layer in loose.items():
+            theirs = glove.verts.layers.float.get(name)
+            if theirs is not None:
+                q[layer] = p[theirs]
+        made.append(q)
+    end = []
+    for i in range(CUFF_CORNERS):
+        a = turns[0] + way * 2 * math.pi * i / CUFF_CORNERS
+        q = bm.verts.new(wrist + along * CUFF_END + (u * math.cos(a) + v * math.sin(a)) * CUFF_RADIUS)
+        q[far] = NAMES.index('cuff' + side)
+        end.append(q)
+    # Zip the two round, taking whichever side is behind. The glove's own faces run
+    # along its edge one way, so these run along it the other.
+    n, m = len(edge), CUFF_CORNERS
+    i, j = 0, 0
+    while i < n or j < m:
+        if i < n and (j >= m or gone[i + 1] <= 2 * math.pi * (j + 1) / m):
+            bm.faces.new((made[(i + 1) % n], made[i % n], end[j % m]))
+            i += 1
+        else:
+            bm.faces.new((made[i % n], end[j % m], end[(j + 1) % m]))
+            j += 1
+    # Not by part.add: these must face as the glove does, not as a guess has it.
+    bm.normal_update()
+    part.pieces.append((bm, CUFF, bone, 1.3, None))
+
+
 def arm(part, side):
-    """The glove's short gauntlet, the jacket's cuff and forearm, and past the elbow the upper arm, creased."""
+    """The jacket's cuff and forearm, and past the elbow the upper arm, creased."""
     random.seed(7 if side == 'R' else 11)
     away = BONES['fore' + side][1]
     elbow = BONES['upper' + side][1]
@@ -446,8 +527,6 @@ def arm(part, side):
     def sleeve(start, long, shape, n=12):
         return loft([ring(start, long, t, r, n, c) for t, r, c in shape])
 
-    # From inside the hand, out into the flare of the gauntlet.
-    part.add(loft([ring(away, FORE, t, r, 10) for t, r in ((-0.035, 0.0270), (0.005, 0.0295), (0.060, 0.0310), (0.100, 0.0305))]), CUFF, 'fore' + side, worth=1.3)
     # The cuff: a band that is stitched and buttoned, stood off the glove.
     part.add(sleeve(away, FORE, ((0.060, 0.0300, 0), (0.080, 0.0345, 0), (0.230, 0.0375, 0), (0.250, 0.0360, 0))), BAND, 'fore' + side, worth=1.1)
     # The forearm, round at the elbow so that the two halves stay shut however they bend.
@@ -475,13 +554,18 @@ def joined(part):
     loose = [bm.verts.layers.float.new(name) for name in ('curl', 'tips', 'thumb')]
     seam = bm.verts.layers.float.new('seam')
     crease = bm.verts.layers.float.new('crease')
+    # The bone a corner goes with instead of its face's, if any.
+    far = bm.verts.layers.float.new('far')
     for piece, what, on, value, _ in part.pieces:
         to = {}
         marks = [piece.verts.layers.float.get(name) for name in ('seam', 'crease')]
         for v in piece.verts:
             to[v] = bm.verts.new(v.co)
+            other = piece.verts.layers.float.get('far')
+            if other is not None:
+                to[v][far] = v[other]
             # Only the left hand has fingers that move.
-            if on == 'hand':
+            if on in ('hand', 'gun'):
                 for name, mine in zip(('curl', 'tips', 'thumb'), loose):
                     theirs = piece.verts.layers.float.get(name)
                     if theirs is not None:
@@ -543,12 +627,15 @@ def corners(thing):
     shares = np.round(shares * 255).astype(int)
     shares[:, 0] = 255 - shares[:, 1:].sum(1)
     fingers = [NAMES.index(name) for name in ('curl', 'tips', 'thumb')]
+    far = np.array([d.value for d in mesh.attributes['far'].data]).astype(int)
     joints = np.zeros((len(faces), 3, 4), int)
     weights = np.zeros((len(faces), 3, 4), int)
     for f, face in enumerate(faces):
         for c, i in enumerate(face):
             joints[f, c] = [bone[f], *fingers]
             weights[f, c] = shares[i] if bone[f] == NAMES.index('hand') else (255, 0, 0, 0)
+            if far[i]:
+                joints[f, c], weights[f, c] = (far[i], 0, 0, 0), (255, 0, 0, 0)
     joints[weights == 0] = 0
     bones = np.concatenate([joints, weights], 2)
     # Round where the surface bends gently, sharp where it turns a corner.
