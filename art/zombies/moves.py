@@ -367,18 +367,19 @@ def hit(where):
         late = kick(t, 0.03, 0.10, 0.45) * over  # the head and arms are left behind, then follow
         more = lambda n, x=0, y=0, z=0: p.local.__setitem__(n, turn(x, y, z) @ p.local[n])
         if k:
-            more('belly', -7 * j, -4 * k * j, 10 * k * j)
-            more('chest', -13 * j, -6 * k * j, 18 * k * j)
-            more('collar' + first, 0, -10 * k * j, 16 * k * j)
-            more('neck', 10 * late, 6 * k * late, -14 * k * late)
-            more('head', 13 * late, 8 * k * late, -18 * k * late)
+            more('hips', 0, 0, 10 * k * j)
+            more('belly', -10 * j, -8 * k * j, 16 * k * j)
+            more('chest', -14 * j, -12 * k * j, 24 * k * j)
+            more('collar' + first, 0, -16 * k * j, 24 * k * j)
+            more('neck', 14 * late, 10 * k * late, -18 * k * late)
+            more('head', 18 * late, 12 * k * late, -22 * k * late)
         else:
-            more('belly', 16 * j)  # doubles over the blow
+            more('belly', 24 * j)  # doubles over the blow
             more('chest', -30 * j)
-            more('collarL', 0, 0, -18 * j)
-            more('collarR', 0, 0, 18 * j)
-            more('neck', 24 * late)
-            more('head', 20 * late)
+            more('collarL', 0, 0, -24 * j)
+            more('collarR', 0, 0, 24 * j)
+            more('neck', 32 * late)
+            more('head', 26 * late)
         more('jaw', 18 * max(0, j))
         # Two steps back under the weight, a moment there, then on again.
         back = {first: between(t, 0.04, 0.22), second: between(t, 0.22, 0.44)}
@@ -404,8 +405,8 @@ def hit(where):
         # Arms fly after the part that carries them; the struck one furthest.
         for s, sign in (('L', 1), ('R', -1)):
             much = 1.0 if k == sign else (1.6 if k == 0 else 0.55)  # both flung wide
-            more('arm' + s, 16 * late * much - 10 * rock, -sign * (16 * late * much + 14 * rock), 0)
-            more('forearm' + s, 22 * late * much)
+            more('arm' + s, 30 * late * much - 10 * rock, -sign * (30 * late * much + 14 * rock), 0)
+            more('forearm' + s, 30 * late * much)
         return p
 
     return at
@@ -418,6 +419,8 @@ def hit(where):
 BODY = None  # set by animate.py, which has the model
 FALL_SECONDS = 1.4
 FALL_FRAMES = 36
+SETTLING, SETTLED = 0.95, 1.25
+SPARE = math.radians(8)
 
 
 def fading(k, over, start=0.0, rest=2.0):
@@ -479,7 +482,42 @@ def simulate(start, speed, muscles, blows=(), shove=None, thrown=None, seconds=F
                 p.local[n] = pose.local[n]
         p.local['jaw'] = turn(4 + 14 * ease(len(poses) / 8))
         p.lift = where['hips'] - J['hips']
+        jointed_right(p, FALL_SECONDS * len(poses) / FALL_FRAMES)
         poses.append(p)
+    return settled(poses)
+
+
+def jointed_right(p, t):
+    """
+    The simulation lets a joint give under a hard landing. More than SPARE past
+    its end is taken back, once the fall has had time to leave the pose it began
+    in (those are posed by eye, and bend some joints further).
+    """
+    much = ease((t - 0.1) / 0.4)
+    for n in ragdoll.PARTS:  # each after the one it hangs from
+        above = ragdoll.above(n)
+        if not above:
+            continue
+        r = p.world(above).T @ p.world(n)
+        back = ragdoll.log(BODY.limits.clamp(n, r) @ r.T)
+        size = math.sqrt(back @ back)
+        if size > SPARE:
+            p.face(n, p.world(above) @ ragdoll.spin(back * (much * (size - SPARE) / size)) @ r)
+
+
+def settled(poses):
+    """
+    Comes to rest: from SETTLING each pose goes less of the way to where the
+    simulation has it, and from SETTLED on nothing moves. Without this a slack
+    foot can go on stirring against its neighbour.
+    """
+    at = lambda k: FALL_SECONDS * k / FALL_FRAMES
+    for k in range(1, len(poses)):
+        keep = 1 - ease((at(k) - SETTLING) / (SETTLED - SETTLING))
+        was, p = poses[k - 1], poses[k]
+        for n, r in p.local.items():
+            p.local[n] = ragdoll.spin(ragdoll.log(r @ was.local[n].T) * keep) @ was.local[n]
+        p.lift = was.lift + (p.lift - was.lift) * keep
     return poses
 
 
@@ -501,7 +539,7 @@ def fall_legs():
             'forearm': (fading(6, 0.4), 30),
         },
         [(0.0, 'chest', (0, -0.1, 0.1), (0, 16, 0))],
-        sink(220, 0.25, shoved([('hips', (-110, -110, 0), 0.05, 0.5), ('chest', (-170, -130, 0), 0.3, 0.85), ('chest~', (0, -45, 0), 0.25, 0.8)])),
+        sink(220, 0.25, shoved([('hips', (-150, -220, 0), 0.05, 0.45), ('chest', (-190, -190, 0), 0.15, 0.7), ('chest~', (0, -45, 0), 0.2, 0.75)])),
     )
 
 

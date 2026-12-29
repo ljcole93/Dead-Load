@@ -26,6 +26,7 @@ LIMITS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 # hard, and at a phone's size a true one looks slow.
 GRAVITY = np.array([0, 0, -9.81 * 1.3])
 MASS = 75.0
+RISE = 0.15  # m/s: the fastest anything goes up once the fall is under way
 # What part of the whole each part weighs, after de Leva's tables of 1996.
 SHARE = {
     'hips': 0.112, 'belly': 0.163, 'chest': 0.160, 'neck': 0.015, 'head': 0.055,
@@ -329,6 +330,10 @@ class Fall:
             for n in PARTS:
                 self.v[n] = (self.x[n] - was_x[n]) / h
                 self.w[n] = log(self.R[n] @ was_R[n].T) / h
+                if t > 0.35:
+                    # Nothing gets up again. The joints and the floor together can
+                    # lever a slack part back into the air, which reads as alive.
+                    self.v[n][2] = min(self.v[n][2], RISE)
                 if n in touching:
                     # Flesh gives: a part that lands stays, and doesn't bounce.
                     self.v[n] = self.v[n] * np.array([1 - 3 * h, 1 - 3 * h, 1 - 4 * h if self.v[n][2] < 0 else 0.6])
