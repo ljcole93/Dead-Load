@@ -9,40 +9,17 @@ import numpy as np
 from mathutils import Vector
 from PIL import Image
 
+import animate
+from animate import SOLE
 from places import MODEL, PICTURES, WORK
 from detail import tri, vertex_normals
 from light import bary, nearest, tree
 from looks import LOOKS
-from moves import CLIPS, J
+from moves import J
 from shape import BONES, NAMES, smooth
 
-# From the middle of him down to the ground.
-SOLE = 0.847
 COLOR_QUALITY, NORMAL_QUALITY = 74, 78
 PARENT = [-1 if BONES[n][0] is None else NAMES.index(BONES[n][0]) for n in NAMES]
-
-
-def to_q(m):
-    q = (
-        np.array(
-            [1 + m[0, 0] + m[1, 1] + m[2, 2], 1 + m[0, 0] - m[1, 1] - m[2, 2], 1 - m[0, 0] + m[1, 1] - m[2, 2], 1 - m[0, 0] - m[1, 1] + m[2, 2]]
-        ).clip(0)
-        ** 0.5
-        / 2
-    )
-    k = int(q.argmax())
-    q[1:] *= [np.sign(m[2, 1] - m[1, 2]) or 1, np.sign(m[0, 2] - m[2, 0]) or 1, np.sign(m[1, 0] - m[0, 1]) or 1]
-    if k:  # the biggest part is sure, so take the rest from it
-        i = k - 1
-        j, l = (i + 1) % 3, (i + 2) % 3
-        s = 2 * q[k]
-        v = np.zeros(4)
-        v[k] = abs(q[k])
-        v[0] = (m[l, j] - m[j, l]) / (2 * s)
-        v[1 + j] = (m[j, i] + m[i, j]) / (2 * s)
-        v[1 + l] = (m[l, i] + m[i, l]) / (2 * s)
-        q = v
-    return q / np.linalg.norm(q)
 
 
 def weights():
@@ -181,33 +158,12 @@ def main():
     for i, b in enumerate(NAMES):
         inv[i, 3, :3] = -up(J[b] + base)
     inv = add(inv.reshape(-1, 16), 'MAT4')
-    turnup = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0.0]])
     nodes = [{'name': b, 'translation': up(J[b] + base if PARENT[i] < 0 else J[b] - J[NAMES[PARENT[i]]]).tolist()} for i, b in enumerate(NAMES)]
     for i in range(len(NAMES)):
         kids = [k for k in range(len(NAMES)) if PARENT[k] == i]
         if kids:
             nodes[i]['children'] = kids
     nodes += [{'name': 'zombie', 'mesh': 0, 'skin': 0}, {'name': 'rig', 'children': [0, len(NAMES)]}]
-    clips = []
-    for name, (f, long_, count) in CLIPS.items():
-        poses = [f(k / count) for k in range(count)]
-        poses.append(poses[0])
-        time_ = add(np.linspace(0, long_, count + 1).astype('f'), 'SCALAR', ends=True)
-        ch, sa = [], []
-
-        def track(node, path, a):
-            sa.append({'input': time_, 'output': a, 'interpolation': 'LINEAR'})
-            ch.append({'sampler': len(sa) - 1, 'target': {'node': node, 'path': path}})
-
-        for i, b in enumerate(NAMES):
-            qs = []
-            for p in poses:
-                g = to_q(turnup @ p.local[b] @ turnup.T)
-                g = np.array([g[1], g[2], g[3], g[0]])
-                qs.append(-g if qs and g @ qs[-1] < 0 else g)
-            track(i, 'rotation', add(np.round(np.array(qs) * 32767).astype(np.int16), 'VEC4', norm=True))
-        track(0, 'translation', add(np.array([up(J['hips'] + base + p.lift) for p in poses]).astype('f'), 'VEC3'))
-        clips.append({'name': name, 'channels': ch, 'samplers': sa})
     doc = {
         'asset': {'version': '2.0', 'generator': 'art/zombies'},
         'extensionsUsed': ['KHR_mesh_quantization'],
@@ -218,7 +174,6 @@ def main():
         'meshes': [{'name': 'zombie', 'primitives': [{'attributes': at, 'indices': idx, 'material': 0}]}],
         'skins': [{'joints': list(range(len(NAMES))), 'inverseBindMatrices': inv, 'skeleton': 0}],
         'materials': [{'name': 'skin'}],
-        'animations': clips,
         'accessors': acc,
         'bufferViews': views,
         'buffers': [{'byteLength': 0}],
@@ -235,6 +190,7 @@ def main():
         + struct.pack('<II', len(blob), 0x004E4942)
         + blob
     )
+    animate.main()
     print(f'{len(fs)} triangles, {len(src)} vertices, {len(NAMES)} bones, {os.path.getsize(MODEL):,} bytes')
     for name in LOOKS:
         for part, quality in (('', COLOR_QUALITY), ('-bumps', NORMAL_QUALITY)):

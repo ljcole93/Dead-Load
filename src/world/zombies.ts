@@ -1,7 +1,7 @@
 // The dead, standing about to show how they look and move. They keep to the spot:
 // they don't see, walk about, bump into anything or fight. There are a few, or a
 // crowd of them, where only the nearest are drawn in full and cast shadows.
-import { AnimationMixer, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, SkinnedMesh, TextureLoader, type AnimationAction, type Material, type Object3D } from 'three';
+import { AnimationMixer, BufferGeometry, Color, Group, LoopOnce, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, SkinnedMesh, TextureLoader, type AnimationAction, type Material, type Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -90,7 +90,20 @@ function standing(shape: BufferGeometry, part: SkinnedMesh, room: Room): BufferG
   return own.setAttribute('stored', stood.getAttribute('stored')).setAttribute('toward', stood.getAttribute('toward'));
 }
 
-export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
+/**
+ * To show a movement, ?pose=Fall stands one of each look side by side, each a
+ * moment further into it. ?pose=Fall:0.5 holds them all at that moment, and &far
+ * gives them the light body.
+ */
+function posing(query: URLSearchParams) {
+  const asked = query.get('pose');
+  if (asked === null) return undefined;
+  const [moves = '', moment] = asked.split(':');
+  return { moves, moment: moment === undefined ? undefined : Number(moment), far: query.has('far') };
+}
+
+export async function buildZombies(lamps: Lamps, room: Room, query: URLSearchParams): Promise<Zombies> {
+  const pose = posing(query);
   const loader = new GLTFLoader();
   const [model, light, worn] = await Promise.all([loader.loadAsync(figure), loader.loadAsync(farFigure), skins(lamps, room)]);
   model.scene.updateMatrixWorld(true);
@@ -102,7 +115,11 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
   const ones: One[] = [];
   const spots: Point[] = [];
   const under: BufferGeometry[] = [];
-  [...dead.few, ...dead.crowd].forEach(({ look: wears, x, z, height, facingDegrees, tall, wide, pace, habits }, i) => {
+  const { row } = dead;
+  const standing_ = pose
+    ? dead.few.map((z, i) => ({ ...z, x: row.x, z: row.z - (i - (dead.few.length - 1) / 2) * row.apart, height: 0, facingDegrees: row.facingDegrees, pace: 1, habits: [{ moves: pose.moves, times: 1 }] }))
+    : [...dead.few, ...dead.crowd];
+  standing_.forEach(({ look: wears, x, z, height, facingDegrees, tall, wide, pace, habits }, i) => {
     const at = { x: x * STATION.CELL, y: height, z: z * STATION.CELL };
     const body = clone(model.scene);
     group.add(body);
@@ -140,14 +157,24 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
       return { action, seconds: (clip.duration * times) / pace };
     });
     turns[0]!.action.play();
-    // Out of step with each other.
-    mixer.update(i * 0.7);
+    if (pose) {
+      // Held at one moment, which is later for each one along.
+      const { action } = turns[0]!;
+      const clip = action.getClip();
+      const share = pose.moment ?? i / (dead.few.length - (dead.states.once.includes(pose.moves) ? 1 : 0));
+      action.setLoop(LoopOnce, 1).clampWhenFinished = true;
+      mixer.setTime(share * clip.duration);
+    } else {
+      // Out of step with each other.
+      mixer.update(i * 0.7);
+    }
     ones.push({ mixer, turns, now: 0, left: turns[0]!.seconds - i * 0.7, body, at, extra: i >= dead.few.length, seen, caster, near, far });
     under.push(blob(0.55, 0.6).translate(at.x, at.y + 0.014, at.z));
   });
   // The dark patch under each, in one piece for the few and one for the rest.
   const paint = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false });
   const [, rest] = [under.slice(0, dead.few.length), under.slice(dead.few.length)].map((patches) => {
+    if (patches.length === 0) return undefined;
     const soot = new Mesh(mergeGeometries(patches), paint);
     soot.renderOrder = 1;
     group.add(soot);
@@ -157,7 +184,7 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
   let full = ones.map(() => false);
   let casting = ones.map(() => false);
   const crowd = (on: boolean) => {
-    rest!.visible = on;
+    if (rest) rest.visible = on;
     for (const one of ones) if (one.extra) one.body.visible = on;
   };
   crowd(false);
@@ -166,7 +193,7 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
     spots,
     move(seconds, from) {
       for (const one of ones) {
-        if (!one.body.visible) continue;
+        if (!one.body.visible || pose) continue;
         one.left -= seconds;
         if (one.left <= 0 && one.turns.length > 1) {
           const before = one.turns[one.now]!.action;
@@ -178,7 +205,7 @@ export async function buildZombies(lamps: Lamps, room: Room): Promise<Zombies> {
         one.mixer.update(seconds);
       }
       const away = ones.map(({ body, at }) => (body.visible ? Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z) : Infinity));
-      full = nearest(away, full, dead.full.count, dead.full.within, dead.full.slack);
+      full = pose ? away.map(() => !pose.far) : nearest(away, full, dead.full.count, dead.full.within, dead.full.slack);
       const cast = nearest(away, casting, dead.shadows.count, dead.shadows.within, dead.shadows.slack);
       const changed = cast.some((on, i) => on !== casting[i]);
       casting = cast;
