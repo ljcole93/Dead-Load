@@ -162,6 +162,10 @@ class Limits:
                 axis = cross(c, to)
                 axis /= np.linalg.norm(axis) or 1
                 to = spin(axis * rad(lim['swing'])) @ c
+            high = lim['high']
+            if to[2] > high:  # never up over the head
+                flat = math.hypot(to[0], to[1]) or 1
+                to = np.array([to[0] * math.sqrt(1 - high * high) / flat, to[1] * math.sqrt(1 - high * high) / flat, high])
             bend = swing(d, to)
             return bend @ spin(d * between(twist_of(bend.T @ r, d), lim['twist']))
         name = {'belly': 'spine', 'chest': 'spine', 'neck': 'neck', 'head': 'head', 'foot': 'ankle', 'hand': 'wrist'}[k]

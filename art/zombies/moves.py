@@ -347,6 +347,11 @@ def kick(t, at=0.0, rise=0.05, ring=0.30):
 HIT_SECONDS = 0.9
 
 
+def snap(t, hold, gone):
+    """All the way in two frames or so, held until hold, and nothing again at gone."""
+    return ease(t / 0.048) * (1 - ease((t - hold) / (gone - hold)))
+
+
 def hit(where):
     """Struck on 'left', 'right' or the middle of the chest, from mid-stride."""
     k = {'left': 1, 'right': -1, 'middle': 0}[where]
@@ -360,53 +365,56 @@ def hit(where):
         t *= HIT_SECONDS
         stood = walk(0)
         p = mix(stood, stood, 0)
-        # Nothing left of it by the end, whatever still rings.
-        over = 1 - between(t, 0.62, HIT_SECONDS)
-        # The part struck is as far back as it goes by the second frame.
-        j = kick(t, rise=0.06, ring=0.45) * over
-        late = kick(t, 0.03, 0.10, 0.45) * over  # the head and arms are left behind, then follow
+        # The part struck is there by the second frame, stays a moment, and comes back.
+        j = snap(t, 0.16, 0.62)
+        # The head is left where it was, then whips after.
+        lag = snap(t, 0.04, 0.12)
+        whip = between(t, 0.05, 0.14) * (1 - between(t, 0.22, 0.62))
+        # The arms are flung a moment behind.
+        late = between(t, 0.0, 0.12) * (1 - between(t, 0.24, 0.70))
         more = lambda n, x=0, y=0, z=0: p.local.__setitem__(n, turn(x, y, z) @ p.local[n])
         if k:
-            more('hips', 0, 0, 10 * k * j)
+            more('hips', -6 * j, 0, 10 * k * j)
             more('belly', -10 * j, -8 * k * j, 16 * k * j)
-            more('chest', -14 * j, -12 * k * j, 24 * k * j)
-            more('collar' + first, 0, -16 * k * j, 24 * k * j)
-            more('neck', 14 * late, 10 * k * late, -18 * k * late)
-            more('head', 18 * late, 12 * k * late, -22 * k * late)
+            more('chest', -14 * j, -10 * k * j, 20 * k * j)
+            more('collar' + first, 0, -14 * k * j, 16 * k * j)
         else:
-            more('belly', 24 * j)  # doubles over the blow
-            more('chest', -30 * j)
-            more('collarL', 0, 0, -24 * j)
-            more('collarR', 0, 0, 24 * j)
-            more('neck', 32 * late)
-            more('head', 26 * late)
-        more('jaw', 18 * max(0, j))
+            more('hips', -12 * j)
+            more('belly', -15 * j)
+            more('chest', -18 * j)
+            more('collarL', 0, 0, 22 * j)
+            more('collarR', 0, 0, -22 * j)
+        more('neck', 18 * lag - 22 * whip, 8 * k * lag, -16 * k * lag)
+        more('head', 22 * lag - 24 * whip, 10 * k * lag, -20 * k * lag)
+        more('jaw', 18 * j)
         # Two steps back under the weight, a moment there, then on again.
         back = {first: between(t, 0.04, 0.22), second: between(t, 0.22, 0.44)}
         again = {first: between(t, 0.50, 0.70), second: between(t, 0.70, 0.90)}
         up = lambda a, b: math.sin(math.pi * min(1, max(0, (t - a) / (b - a))))
         high = {first: up(0.04, 0.22) + up(0.50, 0.70), second: up(0.22, 0.44) + up(0.70, 0.90)}
-        gone = between(t, 0.0, 0.34) * (1 - between(t, 0.50, HIT_SECONDS))
+        gone = between(t, 0.0, 0.36) * (1 - between(t, 0.50, HIT_SECONDS))
         jolt = between(t, 0.0, 0.05) * (1 - between(t, 0.05, 0.30))
-        p.lift = stood.lift + np.array([-0.030 * k * gone, 0.270 * gone + 0.045 * jolt, -0.060 * gone])
-        # Leans back after the blow, then throws its weight forward to come on.
-        rock = between(t, 0.05, 0.30) * (1 - between(t, 0.34, 0.54))
+        p.lift = stood.lift + np.array([-0.030 * k * gone, 0.500 * gone + 0.060 * jolt, -0.070 * gone])
+        # Throws its weight forward to come on.
         come = between(t, 0.46, 0.62) * (1 - between(t, 0.70, HIT_SECONDS))
-        more('belly', -7 * rock + 8 * come)
-        more('chest', -8 * rock + 7 * come)
+        more('belly', 8 * come)
+        more('chest', 7 * come)
         for s, knee in (('L', 0.22), ('R', 0.35)):
             was = stood.world('foot' + s)
             to = stood.at('foot' + s).copy()
             gone_by = back[s] - again[s]
-            far = 0.44 if s == first else 0.30
+            far = 0.54 if s == first else 0.50
             to = to + np.array([0.05 * (1 if s == 'L' else -1) * gone_by, far * gone_by, 0.075 * high[s]])
             p.leg(s, to, 0, 10 if s == 'L' else -24, knee)
             p.face('foot' + s, turn(18 * high[s]) @ was)
-        # Arms fly after the part that carries them; the struck one furthest.
+        # Arms fly after the part that carries them, out and back; the struck one
+        # furthest. Lowered by as much as the trunk has tipped, so none goes up
+        # over the head.
         for s, sign in (('L', 1), ('R', -1)):
-            much = 1.0 if k == sign else (1.6 if k == 0 else 0.55)  # both flung wide
-            more('arm' + s, 30 * late * much - 10 * rock, -sign * (30 * late * much + 14 * rock), 0)
-            more('forearm' + s, 30 * late * much)
+            out, down = (55, 55) if not k else (80, 52) if k == sign else (12, 48)
+            # Left pointing where they were as the trunk turns, then flung after it.
+            more('arm' + s, down * snap(t, 0.20, 0.70), 0, sign * out * late - 36 * k * (j - late))
+            more('forearm' + s, 14 * late)
         return p
 
     return at
@@ -441,7 +449,7 @@ def bent(n, degrees):
     return turn(*degrees)
 
 
-def simulate(start, speed, muscles, blows=(), shove=None, thrown=None, seconds=FALL_SECONDS):
+def simulate(start, speed, muscles, blows=(), shove=None, thrown=None, jolt=(), seconds=FALL_SECONDS):
     """A fall from the pose start(0), which was coming on at speed m/s."""
     pose, later = start[0](0), start[0](0.01)
     over = 0.01 * start[1]
@@ -450,11 +458,13 @@ def simulate(start, speed, muscles, blows=(), shove=None, thrown=None, seconds=F
     moving = {n: (later.at(n) - at[n]) / over + np.array([0, -speed, 0]) for n in NAMES}
     turning = {n: ragdoll.log(later.world(n) @ turns[n].T) / over for n in NAMES}
     if thrown:
-        # All of it at once, and tipping over backwards as it goes, about its hips.
-        away, tip = thrown
+        # What the blow sends off, each part at its own speed (m/s back and up),
+        # so what it didn't reach is left behind, and tipping over backwards.
+        speeds, tip = thrown
         for n in NAMES:
-            moving[n] = away + np.cross(np.array([-tip, 0, 0]), at[n] - at['hips'])
-            turning[n] = np.array([-tip, 0, 0])
+            back, up = speeds.get(n.rstrip('LR'), (0, 0))
+            moving[n] = np.array([0.0, back, up])
+            turning[n] = np.array([-tip if back else 0, 0, 0])
     sim = ragdoll.Fall(BODY, FLOOR)
     sim.start(at, turns, moving, turning)
     quiet = lambda n: (lambda t: 2.0, None)
@@ -482,6 +492,11 @@ def simulate(start, speed, muscles, blows=(), shove=None, thrown=None, seconds=F
                 p.local[n] = pose.local[n]
         p.local['jaw'] = turn(4 + 14 * ease(len(poses) / 8))
         p.lift = where['hips'] - J['hips']
+        # A turn that is there on the first frame: the simulation alone takes a
+        # tenth of a second and more to move anything that can be seen.
+        much = snap(FALL_SECONDS * len(poses) / FALL_FRAMES, 0.10, 0.36)
+        for n, degrees in jolt:
+            p.local[n] = turn(degrees * much) @ p.local[n]
         jointed_right(p, FALL_SECONDS * len(poses) / FALL_FRAMES)
         poses.append(p)
     return settled(poses)
@@ -629,7 +644,8 @@ def fall_shoulder(where):
 
 
 def fall_head():
-    """Hit in the head: everything goes at once, and it drops where it is."""
+    """Hit in the head: it snaps back, everything goes at once, and it drops where it is."""
+    down = [(n + s, (0, 0, -f), 0.05, 0.6) for s in 'LR' for n, f in (('forearm', 30), ('hand', 10))]
     return simulate(
         (walk, SECONDS['Walk']),
         SPEED['Walk'] * 0.5,
@@ -638,9 +654,11 @@ def fall_head():
             'thigh': (lambda t: 14.0 if t < 0.4 else 3.0, (0, 8)),
             'belly': (lambda t: 10.0, (25, 0, 0)),
             'chest': (lambda t: 10.0, (15, 0, 0)),
+            'arm': (fading(4, 0.2), None),
         },
-        [(0.0, 'head', (0, -0.08, 0.06), (0, 9, 0))],
-        sink(230, 0.25, shoved([('hips', (40, -330, 0), 0.0, 0.35), ('chest', (70, -240, 0), 0.15, 0.65)])),
+        [(0.0, 'head', (0, -0.08, 0.06), (0, 12, 0))],
+        sink(230, 0.25, shoved([('hips', (40, -330, 0), 0.0, 0.35), ('chest', (70, -240, 0), 0.15, 0.65)] + down)),
+        jolt=(('neck', -30), ('head', -28), ('chest', -12)),
     )
 
 
@@ -654,16 +672,19 @@ def fall_back():
         (walk, SECONDS['Walk']),
         0.0,
         {
-            'shin': (fading(40, 0.6), 45),
-            'thigh': (fading(60, 0.6), (35, 10)),
-            'belly': (fading(160, 0.7), (12, 0, 0)),
-            'chest': (fading(160, 0.7), (8, 0, 0)),
-            'neck': (fading(45, 0.7), (25, 0, 0)),
-            'head': (fading(25, 0.7), (15, 0, 0)),
-            'arm': (fading(10, 0.3), None),
-            'forearm': (fading(5, 0.4), 40),
+            'shin': (fading(30, 0.5), 45),
+            'thigh': (fading(50, 0.5), (35, 10)),
+            'belly': (fading(120, 0.5), (14, 0, 0)),
+            'chest': (fading(120, 0.5), (10, 0, 0)),
+            'neck': (fading(45, 0.6), (25, 0, 0)),
+            'head': (fading(25, 0.6), (15, 0, 0)),
+            'arm': (fading(3, 0.3), None),
+            'forearm': (fading(2, 0.3), 20),
         },
-        thrown=(np.array([0, 2.2, 1.2]), 2.8),
+        # The chest first and hardest; the head, the legs and last the arms follow.
+        thrown=({'chest': (4.2, 1.3), 'belly': (3.9, 1.3), 'hips': (3.2, 1.3), 'neck': (1.6, 0.8), 'head': (1.2, 0.6),
+                 'thigh': (2.2, 0.9), 'shin': (1.0, 0.4), 'foot': (0.3, 0.1)}, 2.4),
+        jolt=(('belly', 12), ('chest', 16), ('neck', 16)),
     )
 
 

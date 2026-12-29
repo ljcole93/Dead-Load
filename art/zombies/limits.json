@@ -6,7 +6,7 @@
   "spine": { "forward": [-15, 35], "side": [-20, 20], "twist": [-25, 25] },
   "neck": { "forward": [-35, 40], "side": [-30, 30], "twist": [-45, 45] },
   "head": { "forward": [-30, 30], "side": [-20, 20], "twist": [-35, 35] },
-  "shoulder": { "from": [0.45, -0.55, -0.7], "swing": 115, "twist": [-80, 80] },
+  "shoulder": { "from": [0.45, -0.55, -0.7], "swing": 115, "twist": [-80, 80], "high": 0.2 },
   "ankle": { "forward": [-30, 45], "side": [-20, 20], "twist": [-30, 30] },
   "wrist": { "forward": [-50, 50], "side": [-30, 30], "twist": [-60, 60] }
 }
