@@ -80,10 +80,10 @@
     "shells": 3,
     "pouch": [-0.1, -0.34, -0.39],
     "paths": {
-      "about": "Where the wrist goes, beside its grip, the pouch (from the eyes) and where it pushes: off is clear of the wood from the grip, under is below the port on the way up from the pouch, away is below it on the way down, each from where the thumb pushes, and seated is how far the wrist goes on with the shell. clear is straight away from the wood, before the hand turns. roll is how many degrees the hand is still to turn when it is under the port, about the forearm. lead is how far the elbow is drawn ahead, and vary how far one shell's path differs from another's, in metres and degrees.",
+      "about": "Where the wrist goes, beside its grip, the pouch (from the eyes) and where it pushes: off is clear of the wood from the grip, under is below the port on the way up from the pouch, away is below it on the way down, each from where the thumb pushes, and seated is how far the wrist goes on with the shell. clear is straight away from the wood, before the hand turns. off and far are then below the grip as the player sees it. roll is how many degrees the hand is still to turn when it is under the port, about the forearm. lead is how far the elbow is drawn ahead, and vary how far one shell's path differs from another's, in metres and degrees.",
       "clear": [-0.02, -0.038, 0],
-      "off": [-0.045, -0.085, 0.03],
-      "far": [-0.08, -0.13, 0.04],
+      "off": [-0.05, -0.09, 0.02],
+      "far": [-0.09, -0.16, 0.03],
       "under": [-0.045, -0.075, -0.01],
       "away": [-0.045, -0.05, -0.012],
       "near": [-0.01, -0.024, -0.004],

@@ -401,8 +401,9 @@ export function createMotion(asked = ''): Motion {
       const resting = atRest.clone().multiply(PUSH.turn);
       const roll = (share: number) => new Quaternion().setFromAxisAngle(forearmOf('left'), paths.roll * share * RADIANS);
       const pushAt = (share: number) => onGun(PUSH.at.clone().addScaledVector(vector(paths.seated), share));
-      const off = onGun(LEFT.at.clone().add(vector(paths.off)));
-      const far = onGun(LEFT.at.clone().add(vector(paths.far)));
+      // Below as the player sees it, whichever way the gun has rolled.
+      const off = onGun(LEFT.at.clone()).add(vector(paths.off));
+      const far = onGun(LEFT.at.clone()).add(vector(paths.far));
       const clear = onGun(LEFT.at.clone().add(vector(paths.clear)));
       const by = (from: number[], stray_: Vector3) => onGun(PUSH.at.clone().add(vector(from)).add(stray_));
 

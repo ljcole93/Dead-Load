@@ -36,6 +36,7 @@ function bones(frame: Frame) {
     upperR: lay(right.elbow, right.top),
     cuffL: pose(frame.hand, cuff('left', frame.handTurn, left.elbow.clone().sub(frame.hand))),
     cuffR: pose(frame.rightWrist, cuff('right', frame.rightTurn, right.elbow.clone().sub(frame.rightWrist))),
+    ...(frame.shellSeen ? { shell: pose(frame.shell, frame.shellTurn) } : {}),
   };
 }
 
