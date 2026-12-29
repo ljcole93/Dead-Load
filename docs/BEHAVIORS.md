@@ -100,12 +100,12 @@ it watches, so some come after milestone 3.
 | 19 | Wet fuel | Pressure and furnace temperature fall while fuel feed climbs | Lower load, switch to dry stock in the yard | Slow loss of the fire |
 | 20 | Fuel conveyor stops | Bin level falls with everything else normal | Clear the belt outside, in the yard | Fire goes out when the bin empties |
 | 21 | Tube leak | Feedwater runs above steam flow, water stock drops, a hiss near the boiler | Find it by sound, lower load, repair by day | Leak grows and cuts nearby tubes |
-| 22 | Cooling water pump trips | Vacuum worsens, the same output takes more steam | Lower load, restart the pump | Turbine trips on poor vacuum |
-| 23 | Air leak at the condenser | Vacuum worsens with the cooling pumps running normally | Find and seal the leak in the turbine hall | Turbine trips on poor vacuum |
+| 22 | Circulating water pump trips | Vacuum worsens, the same output takes more steam | Lower load, restart the pump | Turbine trips on poor vacuum |
+| 23 | Air leak at the condenser | Vacuum worsens with the circulating water pumps running normally | Find and seal the leak in the turbine hall | Turbine trips on poor vacuum |
 | 24 | Furnace hot spot | One zone climbs away from the others with no fuel change | Cut fuel, clear ash at the boiler | A lump forms and the furnace must shut down |
 | 25 | Steam line leak | Loud roar, a room fills with steam | Close the isolation valve upstream of it | Injury, falling pressure |
 | 26 | Electrical fire | Smoke, a feeder trips, lights out in one area | Cut power to the panel first, then extinguish | Fire spreads to the next panel |
-| 27 | Lube oil pressure low | Turbine alarm, rising vibration | Start the backup oil pump in the turbine hall | Turbine trips, then damage |
+| 27 | Lube oil pressure low | Turbine alarm, rising vibration | Start the emergency oil pump in the turbine hall | Turbine trips, then damage |
 | 43 | Fuel gauge falsely reads full | The gauge sits full and never moves, but the feeders under it run empty and pressure sags | Look in the bin, then clear it or feed from the other side | That side of the furnace goes cold |
 | 44 | Ash system jams | The ash conveyor goes quiet. Nothing else changes at first, then air struggles through the furnace | Clear the jam under the boiler, on the ground floor | The furnace slowly chokes and must shut down |
 | 45 | Boiler tubes foul | Fuel use creeps up for the same output, and the stack runs hotter | Blow the tubes clean from the boiler house, which is loud | Fuel stock runs out early |

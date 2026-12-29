@@ -93,14 +93,14 @@ function capitals(words: string, wide: number, tall: number): number {
 }
 
 test('every plate on a door has room for the longest name it will carry', () => {
-  // The American terms the plates change to later (docs/SIGNAGE.md).
+  // Each in the American terms of docs/SIGNAGE.md.
   const longest: [door: string, item: string, words: string][] = [
     ['switchgear breaker top', 'name', 'Motor control center|MCC1'],
     ['switchgear supply top', 'name', 'Station service transformer|Supply from T2'],
     ['switchgear drawer', 'name', 'Lights and receptacles'],
     ['motor cabinet unit 3', 'name', 'Circulating|water pump A'],
     ['motor cabinet unit 4', 'name', 'Welding|receptacles'],
-    ['motor cabinet main', 'name', 'Motor control|center|MCC1 · 480 V'],
+    ['motor cabinet main', 'name', 'Motor control center|MCC1 · 480 V|Fed from SG1'],
     ['motor cabinet end, left', 'name', 'Motor control|center|MCC1'],
     ['transfer switch', 'sourceA', 'Station service|transformer'],
     ['battery panel', 'label0', 'Emergency|lights'],

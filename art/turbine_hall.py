@@ -541,7 +541,7 @@ def makeup_pump(name, w, h, d, bottom):
     end_pump(m, 0.72, 0.38, 0.4, 0.66, 0.17, 0.27)
     m.turned(0, (-0.2, 0, 0))
     m.tube([(0.2, 0, 0), (0.2, 0.33, 0)], 0.03, STEEL, sides=8, caps=False)
-    PLATES.word(m, (-0.15, 0.05, 0.282), SOUTH, 0.3, 'Make-up pump')
+    PLATES.word(m, (-0.15, 0.05, 0.282), SOUTH, 0.3, 'Makeup water pump')
     return m
 
 
@@ -586,8 +586,8 @@ def air_pump(name, w, h, d, bottom):
     # A small tank keeps it full of water.
     m.tube([(0.3, 0.15, 0.3), (0.3, 0.17, 0.3), (0.3, 0.6, 0.3), (0.3, 0.64, 0.3)], [0.1, 0.11, 0.11, 0.05], TANK, sides=12)
     m.tube([(0.3, 0.25, 0.3), (0.18, 0.25, 0.3)], 0.018, PIPE, sides=6, caps=False)
-    PLATES.word(m, (-0.425, 0.05, 0.1), WEST, 0.32, 'Air removal pump')
-    PLATES.word(m, (0.425, 0.05, 0.1), EAST, 0.32, 'Air removal pump')
+    PLATES.word(m, (-0.425, 0.05, 0.1), WEST, 0.32, 'Vacuum pump')
+    PLATES.word(m, (0.425, 0.05, 0.1), EAST, 0.32, 'Vacuum pump')
     m.tube([(-0.06, 0.66, 0), (-0.16, 0.66, 0), (-0.16, 0.72, 0)], 0.009, WORN, sides=5, caps=False)
     PLATES.dial(m, (-0.185, 0.77, 0.0), WEST, 0.06, '%')
     return m
@@ -611,7 +611,7 @@ def makeup_tank(name, w, h, d, bottom):
     m.tube([(0, 0.62, r - 0.06), (0, 0.62, r + 0.035)], 0.26, TANK, sides=18, caps=False)
     m.disc((0, 0.62, r + 0.03), SOUTH, 0.31, 0.03, STEEL, sides=18)
     m.bolts((0, 0.62, r + 0.055), SOUTH, 0.27, 10, DARK, size=0.016)
-    PLATES.word(m, (0.0, 1.75, r + 0.032), SOUTH, 0.6, 'Make-up water')
+    PLATES.word(m, (0.0, 1.75, r + 0.032), SOUTH, 0.6, 'Makeup water')
     # The board that the float's pointer runs down, with a mark each step.
     x, z = -0.78, 0.9
     m.box((x - 0.07, 1.0, z - 0.05), (x + 0.07, 2.62, z - 0.02), PALE, skip='north')
@@ -915,14 +915,14 @@ MAKERS = {
     'Condensate pump A': condensate_pump,
     'Condensate pump B': condensate_pump,
     'Relief valve': safety_valve,
-    'Make-up water tank': makeup_tank,
-    'Make-up pump': makeup_pump,
-    'Air removal pump': air_pump,
+    'Makeup water tank': makeup_tank,
+    'Makeup water pump': makeup_pump,
+    'Vacuum pump': air_pump,
     'Lube oil tank': oil_tank,
     'Main oil pump': oil_pump('Main oil pump', MOTOR),
-    'Backup oil pump': oil_pump('Backup oil pump', (0.17, 0.165, 0.15)),
+    'Emergency oil pump': oil_pump('Emergency oil pump', (0.17, 0.165, 0.15)),
     'Oil cooler': oil_cooler,
-    'Traveling crane': crane,
+    'Bridge crane': crane,
     'Steam isolation valve': isolation_valve,
 }
 LOOSE = {

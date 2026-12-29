@@ -36,8 +36,8 @@
     "signs": ["Live parts", "No flames"],
     "words": [
       "Turbine", "Generator", "Turning gear", ["Generator breaker 52G|13.8 kV", 4.2],
-      "Condenser", "Condensate pump", "Air removal pump", "Make-up pump",
-      "Make-up water", "Main oil pump", "Backup oil pump", "Lube oil",
+      "Condenser", "Condensate pump", "Vacuum pump", "Makeup water pump",
+      "Makeup water", "Main oil pump", "Emergency oil pump", "Lube oil",
       "Oil cooler", "Steam isolation valve", "Lifts 10 t"
     ]
   },

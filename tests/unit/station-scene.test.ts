@@ -109,7 +109,7 @@ test('no emergency lamp is on a window, a column or anything else fixed to a hal
 });
 
 test('nothing of the turbine hall’s steel is in the way of the crane, or of a head on the gallery', () => {
-  const [bridge] = STATION.EQUIPMENT.filter((e) => e.name === 'Traveling crane').sort((a, b) => b.maxX - b.minX - (a.maxX - a.minX));
+  const [bridge] = STATION.EQUIPMENT.filter((e) => e.name === 'Bridge crane').sort((a, b) => b.maxX - b.minX - (a.maxX - a.minX));
   const gallery = STATION.DECKS.find((d) => deckHall(d) === 'turbine' && d.minX < HALLS.turbine.minX + 0.1)!;
   const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - 0.003 && a1 > b0 + 0.003;
   for (const f of turbine.fixtures) {
@@ -191,7 +191,7 @@ test('the names on the turbine hall’s machines are of things the station has',
   expect(new Set(words.map(String)).size).toBe(words.length);
   const machines = STATION.EQUIPMENT.filter((e) => hallOf(e) === 'turbine').map((e) => e.name.replace(/ [AB]$/, '').toLowerCase());
   // Parts of a machine, and what is inside one.
-  const part = { 'Turning gear': 'turbine', 'Make-up water': 'make-up water tank', 'Lube oil': 'lube oil tank', 'Lifts 10 t': 'traveling crane' } as Record<string, string>;
+  const part = { 'Turning gear': 'turbine', 'Makeup water': 'makeup water tank', 'Lube oil': 'lube oil tank', 'Lifts 10 t': 'bridge crane' } as Record<string, string>;
   for (const word of words) {
     const name = nameOn(word);
     expect(machines, name).toContain(part[name] ?? name.toLowerCase());
@@ -208,8 +208,8 @@ test('the names on the electrical room’s cabinets are of things the station ha
   const kind = /(pump|fan|feeder|conveyor|hopper|collector|crane|transformer|generator|breaker|charger|panel|switch)( [AB])?$/i;
   const named = words.map(nameOn).filter((name) => kind.test(name));
   expect(named.length).toBeGreaterThan(20);
-  // Part of the motor cabinets, and the fan beside its louvre.
-  const within = { 'Main switch': 'Motor cabinets', 'Room fan': 'Fan and louvre', 'Chemical pump': 'Chemical tank and pump' } as Record<string, string>;
+  // Part of the motor control center, and the fan beside its louvre.
+  const within = { 'Main breaker': 'Motor control center', 'Room fan': 'Fan and louvre', 'Chemical feed pump': 'Chemical feed tank and pump' } as Record<string, string>;
   for (const name of named) expect(machines, name).toContain(within[name] ?? name);
 });
 
