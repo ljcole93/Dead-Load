@@ -287,7 +287,7 @@ export function createMotion(asked = ''): Motion {
     const want = [0, 0, 0, 0, 0, 0];
     const pose = (p: number[], share = 1) => p.forEach((v, i) => (want[i]! += v * share));
     if (part.move === 'fire' && t > pump.from - 0.07 && t < pump.from + pump.back + pump.wait + pump.forward * 0.6) pose(pump.pose);
-    if (part.move === 'loadStart' || part.move === 'loadShell' || (part.move === 'loadEnd' && t < length * 0.35)) pose(load.pose);
+    if ((part.move === 'loadStart' && t > length * 0.22) || part.move === 'loadShell' || (part.move === 'loadEnd' && t < length * 0.35)) pose(load.pose);
     // The gun sags as the left hand leaves it, and is late coming back.
     const off = part.move === 'loadShell' || (part.move === 'loadStart' && t > length * 0.3) || (part.move === 'loadEnd' && t < length * 0.75);
     sag.step(off ? 1 : 0);
@@ -402,6 +402,8 @@ export function createMotion(asked = ''): Motion {
       const roll = (share: number) => new Quaternion().setFromAxisAngle(forearmOf('left'), paths.roll * share * RADIANS);
       const pushAt = (share: number) => onGun(PUSH.at.clone().addScaledVector(vector(paths.seated), share));
       const off = onGun(LEFT.at.clone().add(vector(paths.off)));
+      const far = onGun(LEFT.at.clone().add(vector(paths.far)));
+      const clear = onGun(LEFT.at.clone().add(vector(paths.clear)));
       const by = (from: number[], stray_: Vector3) => onGun(PUSH.at.clone().add(vector(from)).add(stray_));
 
       /** Turned as asked, but no further than lets the arm come to it from where it hangs, with the wrist at ease. */
@@ -421,31 +423,36 @@ export function createMotion(asked = ''): Motion {
 
       if (part.move === 'loadStart') {
         go(0, grip, true);
-        go(0.42, off);
+        go(0.3, clear);
+        go(0.55, off);
         go(1, pouch, true);
         face(0, gunTurn.clone().multiply(LEFT.turn), true);
-        face(0.5, eased(gunTurn.clone().multiply(LEFT.turn).slerp(resting, 0.3), off));
+        face(0.3, gunTurn.clone().multiply(LEFT.turn));
+        face(0.72, eased(gunTurn.clone().multiply(LEFT.turn).slerp(resting, 0.35), off));
         face(1, eased(resting.clone().multiply(roll(1)), pouch), true);
         // The fingers last: still opening when the wrist has gone.
         shape(0, 'grip', true);
-        shape(0.2, 'leaving');
-        shape(0.48, 'open');
+        shape(0.18, 'leaving');
+        shape(0.42, 'open');
         shape(0.78, 'relaxed');
         shape(1, 'reaching');
         touch = u < 0.12;
       } else if (part.move === 'loadEnd') {
         go(0, pouch, true);
-        go(0.55, off.clone().add(stray[0]!));
+        go(0.34, far.clone().add(stray[0]!));
+        go(0.55, off);
+        go(0.72, clear);
         go(0.88, grip, true);
         go(1, grip, true);
         face(0, eased(resting.clone().multiply(roll(1)), pouch), true);
-        face(0.55, eased(gunTurn.clone().multiply(LEFT.turn).slerp(resting, 0.25), off));
+        face(0.3, eased(gunTurn.clone().multiply(LEFT.turn).slerp(resting, 0.25), off));
+        face(0.74, gunTurn.clone().multiply(LEFT.turn));
         face(0.9, gunTurn.clone().multiply(LEFT.turn), true);
         face(1, gunTurn.clone().multiply(LEFT.turn), true);
         shape(0, 'reaching');
-        shape(0.26, 'relaxed');
-        shape(0.56, 'open');
-        shape(0.76, 'closing');
+        shape(0.24, 'relaxed');
+        shape(0.55, 'open');
+        shape(0.82, 'closing');
         shape(0.97, 'grip', true);
         shape(1, 'grip', true);
         touch = u >= 0.87;
@@ -453,11 +460,13 @@ export function createMotion(asked = ''): Motion {
         go(0, pouch, true);
         go(grab, dipped);
         go(0.37, by(paths.under, stray[0]!));
+        go(enter - 0.07, by(paths.near, stray[0]!.clone().multiplyScalar(0.2)));
         go(enter, pushAt(0));
         go(0.65, pushAt(0.45));
         go(pushed, pushAt(1), true);
         go(click, pushAt(1), true);
-        go(0.875, by(paths.away, stray[1]!));
+        go(click + 0.04, by(paths.near, stray[1]!.clone().multiplyScalar(0.2)));
+        go(0.87, by(paths.away, stray[1]!));
         go(1, pouch, true);
         const down = eased(resting.clone().multiply(roll(1)), pouch);
         face(0, down, true);
@@ -465,7 +474,7 @@ export function createMotion(asked = ''): Motion {
         face(0.4, eased(pushTurn.clone().multiply(roll(0.6)).multiply(twisted[1]!), by(paths.under, stray[0]!)));
         face(enter + 0.02, pushTurn);
         face(pushed, pushTurn, true);
-        face(0.885, eased(pushTurn.clone().slerp(resting, 0.5).multiply(roll(0.4)), by(paths.away, stray[1]!)));
+        face(0.87, eased(pushTurn.clone().slerp(resting, 0.5).multiply(roll(0.4)), by(paths.away, stray[1]!)));
         face(1, down, true);
         shape(0, 'reaching');
         shape(grab + 0.04, 'shell');
@@ -483,7 +492,7 @@ export function createMotion(asked = ''): Motion {
       left = held(posed(along(shapes, u, true)));
       // The elbow goes first: it is drawn towards where the wrist will be.
       const ahead = new Vector3(...(along(where, u + 0.07 / length) as [number, number, number]));
-      lead.copy(ahead.sub(hand)).multiplyScalar(paths.lead);
+      lead.copy(ahead.sub(hand)).multiplyScalar(paths.lead).clampLength(0, 0.3);
 
       if (part.move === 'loadShell') {
         const press = clamp((u - enter) / (pushed - enter));
