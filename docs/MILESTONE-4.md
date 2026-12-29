@@ -109,11 +109,19 @@ may change `src/data/map.json`.
 - **Done when:** a test walks one of the dead from every fence section to the
   control room, and 20 of them take well under a millisecond a tick.
 
-### 2. What the dead do
+### 2. What the dead do (done)
 - Siege. Check: tests alone.
 - Wander, hear, chase, beat on things, get hit, fall. They keep apart from each
   other and never stand in a wall.
 - **Done when:** behaviors 28 and 51 pass, and the same seed gives the same night.
+- What the later tasks call, all in `src/combat`: `createSiege`, `createDead`,
+  `addWalker` and `stepDead`, which is told the player's place, what is shut or
+  standing and what is sounding, and returns the blows on doors and sections.
+  `walkers` is what to draw (task 4), `hitWalker` is a shot landing (task 5) and
+  `reaching` is who can hurt the player (task 6). `plantNoise` and `noiseAt` make
+  the noises.
+- A noise is heard as its loudness less the distance to it, through walls.
+  Sight reaches 20 m all round, and the dark makes no difference yet.
 
 ### 3. New movements and the weapon
 - Models. Check: pictures.
