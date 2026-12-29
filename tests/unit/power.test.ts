@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import {
   coldPlant,
-  lightFire,
   type Machine,
   type Plant,
   readPlant,
@@ -62,7 +61,7 @@ test('a blackout trips the boiler, which stays tripped until the power is back',
   const live = startMachine(dark, 'backupGenerator');
   // The fans stopped with the power, and the boiler can't be reset without a draft.
   expect(whyNot(live, 'resetBoiler')).toMatch(/draft/);
-  const drafty = startMachine(startMachine(live, 'primaryAirFan'), 'idFan');
+  const drafty = startMachine(startMachine(live, 'idFan'), 'primaryAirFan');
   expect(readPlant(resetBoiler(drafty)).boilerTripped).toBe(false);
 });
 
@@ -72,12 +71,12 @@ test('losing power with no fire lit trips nothing', () => {
 });
 
 test('a fire cannot be lit in the dark, even straight after a purge', () => {
-  const purged = run(startPurge(run(setAir(runningPlant(0), 1), 10)), 15);
-  expect(whyNot(purged, 'lightFire')).toBeUndefined();
+  const purged = startMachine(run(startPurge(run(setAir(runningPlant(0), 1), 10)), 15), 'oilPump');
+  expect(whyNot(purged, 'burnerA')).toBeUndefined();
   const out = run(stopMachine(tripTurbine(purged), 'backupGenerator'), 0.5);
   expect(readPlant(out).purgeProgress).toBe(1);
-  expect(whyNot(out, 'lightFire')).toMatch(/no power/);
-  expect(lightFire(out)).toBe(out);
+  expect(whyNot(out, 'burnerA')).toMatch(/no power/);
+  expect(startMachine(out, 'burnerA')).toBe(out);
 });
 
 test('a short blackout still stops every machine', () => {

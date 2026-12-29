@@ -2,6 +2,7 @@
 // job out in the plant done by hand. Nothing here skips ahead as the test menu
 // can.
 import { expect, test } from 'vitest';
+import plantData from '../../src/data/plant.json' with { type: 'json' };
 import { createSchedule, EQUIPMENT, type Schedule, stepCasualties } from '../../src/sim/casualties.ts';
 import { IDLE, jobsAt, startJob, stepJobs } from '../../src/sim/jobs.ts';
 import { coldPlant, type Equipment, type Plant, readPlant, stepPlant, turnIsolationValve } from '../../src/sim/plant.ts';
@@ -74,13 +75,24 @@ function shift() {
     if (!control.on(now())) plant = press(plant, control.press(now())).plant;
   }
 
+  /** Every fan that isn't running, the ID fan first. The two without drives only have board buttons so far. */
+  function startFans(): void {
+    for (const fan of ['idFan', 'primaryAirFan', 'secondaryAirFan', 'fgrFan'] as const) {
+      if (!now().running[fan]) button(SWITCHES[fan]);
+    }
+  }
   function lightTheBoiler(): void {
     set('Air', 0.6);
     waitUntil('got air', () => now().airFlow > 0.55);
     button(SWITCHES.purge);
     waitUntil('purged', () => now().purgeProgress === 1);
-    button(SWITCHES.light);
     set('Fuel', 0.5);
+    if (now().bedTemp < plantData.woodLights) {
+      for (const item of [SWITCHES.oilPump, SWITCHES.burnerA, SWITCHES.burnerB]) {
+        if (!item.on(now())) button(item);
+      }
+      waitUntil('had a hot bed', () => now().bedTemp >= plantData.woodLights);
+    }
     button(SWITCHES.feederA);
     button(SWITCHES.feederB);
   }
@@ -108,8 +120,7 @@ function shift() {
   function coldStart(): void {
     job('Backup generator', 'Start generator');
     job('Steam isolation valve', 'Open valve');
-    button(SWITCHES.primaryAirFan);
-    button(SWITCHES.idFan);
+    startFans();
     button(SWITCHES.feedPumpA);
     button(SWITCHES.conveyor);
     set('Feedwater', 0);
@@ -145,6 +156,7 @@ function shift() {
       job(`${fan} controller`, 'Reset fan');
       job(fan, 'Start fan');
       wait(WALK_SECONDS);
+      startFans();
       button(SWITCHES.boiler);
       lightTheBoiler();
       waitUntil('had steam again', () => now().steamPressure > 0.8);

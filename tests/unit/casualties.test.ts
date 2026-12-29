@@ -144,9 +144,9 @@ test('stopping a fan by hand trips a lit boiler too, and it stays tripped until 
   for (const fan of ['primaryAirFan', 'idFan'] as const) {
     const stopped = run(stopMachine(runningPlant(0.6), fan), 1);
     expect(readPlant(stopped)).toMatchObject({ boilerTripped: true, fireLit: false });
-    expect(whyNot(stopped, 'resetBoiler')).toMatch(/both fans/);
+    expect(whyNot(stopped, 'resetBoiler')).toMatch(/fans/);
     expect(resetBoiler(stopped)).toBe(stopped);
-    expect(readPlant(resetBoiler(startMachine(stopped, fan))).boilerTripped).toBe(false);
+    expect(readPlant(resetBoiler(startMachine(startMachine(stopped, fan), 'primaryAirFan'))).boilerTripped).toBe(false);
     // With no fire, there is nothing to trip.
     expect(tripped(run(stopMachine(runningPlant(0), fan), 60))).toBe(false);
   }

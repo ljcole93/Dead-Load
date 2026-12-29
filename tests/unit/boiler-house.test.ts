@@ -4,7 +4,6 @@ import { breakDown } from '../../src/sim/casualties.ts';
 import { type Hands, IDLE, JOBS, jobsAt, lookAt, startJob, stepJobs, wheelAt } from '../../src/sim/jobs.ts';
 import {
   coldPlant,
-  lightFire,
   type Plant,
   readPlant,
   resetBoiler,
@@ -101,10 +100,12 @@ test('a tripped fan: reset it and start it by hand, then purge and relight', () 
     p = does(p, `fix ${fan}`);
     expect(labels(at, p)).toEqual(['Start fan']);
     p = does(p, `start ${fan}`);
+    // The ID fan takes the primary air fan down with it.
+    if (fan === 'idFan') p = does(p, 'start primaryAirFan');
     p = resetBoiler(p);
     p = pass(p, 10).plant;
     p = pass(startPurge(p), 15).plant;
-    p = setFuel(startMachine(startMachine(lightFire(p), 'feederA'), 'feederB'), 0.5);
+    p = setFuel(startMachine(startMachine(p, 'feederA'), 'feederB'), 0.5);
     p = pass(p, 10).plant;
     expect(readPlant(p)).toMatchObject({ fireLit: true, boilerTripped: false });
   }

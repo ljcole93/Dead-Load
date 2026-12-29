@@ -156,7 +156,8 @@ test('each controller’s screen and needle show its own motor, and go dead with
   const rest = faces.map(needle);
   for (const motor of EACH) {
     const own = faceAt(motor);
-    const on = readPlant(startMachine(allOff, motor));
+    // Set straight, as the primary air fan can't be started on its own.
+    const on = readPlant({ ...allOff, running: { ...allOff.running, [motor]: true } });
     watch(on);
     faces.forEach((mesh, i) => {
       expect(figures(mesh), motor).toBe(i === own ? `${driveScreen(on, motor)}%`.padStart(4) : '  0%');

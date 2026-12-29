@@ -3,7 +3,6 @@ import { runShift } from '../../scripts/operator.ts';
 import {
   closeBreaker,
   coldPlant,
-  lightFire,
   type Plant,
   readPlant,
   runningPlant,
@@ -82,10 +81,11 @@ test('the level controller can be left on through a whole cold start', () => {
   for (const load of [0.3, 0.5]) {
     let p = auto(setAir(coldPlant(), 0.8));
     for (let i = 0; i < 900 * TICKS_PER_SECOND; i++) {
-      for (const machine of ['backupGenerator', 'primaryAirFan', 'idFan', 'feedPumpA', 'conveyor', 'feederA', 'feederB'] as const) {
+      for (const machine of ['backupGenerator', 'idFan', 'primaryAirFan', 'feedPumpA', 'conveyor', 'feederA', 'feederB'] as const) {
         p = startMachine(p, machine);
       }
-      p = setFuel(lightFire(startPurge(p)), load);
+      p = setFuel(startPurge(p), load);
+      for (const machine of ['oilPump', 'burnerA', 'burnerB'] as const) p = startMachine(p, machine);
       const now = readPlant(p);
       p = setLoad(p, now.steamPressure > 0.7 || now.breakerClosed ? load : 0);
       if (Math.abs(now.turbineSpeed - 1) < 0.03 && Math.abs(now.outOfStep) < 0.05) p = closeBreaker(p);
