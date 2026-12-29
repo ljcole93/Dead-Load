@@ -50,7 +50,7 @@
     "forward": 0.095,
     "travel": 0.105,
     "tugs": { "pull": [0.3, 0.2], "back": [1.05, 0.85], "shut": [-1.7, -1.35] },
-    "pose": [-0.02, 0.012, 0.02, -7, 21, -30]
+    "pose": [-0.02, 0.012, 0.02, -7, 21, -14]
   },
   "eject": {
     "about": "The empty shell is thrown from port once the pull is at this share of its way, at velocity (from the gun) and spinning (radians a second), and falls.",
@@ -66,12 +66,12 @@
     "pose": [0.035, 0.03, -0.02, 9, 17, -78],
     "startSeconds": 0.38,
     "endSeconds": 0.42,
-    "seconds": 0.72,
+    "seconds": 0.85,
     "spread": 0.08,
     "grab": 0.1,
-    "enter": 0.55,
-    "pushed": 0.74,
-    "click": 0.77,
+    "enter": 0.46,
+    "pushed": 0.585,
+    "click": 0.61,
     "press": 8,
     "push": 40,
     "lever": 0.16,
@@ -80,12 +80,12 @@
     "shells": 3,
     "pouch": [-0.1, -0.34, -0.39],
     "paths": {
-      "about": "Where the wrist goes, beside its grip, the pouch (from the eyes) and where it pushes: off is clear of the wood from the grip, under is below the port on the way up from the pouch, away is below it on the way down, each from where the thumb pushes, and seated is how far the wrist goes on with the shell. clear is straight away from the wood, before the hand turns. off and far are then below the grip as the player sees it. roll is how many degrees the hand is still to turn when it is under the port, about the forearm. lead is how far the elbow is drawn ahead, and vary how far one shell's path differs from another's, in metres and degrees.",
+      "about": "Where the wrist goes, beside its grip, the pouch (from the eyes) and where it pushes: off is clear of the wood from the grip, under is below the port on the way up from the pouch, from where the thumb pushes; leave and away are the way down from there as the player sees it, and seated is how far the wrist goes on with the shell. clear is straight away from the wood, before the hand turns. off and far are then below the grip as the player sees it. roll is how many degrees the hand is still to turn when it is under the port, about the forearm. lead is how far the elbow is drawn ahead, and vary how far one shell's path differs from another's, in metres and degrees.",
       "clear": [-0.02, -0.038, 0],
       "off": [-0.05, -0.09, 0.02],
       "far": [-0.09, -0.16, 0.03],
       "under": [-0.045, -0.075, -0.01],
-      "away": [-0.045, -0.05, -0.012],
+      "leave": [-0.025, -0.018, 0.004], "away": [-0.075, -0.075, 0.01],
       "near": [-0.01, -0.024, -0.004],
       "seated": [0, -0.008, -0.05],
       "roll": 35,
@@ -112,7 +112,7 @@
     "lowered": [0.05, -0.27, 0.07, -38, 18, -22]
   },
   "arms": {
-    "about": "Each arm bends at an elbow between a forearm and an upper arm, this long. The shoulders are from the eyes, and the elbows are pushed towards out. gives is how much of the gun's way back each shoulder goes. Where each hand holds the gun is in hands.json.",
+    "about": "Each arm bends at an elbow between a forearm and an upper arm, this long. The shoulders are from the eyes, and the elbows are pushed towards out, the left one also towards pumping when the fore-end is all the way back. gives is how much of the gun's way back each shoulder goes. Where each hand holds the gun is in hands.json.",
     "fore": 0.35,
     "upper": 0.33,
     "wrist": {
@@ -120,7 +120,7 @@
       "bend": 55,
       "aside": 34
     },
-    "left": { "shoulder": [-0.26, -0.46, -0.12], "out": [-1, -0.9, 0.2], "gives": 0.35 },
+    "left": { "shoulder": [-0.26, -0.46, -0.12], "out": [-1, -0.9, 0.2], "pumping": [1.0, -2, 0], "gives": 0.35 },
     "right": { "shoulder": [0.435, -0.19, 0.35], "out": [0.7, -0.66, -0.28], "gives": 0.8 }
   },
   "moves": {

@@ -6,6 +6,9 @@
 #   python art/hand_fit.py <MakeHuman's data folder> <a folder to keep the gun's distances in> [left] [right] [shell]
 #
 # A hand takes about a minute. It is seeded, so it finds the same every time.
+# The two grips it finds are only where art/hand_seat.ts starts: that seats them
+# against the model the game loads, and its grips are the ones in hands.json.
+
 import json
 import os
 import sys

@@ -1,5 +1,5 @@
 {
-  "about": "The hands on the gun, as joint angles in degrees: see art/hand_rig.py. A finger is [knuckle, middle, end, to the side at the knuckle, towards the little finger], each bending towards the palm, and 0 0 0 is straight. The thumb is [across the palm, out from it on the palm side, middle joint, end joint], the first two from where MakeHuman's thumb lies at rest. A grip is where the wrist is on the gun (at, metres) and how the whole hand is turned (turn, a quaternion), found by art/hand_fit.py, which closes each joint until the glove touches.",
+  "about": "The hands on the gun, as joint angles in degrees: see art/hand_rig.py. A finger is [knuckle, middle, end, to the side at the knuckle, towards the little finger], each bending towards the palm, and 0 0 0 is straight. The thumb is [across the palm, out from it on the palm side, middle joint, end joint], the first two from where MakeHuman's thumb lies at rest. A grip is where the wrist is on the gun (at, metres) and how the whole hand is turned (turn, a quaternion), found by art/hand_fit.py, which closes each joint until the glove touches, then seated against the game's own model by art/hand_seat.ts.",
   "limits": {
     "finger": [
       [-10, 90],
@@ -16,35 +16,35 @@
   },
   "left": {
     "grip": {
-      "at": [-0.0789, -0.059, -0.3151],
-      "turn": [0.52822, -0.06505, -0.84477, 0.05585],
+      "at": [-0.0489, -0.0622, -0.3078],
+      "turn": [0.4498, -0.0089, -0.89025, 0.07109],
       "pose": {
-        "thumb": [9.4, 9.9, 7.0, 8.0],
-        "index": [21.5, 36.0, 19.0, 6.1],
-        "middle": [35.0, 50.6, 29.0, 7.0],
-        "ring": [39.0, 55.2, 34.3, 7.8],
-        "little": [31.0, 46.0, 29.4, 8.7]
+        "thumb": [4.2, 23.7, 0, 5.4],
+        "index": [27.9, 27.9, 27.6, 5.7],
+        "middle": [47.9, 47.9, 47.6, 7.2],
+        "ring": [62.9, 62.9, 31.5, 2.8],
+        "little": [50.8, 78, 51.5, -1.9]
       }
     }
   },
   "right": {
     "grip": {
-      "at": [0.0704, -0.0461, 0.0846],
-      "turn": [-0.29355, -0.04366, -0.94477, 0.13901],
+      "at": [0.058, -0.0101, 0.004],
+      "turn": [-0.30326, -0.17598, -0.78125, 0.51645],
       "pose": {
-        "thumb": [31.8, 32.8, 6.0, 4.8],
-        "index": [-5.0, 5.0, 29.0, 5.0],
-        "middle": [12.0, 40.2, 58.1, 15.0],
-        "ring": [42.0, 60.0, 35.0, 8.9],
-        "little": [43.0, 60.9, 38.5, -15.0]
+        "thumb": [22, -25, 3, 17.4],
+        "index": [11.4, 41.7, 66, 5],
+        "middle": [21.7, 62.4, 54.6, -1.8],
+        "ring": [41.7, 78, 41.2, 9.3],
+        "little": [61.7, 61.7, 61.2, -9.1]
       }
     },
     "pull": {
-      "thumb": [31.8, 32.8, 6.0, 4.8],
-      "index": [-5.0, 8.0, 35.0, 5.0],
-      "middle": [12.0, 40.2, 58.1, 15.0],
-      "ring": [42.0, 60.0, 35.0, 8.9],
-      "little": [43.0, 60.9, 38.5, -15.0]
+      "thumb": [22, -25, 3, 17.4],
+      "index": [11.4, 47.7, 74, 5],
+      "middle": [21.7, 62.4, 54.6, -1.8],
+      "ring": [41.7, 78, 41.2, 9.3],
+      "little": [61.7, 61.7, 61.2, -9.1]
     }
   },
   "poses": {
@@ -65,11 +65,11 @@
     },
     "shell": {
       "pose": {
-        "thumb": [22.3, 17.7, 0.0, 58.4],
-        "index": [25.0, 25.0, 13.8, 0.0],
-        "middle": [25.0, 25.0, 13.8, 0.0],
-        "ring": [37.0, 33.0, 18.2, 0.0],
-        "little": [49.0, 41.0, 22.6, 0.0]
+        "thumb": [22.3, 17.7, 0, 58.4],
+        "index": [25, 25, 13.8, 0],
+        "middle": [25, 25, 13.8, 0],
+        "ring": [37, 33, 18.2, 0],
+        "little": [49, 41, 22.6, 0]
       },
       "shell": {
         "at": [0.0238, -0.0465, -0.1193],
@@ -78,11 +78,11 @@
     },
     "push": {
       "pose": {
-        "thumb": [5.0, -10.0, 40.0, 45.0],
-        "index": [72.0, 52.8, 26.4, 0.0],
-        "middle": [50.1, 60.1, 30.1, 0.0],
-        "ring": [56.3, 67.5, 33.8, 0.0],
-        "little": [62.4, 74.9, 37.5, 0.0]
+        "thumb": [5, -10, 40, 45],
+        "index": [74.5, 52.8, 26.4, 0],
+        "middle": [50.1, 60.1, 30.1, 0],
+        "ring": [56.3, 67.5, 33.8, 0],
+        "little": [62.4, 74.9, 37.5, 0]
       },
       "shell": {
         "at": [0.0283, -0.0352, -0.1334],
