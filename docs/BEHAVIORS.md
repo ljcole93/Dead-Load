@@ -88,10 +88,10 @@ it watches, so some come after milestone 3.
 
 | # | Casualty | What the player notices | Where to go and what to do | If ignored |
 | --- | --- | --- | --- | --- |
-| 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily | Start the standby pump from the board, or by hand at the pump | Boiler trips on low level |
+| 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily | Start the standby pump from the board, or by hand at the pump. Reset the tripped one at the motor controller by it | Boiler trips on low level |
 | 15 | Feedwater valve sticks | Valve demand moves but flow doesn't | Free it or work it by hand at the valve | Level drifts to a trip |
 | 16 | Fuel chute plugs | Pressure sags, one feeder turns with no fuel | Stop that feeder, clear the chute at the boiler | Pressure and output keep falling |
-| 17 | Fan trips | The draft noise stops and the boiler trips | Reset the fan, purge, relight | No power until it's fixed |
+| 17 | Fan trips | The draft noise stops and the boiler trips | Reset the fan at the motor controller by it, purge, relight | No power until it's fixed |
 | 18 | Drum level gauge drifts | One gauge disagrees with the others. Automatic control follows the bad one and drives real level the opposite way | Switch to a good gauge, or read the sight glass at the drum | Trip with the board showing nothing wrong |
 | 19 | Wet fuel | Pressure and furnace temperature fall while fuel feed climbs | Lower load, switch to dry stock in the yard | Slow loss of the fire |
 | 20 | Fuel conveyor stops | Bin level falls with everything else normal | Clear the belt outside, in the yard | Fire goes out when the bin empties |

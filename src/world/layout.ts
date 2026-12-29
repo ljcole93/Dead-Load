@@ -61,9 +61,10 @@ export interface MapData {
   /**
    * The plant's machines. `high` marks what nobody needs to put a hand to, and
    * `shape` is only how it is drawn: left out, a box. Light gets in under one on
-   * `legs`, which is how high they are.
+   * `legs`, which is how high they are. `faces` is where its front is, south
+   * if left out, and only turns how it is drawn.
    */
-  equipment?: (Cells & { name: string; bottom: number; h: number; shape?: string; high?: boolean; legs?: number })[];
+  equipment?: (Cells & { name: string; bottom: number; h: number; shape?: string; high?: boolean; legs?: number; faces?: string })[];
   /**
    * Pipes and belts. Points are x, height, z. A belt has four sides. The valves
    * are only for show: each stands on its pipe with its wheel, cover or lever
@@ -326,6 +327,7 @@ export function buildLayout(map: MapData) {
     shape: e.shape ?? 'box',
     high: e.high ?? false,
     legs: e.legs ?? 0,
+    faces: (e.faces ?? 'south') as keyof typeof FACES,
   }));
 
   /** Everything that can be walked into. */

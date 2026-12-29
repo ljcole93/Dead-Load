@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from parts import CASING, CHIPS, DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, dial, flange, hatch, make_room, wheel
+from parts import CASING, CHIPS, DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, controller, dial, flange, hatch, make_room, wheel
 from shapes import Model
 
 
@@ -550,6 +550,7 @@ def lamp(name):
 
 
 MAKERS = {
+    'Motor controller': controller,
     'Boiler': boiler,
     'Steam drum': drum,
     'Safety valves': safety_valve,

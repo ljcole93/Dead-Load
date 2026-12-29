@@ -4,11 +4,13 @@ import board from '../../src/data/board.json' with { type: 'json' };
 import night from '../../src/data/night.json' with { type: 'json' };
 import data from '../../src/data/signs.json' with { type: 'json' };
 import turbineHall from '../../src/data/turbine-hall.json' with { type: 'json' };
-import { type Plant, readPlant, runningPlant, setAir, stepPlant, stopMachine, tripBoiler, tripTurbine } from '../../src/sim/plant.ts';
+import { breakDown } from '../../src/sim/casualties.ts';
+import { type Plant, readPlant, runningPlant, setAir, startMachine, stepPlant, stopMachine, tripBoiler, tripTurbine } from '../../src/sim/plant.ts';
 import { STATION } from '../../src/world/layout.ts';
 import { modelName } from '../../src/world/models.ts';
 import { createMotion } from '../../src/world/motion.ts';
-import { AT_REST, MOVERS, TOWN, jitter, shakeMetres, smokeFrom, speedsNow, stepAngles, stepSpeeds, townLit } from '../../src/world/signs.ts';
+import { blackOut } from '../../src/ui/testPlant.ts';
+import { AT_REST, MOVERS, TOWN, jitter, overloadLit, shakeMetres, smokeFrom, speedsNow, stepAngles, stepSpeeds, townLit } from '../../src/world/signs.ts';
 
 const running = () => runningPlant(board.startLoad);
 const after = (plant: Plant, seconds: number) => {
@@ -109,4 +111,18 @@ test('everything that shakes or turns is on the map or in a room, with a model f
   }
   expect(motion.shaking('Ash hopper')).toBe(0);
   expect(modelName.inScene('Air fan turning')).toBe('Air_fan_turning');
+});
+
+test('a controller’s lamp is lit while its overload is tripped, and dark without power', () => {
+  for (const motor of ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'] as const) {
+    const running = runningPlant(0.6);
+    expect(overloadLit(readPlant(running), motor), motor).toBe(false);
+    // One that has only been stopped hasn't tripped.
+    expect(overloadLit(readPlant(stopMachine(running, motor)), motor), motor).toBe(false);
+    const tripped = breakDown(motor === 'feedPumpB' ? { ...running, running: { ...running.running, feedPumpB: true } } : running, motor);
+    expect(overloadLit(readPlant(tripped), motor), motor).toBe(true);
+    const dark = stepPlant(blackOut(tripped));
+    expect(overloadLit(readPlant(dark), motor), motor).toBe(false);
+    expect(overloadLit(readPlant(stepPlant(startMachine(dark, 'backupGenerator'))), motor), motor).toBe(true);
+  }
 });

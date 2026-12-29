@@ -76,6 +76,10 @@ milestone 5.
 - Every pipe runs from one machine to another, so the player can learn the plant
   by following them.
 - The generator is connected by hand, at the breaker on the turbine floor.
+- The feed pumps and the two fans each have a motor controller close by, with an
+  overload inside. A tripped one is reset there and started at the machine or the
+  board. Its amber lamp is the only sign that the overload is the cause, and it
+  is dark without power. The breakers are in the electrical room.
 - With no power, every lamp goes out and emergency lamps light the ways out until
   the batteries run down. Signs can always be read. The backup generator starts by
   hand, in the electrical room.

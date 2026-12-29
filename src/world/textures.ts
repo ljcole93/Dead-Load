@@ -191,6 +191,38 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
   });
 }
 
+/**
+ * What is written on a motor controller: its name plate, the ammeter's face and
+ * the lamp's name. Each part is where CONTROLLER_PARTS says.
+ */
+export const controllerFace = (name: string) =>
+  canvas(512, 384, (pen) => {
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    const plate = (x: number, y: number, wide: number, tall: number, words: string) => {
+      pen.fillStyle = '#d8d5c8';
+      pen.fillRect(x, y, wide, tall);
+      pen.strokeStyle = '#8b897f';
+      pen.lineWidth = 4;
+      pen.strokeRect(x + 3, y + 3, wide - 6, tall - 6);
+      pen.fillStyle = '#1c1d1d';
+      const size = tall * 0.66;
+      pen.font = `bold ${size}px sans-serif`;
+      pen.font = `bold ${Math.min(size, (size * (wide - 28)) / pen.measureText(words).width)}px sans-serif`;
+      pen.fillText(words, x + wide / 2, y + tall / 2 + 2);
+    };
+    plate(...CONTROLLER_PARTS.name, name);
+    plate(...CONTROLLER_PARTS.lamp, 'Overload');
+    pen.save();
+    pen.translate(CONTROLLER_PARTS.ammeter[0], CONTROLLER_PARTS.ammeter[1]);
+    // At rest, so that it never claims a current that isn't there.
+    gauges(pen, [['A', 0]]);
+    pen.restore();
+  });
+
+/** Where each part is in that picture: left, top, width and height in pixels. */
+export const CONTROLLER_PARTS = { name: [0, 0, 512, 128], ammeter: [0, 128, 256, 256], lamp: [256, 128, 256, 64] } as const;
+
 /** What a room's machines have written on them. */
 export interface PlateList {
   /** Gauge faces: a unit, and how far round its scale the needle is. Four at most. */

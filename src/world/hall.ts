@@ -215,6 +215,8 @@ export interface HallPlan {
   wornPaintMetres?: number;
   /** Cable trays along the walls, or hung from whatever is above. */
   trays?: { x: number; z: number; along: string; length: number; height: number; hung?: boolean }[];
+  /** How high the conduit from the top of a machine runs up the wall behind it, to a junction box, by the machine's name. */
+  conduits?: Record<string, number>;
   /** What lies on the floor: rubber mats to stand on, and the steel covers of cable trenches. */
   covers?: { x: number; z: number; w: number; d: number; kind: string }[];
   /** Models that hang on a wall or from something, or hold the building up, and are too shallow or too high to be in the way. */
@@ -599,7 +601,16 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   };
   const floors = new Set([0, ...DECKS.map((d) => d.top ?? 0)]);
   for (const e of EQUIPMENT.filter(mine)) {
-    run(e.name, modelName.of(e), (e.minX + e.maxX) / 2, e.bottom, (e.minZ + e.maxZ) / 2);
+    run(e.name, modelName.of(e), (e.minX + e.maxX) / 2, e.bottom, (e.minZ + e.maxZ) / 2, TURN[e.faces]);
+    const up = plan.conduits?.[e.name];
+    if (up !== undefined) {
+      // On from the stub on top of the model, close to the wall behind it, and clipped to it.
+      const behind = -(e.maxZ - e.minZ) / 2 + 0.085;
+      const [x, z] = [(e.minX + e.maxX) / 2 + behind * Math.sin(TURN[e.faces]!), (e.minZ + e.maxZ) / 2 + behind * Math.cos(TURN[e.faces]!)];
+      put('paint', true, bar(new Vector3(x, e.top, z), new Vector3(x, up, z), 0.026, finish.steelColor));
+      for (let y = e.top + 0.3; y < up; y += 0.9) put('paint', false, block(x - 0.05, x + 0.05, y, y + 0.04, z - 0.05, z + 0.05, finish.railColor, false));
+      put('paint', false, block(x - 0.09, x + 0.09, up, up + 0.24, z - 0.08, z + 0.08, finish.steelColor, false));
+    }
     const inset = boxCasters[e.name];
     if (inset !== undefined) {
       const [w, h, d] = [e.maxX - e.minX - 2 * inset, e.top - e.bottom - inset, e.maxZ - e.minZ];

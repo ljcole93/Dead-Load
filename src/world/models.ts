@@ -16,7 +16,7 @@ export const TURN: Record<string, number> = { south: 0, east: Math.PI / 2, north
 const short = (metres: number) => String(Math.round(metres * 1000) / 1000);
 
 export const modelName = {
-  of: (m: Machine) => `${m.name.replace(/ [AB]$/, '')} ${short(m.maxX - m.minX)}x${short(m.top - m.bottom)}x${short(m.maxZ - m.minZ)}`,
+  of: (m: Machine) => `${m.name.replace(/^.* controller$/, 'Motor controller').replace(/ [AB]$/, '')} ${short(m.maxX - m.minX)}x${short(m.top - m.bottom)}x${short(m.maxZ - m.minZ)}`,
   /** The loader takes spaces and dots out of names. */
   inScene: (name: string) => name.replace(/\s/g, '_').replace(/[[\].:/]/g, ''),
 };

@@ -4,7 +4,7 @@ import plant from '../data/plant.json' with { type: 'json' };
 import data from '../data/signs.json' with { type: 'json' };
 import sounds from '../data/sounds.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
-import type { Readings } from '../sim/plant.ts';
+import type { Motor, Readings } from '../sim/plant.ts';
 
 export type Mover = keyof typeof data.movers;
 export const MOVERS = Object.keys(data.movers) as Mover[];
@@ -53,6 +53,9 @@ export function jitter(seconds: number, which: number): [number, number, number]
   const [x, y, z] = data.shake.hz.map((hz, i) => Math.sin(Math.PI * 2 * hz * seconds + which * 2.4 + i * 1.7));
   return [x!, y!, z!];
 }
+
+/** The lamp on a motor controller. It needs the station's power, so in a blackout it is dark whatever has tripped. */
+export const overloadLit = ({ overloadTripped, stationPowered }: Readings, motor: Motor): boolean => stationPowered && overloadTripped[motor];
 
 export interface Smoke {
   /** Puffs a second from the stack. */
