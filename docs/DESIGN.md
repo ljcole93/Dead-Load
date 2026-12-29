@@ -76,7 +76,18 @@ milestone 5.
 - Every pipe runs from one machine to another, so the player can learn the plant
   by following them.
 - The generator is connected by hand, at the breaker on the turbine floor.
-- The feed pumps and the two fans run on variable speed drives. Each has its
+- The boiler is a fluidized bed: a bed of hot sand that wood burns in, held up by
+  air from below. Four fans serve it. The ID (induced draft) fan draws the gas
+  out and holds the furnace draft, and no other fan starts without it. The
+  primary air fan fluidizes the bed. The secondary air fan burns off the gas
+  above it. The FGR (flue gas recirculation) fan takes some gas back under the
+  bed, which keeps it cooler. Losing the ID or primary air fan trips the boiler.
+  Losing the other two costs smoke, or a bed hot enough to wear the boiler.
+- Two startup burners on diesel warm a cold bed until it will light wood, and
+  then go off. The bed stays hot for about two minutes after a trip, so a quick
+  restart needs no burner. They share one diesel tank with the backup generator.
+  docs/BOILER.md has the layout and what is still to be built.
+- The feed pumps and the ID and primary air fans run on variable speed drives. Each has its
   drive close by, in the motor controller cabinet, with an overload inside, and a
   breaker in the electrical room's switchgear. Either can
   trip, and each is reset only where it is. A tripped motor is then started at
@@ -87,7 +98,7 @@ milestone 5.
 - A drive's screen shows motor speed in percent and nothing else, never a fault
   code or a word. After an overload trip it shows 0. With the breaker out, or in a
   blackout, the screen, the ammeter and the lamp are all dead.
-- Speed follows demand: the fans the air, the pumps the feedwater. A pump alone at
+- Speed follows demand: the fans the primary air, the pumps the feedwater. A pump alone at
   the most feedwater is at 100%, and two running share the work and turn slower.
   The screen, the ammeter, the shaft and the pitch of the sound all show it. It
   is a reading only: the feedwater valve still sets the flow.
