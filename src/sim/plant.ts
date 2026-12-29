@@ -577,11 +577,11 @@ function heatMade(p: Plant): number {
 
 const AIR_OXYGEN = 0.21;
 
-/** What the fire doesn't use of the air's oxygen, less what recirculated gas crowds out. */
+/** What the fuel doesn't use of the air's oxygen, less what recirculated gas crowds out. Too much leaves none. */
 function oxygen(p: Plant): number {
-  const used = burning(p) * data.airForFullFuel;
+  const used = p.fireLit ? Math.min(p.air, fuelFlow(p) * data.airForFullFuel) : 0;
   if (used === 0) return AIR_OXYGEN;
-  const left = AIR_OXYGEN * (1 - used / Math.max(used, p.air));
+  const left = AIR_OXYGEN * (1 - used / p.air);
   return Math.min(AIR_OXYGEN, Math.max(0, left - (p.fgr - data.normalFgr) * data.oxygenPerFgr));
 }
 
@@ -732,6 +732,7 @@ function nextBed(p: Plant): number {
     return settle(p.bed, working + (data.normalFgr - p.fgr) * data.bedPerFgr, data.bedSeconds);
   }
   const cooled = settle(p.bed, data.coldBed, data.bedCoolSeconds);
+  if (burners(p) === 0) return cooled;
   return Math.max(cooled, Math.min(data.burnerBedMost, p.bed + burners(p) * data.burnerHeat * TICK));
 }
 

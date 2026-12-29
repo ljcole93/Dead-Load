@@ -61,6 +61,26 @@ so a new entry takes the next free one wherever it sits.
 38. Water swells as the boiler warms, so drum level climbs on its own during a
     cold start.
 
+## The fluidized bed boiler (milestone 3)
+
+55. The ID fan holds the furnace draft. If it stops, the primary and secondary
+    fans stop, the fuel stops and the boiler trips. It has to run before the
+    other fans can start.
+56. Primary air fluidizes the bed. If its fan stops, the bed slumps and the
+    boiler trips.
+57. Secondary air burns off the gas above the bed. Without it a big fire smokes
+    and loses heat, but nothing trips.
+58. Recirculated flue gas takes oxygen from the bed and cools it. Too much
+    starves the fire. If it stops, oxygen and bed temperature climb with no trip,
+    and a bed that hot wears the boiler faster.
+59. The startup burners warm the bed on diesel, and need draft, a purge and oil.
+    Wood only lights once the bed is hot enough, and then the burners go off.
+60. The bed stays hot for a while after a trip, so wood can go back on with no
+    burner.
+61. The burners and the backup generator burn diesel from one tank, and both
+    stop when it is empty. A normal night leaves plenty, and one with several
+    cold starts can run it dry.
+
 ## Alarms (milestone 3)
 
 39. The first alarm in a trip is marked and stays marked until the trip is
