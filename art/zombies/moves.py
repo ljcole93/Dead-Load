@@ -411,7 +411,7 @@ def hit(where):
         # furthest. Lowered by as much as the trunk has tipped, so none goes up
         # over the head.
         for s, sign in (('L', 1), ('R', -1)):
-            out, down = (55, 55) if not k else (80, 52) if k == sign else (12, 48)
+            out, down = (55, 55) if not k else (80, 52 if sign < 0 else 80) if k == sign else (12, 48)
             # Left pointing where they were as the trunk turns, then flung after it.
             more('arm' + s, down * snap(t, 0.20, 0.70), 0, sign * out * late - 36 * k * (j - late))
             more('forearm' + s, 14 * late)
@@ -496,7 +496,7 @@ def simulate(start, speed, muscles, blows=(), shove=None, thrown=None, jolt=(), 
         # tenth of a second and more to move anything that can be seen.
         much = snap(FALL_SECONDS * len(poses) / FALL_FRAMES, 0.10, 0.36)
         for n, degrees in jolt:
-            p.local[n] = turn(degrees * much) @ p.local[n]
+            p.local[n] = turn(*(much * np.atleast_1d(degrees))) @ p.local[n]
         jointed_right(p, FALL_SECONDS * len(poses) / FALL_FRAMES)
         poses.append(p)
     return settled(poses)
@@ -554,7 +554,8 @@ def fall_legs():
             'forearm': (fading(6, 0.4), 30),
         },
         [(0.0, 'chest', (0, -0.1, 0.1), (0, 16, 0))],
-        sink(220, 0.25, shoved([('hips', (-150, -220, 0), 0.05, 0.45), ('chest', (-190, -190, 0), 0.15, 0.7), ('chest~', (0, -45, 0), 0.2, 0.75)])),
+        jolt=(('belly', 14), ('chest', 8), ('head', 14)),
+        shove=sink(220, 0.25, shoved([('hips', (-150, -220, 0), 0.05, 0.45), ('chest', (-190, -190, 0), 0.15, 0.7), ('chest~', (0, -45, 0), 0.2, 0.75)])),
     )
 
 
@@ -601,7 +602,8 @@ def fall_chest():
             'forearm': (fading(6, 0.5), 25),
         },
         [(0.0, 'chest', (0, -0.1, 0.1), (0, 20, 0))],
-        sink(150, 0.2, shoved([('hips', (0, -150, 0), 0.0, 0.3), ('chest', (0, -240, 0), 0.3, 0.85), ('head', (0, -30, 0), 0.35, 0.85)])),
+        jolt=(('belly', -10), ('chest', -16), ('head', 14)),
+        shove=sink(150, 0.2, shoved([('hips', (0, -150, 0), 0.0, 0.3), ('chest', (0, -240, 0), 0.3, 0.85), ('head', (0, -30, 0), 0.35, 0.85)])),
     )
 
 
@@ -639,7 +641,8 @@ def fall_shoulder(where):
             'forearm': (fading(5, 0.4), 35),
         },
         [(0.0, 'chest', (0.2 * k, -0.05, 0.14), (0, 24, 0))],
-        sink(120, 0.2, wrench),
+        shove=sink(120, 0.2, wrench),
+        jolt=(('belly', (-6, 0, 10 * k)), ('chest', (-10, 0, 20 * k)), ('head', (12, 0, -14 * k))),
     )
 
 
@@ -673,17 +676,17 @@ def fall_back():
         0.0,
         {
             'shin': (fading(30, 0.5), 45),
-            'thigh': (fading(50, 0.5), (35, 10)),
-            'belly': (fading(120, 0.5), (14, 0, 0)),
-            'chest': (fading(120, 0.5), (10, 0, 0)),
+            'thigh': (fading(50, 0.5), (15, 10)),
+            'belly': (fading(120, 0.5), (0, 0, 0)),
+            'chest': (fading(120, 0.5), (-4, 0, 0)),
             'neck': (fading(45, 0.6), (25, 0, 0)),
             'head': (fading(25, 0.6), (15, 0, 0)),
             'arm': (fading(3, 0.3), None),
             'forearm': (fading(2, 0.3), 20),
         },
         # The chest first and hardest; the head, the legs and last the arms follow.
-        thrown=({'chest': (4.2, 1.3), 'belly': (3.9, 1.3), 'hips': (3.2, 1.3), 'neck': (1.6, 0.8), 'head': (1.2, 0.6),
-                 'thigh': (2.2, 0.9), 'shin': (1.0, 0.4), 'foot': (0.3, 0.1)}, 2.4),
+        thrown=({'chest': (5.2, 1.3), 'belly': (3.9, 1.3), 'hips': (3.4, 1.3), 'neck': (1.6, 0.8), 'head': (1.2, 0.6),
+                 'thigh': (2.2, 1.1), 'shin': (1.0, 0.6), 'foot': (0.3, 0.3)}, 5.0),
         jolt=(('belly', 12), ('chest', 16), ('neck', 16)),
     )
 

@@ -154,6 +154,18 @@ test('a body lying still has its hands and feet down', () => {
   }
 });
 
+test('a blow or a fall puts no hand up over the head', () => {
+  for (const name of [...HITS, ...FALLS]) {
+    for (const t of moments(name, 36)) {
+      const bone = bones(name, t);
+      // Once the head is down, over it means nothing.
+      const head = place(bone('head')).y;
+      if (head < 0.9) continue;
+      for (const hand of ['handL', 'handR']) expect(place(bone(hand)).y, `${name} ${hand} at ${t.toFixed(2)}`).toBeLessThan(head + 0.12);
+    }
+  }
+});
+
 test('a falling body keeps its joints within their limits', () => {
   // A landing may make a joint give a little. Degrees.
   const spare = 15;
