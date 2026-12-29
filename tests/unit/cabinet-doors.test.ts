@@ -3,6 +3,7 @@ import doors from '../../src/data/doors.json' with { type: 'json' };
 import turbine from '../../src/data/turbine-hall.json' with { type: 'json' };
 import { ARM, GRIP, HUB_UP } from '../../src/world/breakers.ts';
 import { PLATE_LETTERS } from '../../src/world/textures.ts';
+import { apart } from './rects.ts';
 
 // The same rules as art/doors.py, on the table itself.
 interface Rect {
@@ -35,9 +36,9 @@ function faults({ w, h }: Plan, all: Rect[]): string[] {
     const margin = Math.min(a.left, a.foot, w - a.right, h - a.top);
     if (!onTheEdge.includes(a.kind) && margin < edge - rounding) found.push(`${a.name} is near the edge`);
     for (const b of all.slice(i + 1)) {
-      const apart = Math.max(b.left - a.right, a.left - b.right, b.foot - a.top, a.foot - b.top);
+      const space = apart([a.left, a.foot, a.right - a.left, a.top - a.foot], [b.left, b.foot, b.right - b.left, b.top - b.foot]);
       const needs = [a.kind, b.kind].sort().join() === 'lamps,sign' ? signToLamp : gap;
-      if (apart < needs - rounding) found.push(`${a.name} and ${b.name} are too close`);
+      if (space < needs - rounding) found.push(`${a.name} and ${b.name} are too close`);
     }
     if (a.kind !== 'name') return;
     for (const b of all) {
