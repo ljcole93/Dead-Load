@@ -233,8 +233,11 @@ export interface PlateList {
   dials: readonly { unit: string; reading: number }[];
   /** Square signs with a picture. Four at most. */
   signs: readonly string[];
-  /** Names engraved on plates. */
-  words: readonly string[];
+  /**
+   * Names engraved on plates, with "|" between lines. A plate is four times as
+   * wide as it is tall, unless its entry is [words, how many times wider].
+   */
+  words: readonly (string | readonly (string | number)[])[];
 }
 
 /** The pictures on the signs, each drawn about the middle of a square from -100 to 100. */
@@ -323,6 +326,9 @@ const PICTURES: Record<string, { back: string; ink: string; draw(pen: Pen): void
   },
 };
 
+/** How big each line of a plate is written, in a cell 64 high, for one, two and three lines. */
+export const PLATE_LETTERS = [[33], [29, 25], [22, 17, 17]] as const;
+
 /** Everything written in one room, in one picture: gauges along the top, then signs, then nameplates. art/parts.py finds its way round it by the same rules. */
 export const plates = ({ dials: faces, signs, words }: PlateList) =>
   canvas(1024, 512 + 64 * Math.ceil(words.length / 4), (pen) => {
@@ -351,20 +357,36 @@ export const plates = ({ dials: faces, signs, words }: PlateList) =>
       write(name, i * 256 + 128, 474, 214, 30);
     });
     words.forEach((word, i) => {
+      const [text, shape] = typeof word === 'string' ? [word, 4] : (word as [string, number]);
       const [x, y] = [(i % 4) * 256, 512 + Math.floor(i / 4) * 64];
+      // Drawn as wide as the plate is for its height, then squeezed into the cell, so that the mesh stretches it back.
+      const wide = 64 * shape;
+      pen.save();
+      pen.translate(x, y);
+      pen.scale(256 / wide, 1);
       pen.fillStyle = '#d8d5c8';
-      pen.fillRect(x, y, 256, 64);
+      pen.fillRect(0, 0, wide, 64);
       pen.strokeStyle = '#8b897f';
       pen.lineWidth = 3;
-      pen.strokeRect(x + 3, y + 3, 250, 58);
+      pen.strokeRect(3, 3, wide - 6, 58);
       pen.fillStyle = '#5d5c56';
-      for (const at of [13, 243]) {
+      // A narrow plate has no room for its two screws.
+      for (const at of shape < 2 ? [] : [13, wide - 13]) {
         pen.beginPath();
-        pen.arc(x + at, y + 32, 4, 0, Math.PI * 2);
+        pen.arc(at, 32, 4, 0, Math.PI * 2);
         pen.fill();
       }
       pen.fillStyle = '#1c1d1d';
-      write(word, x + 128, y + 34, 204, 33);
+      // The name is the biggest line; what stands under it is a little smaller.
+      const lines = text.split('|');
+      const sizes = PLATE_LETTERS[lines.length - 1]!;
+      const room = sizes.reduce((sum, size) => sum + size, 0);
+      let top = 32 - room / 2;
+      lines.forEach((line, n) => {
+        write(line, wide / 2, top + sizes[n]! / 2 + 1, wide - Math.min(52, wide * 0.18), sizes[n]!);
+        top += sizes[n]!;
+      });
+      pen.restore();
     });
   });
 

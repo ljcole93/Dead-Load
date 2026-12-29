@@ -174,15 +174,28 @@ test('the big valves have the finer model, which takes up the same space', () =>
   expect(fine.length).toBeLessThan(all.length / 6);
 });
 
+/**
+ * The name on a plate, without its tag. A line that starts with a small letter
+ * carries the name on; any other says something about it.
+ */
+const nameOn = (word: string | (string | number)[]): string => {
+  const [first, ...rest] = String(typeof word === 'string' ? word : word[0]).split('|');
+  const more = rest.findIndex((line) => !/^[a-z]/.test(line));
+  return [first, ...rest.slice(0, more < 0 ? rest.length : more)].join(' ').replace(/ (?:[A-Z]{1,3}-?\d+|52G)$/, '');
+};
+
 test('the names on the turbine hall’s machines are of things the station has', () => {
   const { dials, signs, words } = turbine.plates;
   expect(dials.length).toBeLessThanOrEqual(4);
   expect(signs.length).toBeLessThanOrEqual(4);
-  expect(new Set(words).size).toBe(words.length);
+  expect(new Set(words.map(String)).size).toBe(words.length);
   const machines = STATION.EQUIPMENT.filter((e) => hallOf(e) === 'turbine').map((e) => e.name.replace(/ [AB]$/, '').toLowerCase());
   // Parts of a machine, and what is inside one.
   const part = { 'Turning gear': 'turbine', 'Make-up water': 'make-up water tank', 'Lube oil': 'lube oil tank', 'Lifts 10 t': 'traveling crane' } as Record<string, string>;
-  for (const word of words) expect(machines, word).toContain(part[word] ?? word.toLowerCase());
+  for (const word of words) {
+    const name = nameOn(word);
+    expect(machines, name).toContain(part[name] ?? name.toLowerCase());
+  }
 });
 
 test('the names on the electrical room’s cabinets are of things the station has', () => {
@@ -190,13 +203,14 @@ test('the names on the electrical room’s cabinets are of things the station ha
   // One picture holds them all, and has room for four gauges and four signs.
   expect(dials.length).toBeLessThanOrEqual(4);
   expect(signs.length).toBeLessThanOrEqual(4);
-  expect(new Set(words).size).toBe(words.length);
-  const machines = [...STATION.EQUIPMENT.map((e) => e.name), ...electrical.fixtures.map((f) => f.model)];
-  const named = words.filter((word) => /(pump|fan|feeder|conveyor|hopper|collector|crane|transformer|generator|breaker|charger|panel|switch)( [AB])?$/i.test(word));
+  expect(new Set(words.map(String)).size).toBe(words.length);
+  const machines = [...STATION.EQUIPMENT.map((e) => e.name), ...electrical.fixtures.map((f) => f.model.replace(/ \d$/, ''))];
+  const kind = /(pump|fan|feeder|conveyor|hopper|collector|crane|transformer|generator|breaker|charger|panel|switch)( [AB])?$/i;
+  const named = words.map(nameOn).filter((name) => kind.test(name));
   expect(named.length).toBeGreaterThan(20);
   // Part of the motor cabinets, and the fan beside its louvre.
   const within = { 'Main switch': 'Motor cabinets', 'Room fan': 'Fan and louvre', 'Chemical pump': 'Chemical tank and pump' } as Record<string, string>;
-  for (const word of named) expect(machines, word).toContain(within[word] ?? word);
+  for (const name of named) expect(machines, name).toContain(within[name] ?? name);
 });
 
 test('the electrical room has an extinguisher by each door and an eye wash near the batteries', () => {

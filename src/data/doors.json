@@ -1,0 +1,212 @@
+{
+ "about": "How each kind of door on the electrical cabinets and the generator breaker is laid out, seen from in front. A door is `w` by `h` metres. Each thing on it is its kind, then its middle from the door's left and foot, then its width and height. The art scripts place things from here and stop if what they built breaks the rules, and tests/unit/cabinet-doors.test.ts checks this table. After changing it, run art/electrical_room.py and art/turbine_hall.py again.",
+ "rules": { "gap": 0.02, "edge": 0.03, "signToLamp": 0.1, "onTheEdge": ["hinge", "screw"] },
+ "doors": {
+  "switchgear breaker top": { "w": 0.9, "h": 0.64, "items": {
+   "name": ["name", 0.45, 0.555, 0.54, 0.09],
+   "relayA": ["relay", 0.235, 0.365, 0.13, 0.19],
+   "relayB": ["relay", 0.405, 0.365, 0.13, 0.19],
+   "meter": ["meter", 0.64, 0.365, 0.222, 0.222],
+   "lamps": ["lamps", 0.64, 0.21, 0.12, 0.04],
+   "latch": ["latch", 0.072, 0.145, 0.044, 0.13],
+   "switch": ["switch", 0.405, 0.105, 0.07, 0.07],
+   "hingeLow": ["hinge", 0.905, 0.1, 0.026, 0.07],
+   "hingeHigh": ["hinge", 0.905, 0.54, 0.026, 0.07]
+  } },
+  "switchgear supply top": { "w": 0.9, "h": 0.64, "items": {
+   "name": ["name", 0.45, 0.555, 0.62, 0.09],
+   "meterA": ["meter", 0.25, 0.365, 0.222, 0.222],
+   "meterB": ["meter", 0.5, 0.365, 0.222, 0.222],
+   "meterC": ["meter", 0.75, 0.365, 0.222, 0.222],
+   "latch": ["latch", 0.072, 0.145, 0.044, 0.13],
+   "switchA": ["switch", 0.3, 0.125, 0.07, 0.07],
+   "switchB": ["switch", 0.47, 0.125, 0.07, 0.07],
+   "lamps": ["lamps", 0.68, 0.12, 0.2, 0.04],
+   "hingeLow": ["hinge", 0.905, 0.1, 0.026, 0.07],
+   "hingeHigh": ["hinge", 0.905, 0.54, 0.026, 0.07]
+  } },
+  "switchgear relays top": { "w": 0.9, "h": 0.64, "items": {
+   "name": ["name", 0.45, 0.555, 0.54, 0.09],
+   "relay00": ["relay", 0.73, 0.36, 0.13, 0.19],
+   "relay10": ["relay", 0.56, 0.36, 0.13, 0.19],
+   "relay20": ["relay", 0.39, 0.36, 0.13, 0.19],
+   "relay30": ["relay", 0.22, 0.36, 0.13, 0.19],
+   "relay01": ["relay", 0.73, 0.13, 0.13, 0.19],
+   "relay11": ["relay", 0.56, 0.13, 0.13, 0.19],
+   "relay21": ["relay", 0.39, 0.13, 0.13, 0.19],
+   "relay31": ["relay", 0.22, 0.13, 0.13, 0.19],
+   "latch": ["latch", 0.072, 0.145, 0.044, 0.13],
+   "hingeLow": ["hinge", 0.905, 0.1, 0.026, 0.07],
+   "hingeHigh": ["hinge", 0.905, 0.54, 0.026, 0.07]
+  } },
+  "switchgear breaker middle": { "w": 0.9, "h": 0.77, "items": {
+   "handle": ["handle", 0.45, 0.46, 0.48, 0.5],
+   "plate": ["plate", 0.36, 0.12, 0.16, 0.06],
+   "flag": ["flag", 0.56, 0.12, 0.072, 0.072],
+   "hingeLow": ["hinge", 0.905, 0.11, 0.026, 0.07],
+   "hingeHigh": ["hinge", 0.905, 0.66, 0.026, 0.07]
+  } },
+  "switchgear window middle": { "w": 0.9, "h": 0.77, "items": {
+   "window": ["window", 0.45, 0.5, 0.4, 0.3],
+   "latch": ["latch", 0.06, 0.395, 0.044, 0.19],
+   "plate": ["plate", 0.35, 0.17, 0.16, 0.06],
+   "flag": ["flag", 0.55, 0.17, 0.072, 0.072],
+   "hingeLow": ["hinge", 0.905, 0.11, 0.026, 0.07],
+   "hingeHigh": ["hinge", 0.905, 0.66, 0.026, 0.07]
+  } },
+  "switchgear bottom": { "w": 0.9, "h": 0.46, "items": {
+   "vent": ["vent", 0.45, 0.23, 0.56, 0.3]
+  } },
+  "switchgear drawer": { "w": 0.74, "h": 0.25, "items": {
+   "name": ["name", 0.37, 0.175, 0.56, 0.09],
+   "knob": ["knob", 0.14, 0.07, 0.08, 0.08],
+   "lamps": ["lamps", 0.55, 0.075, 0.2, 0.04]
+  } },
+  "switchgear cable door": { "w": 0.14, "h": 1.93, "items": {
+   "latch": ["latch", 0.07, 0.925, 0.044, 0.13]
+  } },
+  "motor cabinet unit 3": { "w": 0.389, "h": 0.4275, "items": {
+   "name": ["name", 0.1945, 0.3425, 0.32, 0.11],
+   "lamps": ["lamps", 0.1945, 0.235, 0.2, 0.046],
+   "switch": ["switch", 0.076, 0.11, 0.052, 0.12]
+  } },
+  "motor cabinet unit 4": { "w": 0.389, "h": 0.5717, "items": {
+   "name": ["name", 0.1945, 0.4867, 0.32, 0.11],
+   "lamps": ["lamps", 0.1945, 0.38, 0.2, 0.046],
+   "switch": ["switch", 0.076, 0.25, 0.052, 0.12],
+   "vent": ["vent", 0.23, 0.09, 0.24, 0.1]
+  } },
+  "motor cabinet unit 6": { "w": 0.389, "h": 0.86, "items": {
+   "name": ["name", 0.1945, 0.775, 0.32, 0.11],
+   "lamps": ["lamps", 0.1945, 0.645, 0.2, 0.046],
+   "switch": ["switch", 0.076, 0.535, 0.052, 0.12],
+   "vent": ["vent", 0.23, 0.09, 0.24, 0.1]
+  } },
+  "motor cabinet unit 12": { "w": 0.389, "h": 1.725, "items": {
+   "name": ["name", 0.1945, 1.64, 0.32, 0.11],
+   "meter": ["meter", 0.1945, 1.44, 0.158, 0.158],
+   "lamps": ["lamps", 0.1945, 1.2925, 0.2, 0.046],
+   "switch": ["switch", 0.076, 1.14, 0.052, 0.12],
+   "vent": ["vent", 0.1945, 0.88, 0.24, 0.16],
+   "sign": ["sign", 0.1945, 0.6, 0.2, 0.2],
+   "ventLow": ["vent", 0.23, 0.09, 0.24, 0.1]
+  } },
+  "motor cabinet main": { "w": 0.489, "h": 1.724, "items": {
+   "name": ["name", 0.2445, 1.62, 0.42, 0.145],
+   "meterV": ["meter", 0.1345, 1.4, 0.18, 0.18],
+   "meterA": ["meter", 0.3545, 1.4, 0.18, 0.18],
+   "plate": ["plate", 0.2445, 1.255, 0.22, 0.055],
+   "handle": ["handle", 0.2445, 1.02, 0.24, 0.34],
+   "sign": ["sign", 0.2445, 0.69, 0.22, 0.22],
+   "vent": ["vent", 0.2445, 0.2, 0.34, 0.26]
+  } },
+  "motor cabinet relays": { "w": 0.489, "h": 1.724, "items": {
+   "name": ["name", 0.2445, 1.627, 0.2, 0.05],
+   "ventTop": ["vent", 0.2445, 1.427, 0.34, 0.16],
+   "latch": ["latch", 0.062, 0.847, 0.026, 0.16],
+   "vent": ["vent", 0.2445, 0.197, 0.34, 0.26]
+  } },
+  "motor cabinet end, left": { "w": 0.424, "h": 2.1, "items": {
+   "name": ["name", 0.212, 1.74, 0.32, 0.12],
+   "screw0": ["screw", 0.032, 0.165, 0.02, 0.02],
+   "screw1": ["screw", 0.032, 1.015, 0.02, 0.02],
+   "screw2": ["screw", 0.032, 1.915, 0.02, 0.02]
+  } },
+  "motor cabinet end, right": { "w": 0.424, "h": 2.1, "items": {
+   "screw0": ["screw", 0.392, 0.165, 0.02, 0.02],
+   "screw1": ["screw", 0.392, 1.015, 0.02, 0.02],
+   "screw2": ["screw", 0.392, 1.915, 0.02, 0.02]
+  } },
+  "station transformer left": { "w": 0.85, "h": 0.42, "items": {
+   "sign": ["sign", 0.62, 0.21, 0.2, 0.2],
+   "vent": ["vent", 0.28, 0.21, 0.4, 0.26]
+  } },
+  "station transformer right": { "w": 0.85, "h": 0.42, "items": {
+   "name": ["name", 0.425, 0.325, 0.5, 0.11],
+   "gauge": ["gauge", 0.425, 0.145, 0.34, 0.21]
+  } },
+  "lighting panel": { "w": 0.74, "h": 1.04, "items": {
+   "name": ["name", 0.37, 0.935, 0.54, 0.135],
+   "breakers": ["breakers", 0.37, 0.53, 0.5, 0.6],
+   "latch": ["latch", 0.68, 0.55, 0.03, 0.12],
+   "hingeLow": ["hinge", -0.005, 0.17, 0.02, 0.08],
+   "hingeHigh": ["hinge", -0.005, 0.87, 0.02, 0.08]
+  } },
+  "battery panel": { "w": 0.73, "h": 1.1, "items": {
+   "name": ["name", 0.365, 1.01, 0.5, 0.11],
+   "meterV": ["meter", 0.155, 0.82, 0.19, 0.19],
+   "meterA": ["meter", 0.575, 0.82, 0.19, 0.19],
+   "lamps": ["lamps", 0.365, 0.83, 0.12, 0.045],
+   "latch": ["latch", 0.69, 0.55, 0.02, 0.14],
+   "breaker0": ["breaker", 0.21, 0.5125, 0.15, 0.085],
+   "label0": ["plate", 0.21, 0.6125, 0.28, 0.075],
+   "breaker1": ["breaker", 0.52, 0.5125, 0.15, 0.085],
+   "label1": ["plate", 0.52, 0.6125, 0.28, 0.075],
+   "breaker2": ["breaker", 0.21, 0.3025, 0.15, 0.085],
+   "label2": ["plate", 0.21, 0.4025, 0.28, 0.075],
+   "breaker3": ["breaker", 0.52, 0.3025, 0.15, 0.085],
+   "label3": ["plate", 0.52, 0.4025, 0.28, 0.075],
+   "breaker4": ["breaker", 0.21, 0.0925, 0.15, 0.085],
+   "label4": ["plate", 0.21, 0.1925, 0.28, 0.075],
+   "breaker5": ["breaker", 0.52, 0.0925, 0.15, 0.085],
+   "label5": ["plate", 0.52, 0.1925, 0.28, 0.075]
+  } },
+  "battery charger": { "w": 0.64, "h": 1.09, "items": {
+   "name": ["name", 0.32, 0.9975, 0.5, 0.115],
+   "meterV": ["meter", 0.16, 0.79, 0.203, 0.203],
+   "meterA": ["meter", 0.48, 0.79, 0.203, 0.203],
+   "lamps": ["lamps", 0.2, 0.595, 0.204, 0.044],
+   "knob": ["knob", 0.47, 0.595, 0.09, 0.09],
+   "vent": ["vent", 0.32, 0.278, 0.48, 0.39],
+   "hinge": ["hinge", 0.0, 0.495, 0.02, 0.15]
+  } },
+  "battery switch": { "w": 0.21, "h": 0.4, "items": {
+   "name": ["name", 0.105, 0.3175, 0.15, 0.095],
+   "slotA": ["switch", 0.055, 0.135, 0.05, 0.13],
+   "slotB": ["switch", 0.155, 0.135, 0.05, 0.13]
+  } },
+  "transfer switch": { "w": 0.89, "h": 1.24, "items": {
+   "name": ["name", 0.445, 1.1475, 0.56, 0.105],
+   "sourceA": ["plate", 0.22, 1.015, 0.3, 0.08],
+   "sourceB": ["plate", 0.67, 1.015, 0.3, 0.08],
+   "meterA": ["meter", 0.22, 0.855, 0.19, 0.19],
+   "meterB": ["meter", 0.67, 0.855, 0.19, 0.19],
+   "lamps": ["lamps", 0.445, 0.71, 0.204, 0.044],
+   "handle": ["handle", 0.425, 0.44, 0.3, 0.37],
+   "vent": ["vent", 0.445, 0.1, 0.6, 0.12]
+  } },
+  "generator panel": { "w": 0.66, "h": 0.54, "items": {
+   "name": ["name", 0.33, 0.47, 0.46, 0.075],
+   "meterA": ["meter", 0.14, 0.33, 0.15, 0.15],
+   "meterB": ["meter", 0.33, 0.33, 0.15, 0.15],
+   "meterC": ["meter", 0.52, 0.33, 0.15, 0.15],
+   "lamps": ["lamps", 0.33, 0.213, 0.314, 0.044],
+   "key": ["knob", 0.47, 0.133, 0.07, 0.07],
+   "start": ["button", 0.33, 0.133, 0.07, 0.07],
+   "stop": ["button", 0.2, 0.133, 0.07, 0.07],
+   "startPlate": ["plate", 0.33, 0.055, 0.11, 0.045],
+   "stopPlate": ["plate", 0.2, 0.055, 0.11, 0.045]
+  } },
+  "generator breaker meters": { "w": 1.1, "h": 0.47, "items": {
+   "meterLeft": ["meter", 0.19, 0.255, 0.236, 0.236],
+   "match": ["meter", 0.55, 0.255, 0.348, 0.348],
+   "meterRight": ["meter", 0.91, 0.255, 0.236, 0.236],
+   "lampLeft": ["lamps", 0.19, 0.07, 0.044, 0.044],
+   "lampRight": ["lamps", 0.91, 0.07, 0.044, 0.044],
+   "hingeLow": ["hinge", 1.105, 0.07, 0.026, 0.08],
+   "hingeHigh": ["hinge", 1.105, 0.39, 0.026, 0.08]
+  } },
+  "generator breaker handle": { "w": 1.1, "h": 0.67, "items": {
+   "name": ["name", 0.55, 0.585, 0.42, 0.1],
+   "window": ["window", 0.3, 0.375, 0.38, 0.28],
+   "handle": ["handle", 0.765, 0.3, 0.25, 0.42],
+   "sign": ["sign", 0.195, 0.125, 0.17, 0.17],
+   "lamps": ["lamps", 0.985, 0.44, 0.12, 0.044],
+   "hingeLow": ["hinge", 1.105, 0.09, 0.026, 0.08],
+   "hingeHigh": ["hinge", 1.105, 0.58, 0.026, 0.08]
+  } },
+  "generator breaker vent": { "w": 1.1, "h": 0.39, "items": {
+   "vent": ["vent", 0.55, 0.19, 0.7, 0.24]
+  } }
+ }
+}
