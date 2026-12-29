@@ -3,6 +3,20 @@
   "full": { "about": "How many of the nearest within so many metres get the detailed body. One that has it counts as slack metres nearer.", "count": 4, "within": 8, "slack": 0.6 },
   "shadows": { "about": "The same for those that cast a shadow.", "count": 3, "within": 10, "slack": 0.6 },
   "tint": 2,
+  "row": { "about": "Where ?pose stands one of each look to show a movement, side on to whoever stands east of them.", "x": 10.6, "z": 24, "apart": 2.1, "facingDegrees": 0 },
+  "states": {
+    "once": ["Hit", "Fall", "Down"],
+    "about": "Which movement shows what one of the dead is doing. once is done one time and then holds its last pose, until the state after it. into is how long to blend into it from any other movement, in seconds: nought where the pose before it is the same one.",
+    "idle": { "movement": "Idle", "into": 0.6 },
+    "walk": { "movement": "Walk", "into": 0.3 },
+    "chase": { "movement": "Chase", "into": 0.3 },
+    "beat": { "movement": "Pound", "into": 0.3 },
+    "reach": { "movement": "Reach", "into": 0.25 },
+    "hit": { "movement": "Hit", "into": 0.1, "once": true, "then": "walk" },
+    "fall": { "movement": "Fall", "into": 0.15, "once": true, "then": "down" },
+    "down": { "movement": "Down", "into": 0 }
+  },
+  "groundSpeed": { "about": "How fast the ground passes under each walking movement at pace 1, in metres a second, for a body at its own size. One that moves at speed metres a second has its feet stay put if the movement is played at speed / (this * wide * tall / the model's height, 1.79). Walk and Chase start on the same foot, and Hit and Fall start and end as Walk starts.", "Walk": 0.65, "Chase": 1.3, "Drag": 0.28 },
   "blendSeconds": 0.7,
   "few": [
     { "look": "stoker", "x": 10.6, "z": 11, "height": 0, "facingDegrees": 200, "tall": 1.72, "wide": 1, "pace": 0.55,
