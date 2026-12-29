@@ -1,0 +1,21 @@
+{
+  "about": "Every painted sign, by the name a room's plates list it under. All of it is invented, and the words are from docs/SIGNAGE.md. A sign is painted in one cell of its room's picture, of the shape it names, in pixels; art/parts.py and src/world/signs-paint.ts lay the cells out the same way, shape by shape in the order below. A wall sign takes the shape's proportions. A square sign is a picture with its name under it; an upright one has a signal word, one picture and one to three words; a card is a panel's circuit list.",
+  "shapes": { "square": [256, 256], "upright": [256, 308], "card": [256, 320] },
+  "signs": {
+    "Live parts": { "shape": "square", "picture": "warning", "words": ["Live parts"] },
+    "No flames": { "shape": "square", "picture": "match", "words": ["No flames"] },
+    "No open flame": { "shape": "upright", "picture": "match", "words": ["NO SMOKING OR", "OPEN FLAME"] },
+    "High voltage": { "shape": "upright", "signal": "DANGER", "picture": "bolt", "words": ["HIGH VOLTAGE"] },
+    "Authorized only": { "shape": "upright", "picture": "person", "words": ["AUTHORIZED", "PERSONNEL ONLY"] },
+    "Arc flash": { "shape": "upright", "signal": "WARNING", "picture": "arc", "words": ["ARC FLASH", "480 V"] },
+    "Fire extinguisher": { "shape": "upright", "back": "red", "picture": "extinguisher", "words": ["FIRE", "EXTINGUISHER"] },
+    "Eye wash": { "shape": "upright", "back": "green", "picture": "eyeWash", "words": ["EYE WASH"] },
+    "Battery acid": { "shape": "upright", "signal": "DANGER", "picture": "acid", "words": ["BATTERY ACID"] },
+    "Eye protection": { "shape": "upright", "signal": "NOTICE", "picture": "goggles", "words": ["WEAR EYE", "PROTECTION"] },
+    "Hearing protection": { "shape": "upright", "signal": "NOTICE", "picture": "earMuffs", "words": ["WEAR HEARING", "PROTECTION"] },
+    "Hot surface": { "shape": "upright", "signal": "CAUTION", "picture": "hot", "words": ["HOT SURFACE"] },
+    "LP-1 circuits": { "shape": "card", "title": "LP-1 · Turbine hall", "words": ["Turbine floor", "Generator", "Condenser", "Condensate pumps", "Vacuum pump", "Makeup water tank", "Lube oil tank", "Oil cooler", "Spare", "Spare"] },
+    "LP-2 circuits": { "shape": "card", "title": "LP-2 · Boiler house", "words": ["Firing floor", "Drum platform", "Air fan", "Exhaust fan", "Fuel feeders", "Ash hopper", "Chemical feed", "Sample cooler", "Blowdown tank", "Spare"] },
+    "LP-3 circuits": { "shape": "card", "title": "LP-3 · Pump room", "words": ["Feed pump A", "Feed pump B", "Pump drives", "Deaerator", "Walkway east", "Walkway west", "Relief valve", "Spare", "Spare", "Spare"] }
+  }
+}

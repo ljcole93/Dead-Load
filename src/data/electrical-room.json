@@ -1,5 +1,5 @@
 {
-  "about": "The electrical room. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points. A fixture hangs on a wall or from something: x and z are the middle of its back, height is its foot, and it faces away from the wall. Plates holds all that is written in the room: gauge faces with how far round each needle is, signs, and the words on the nameplates. A plate is four times as wide as it is tall unless a number beside its words says otherwise, and \"|\" starts a new line. After changing Plates, run art/electrical_room.py again, as the models know each one by its place in the list.",
+  "about": "The electrical room. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points. A fixture hangs on a wall or from something: x and z are the middle of its back, height is its foot, and it faces away from the wall. Plates holds all that is written in the room: gauge faces with how far round each needle is, signs by their names in safety-signs.json, and the words on the nameplates. Wall signs are the ones painted straight on a wall: x and z are the middle of its back, and height its middle. A plate is four times as wide as it is tall unless a number beside its words says otherwise, and \"|\" starts a new line. After changing Plates, run art/electrical_room.py again, as the models know each one by its place in the list.",
   "area": "Electrical room",
   "top": 3.8,
   "zones": [
@@ -22,7 +22,10 @@
   "wornPaintMetres": 1.7,
   "plates": {
     "dials": [{ "unit": "V", "reading": 0.62 }, { "unit": "A", "reading": 0.38 }, { "unit": "°C", "reading": 0.31 }, { "unit": "%", "reading": 0.5 }],
-    "signs": ["Eye wash", "Fire extinguisher", "Live parts", "No flames"],
+    "signs": [
+      "No open flame", "High voltage", "Arc flash", "Fire extinguisher", "Eye wash", "Battery acid",
+      "Eye protection", "Hearing protection", "Hot surface", "LP-1 circuits", "LP-2 circuits", "LP-3 circuits"
+    ],
     "words": [
       ["Turbine hall lights", 6.2], ["Boiler house lights", 6.2], ["Pump room lights", 6.2],
       ["Lights and receptacles", 6.2], ["Fence", 6.2], ["Gate", 6.2],
@@ -49,6 +52,13 @@
       "Room fan"
     ]
   },
+  "wallSigns": [
+    { "sign": "Battery acid", "x": 18.2, "z": 30, "height": 1.6, "wide": 0.3, "faces": "north" },
+    { "sign": "Eye protection", "x": 18.6, "z": 30, "height": 1.6, "wide": 0.3, "faces": "north" },
+    { "sign": "LP-1 circuits", "x": 28, "z": 18.05, "height": 1.5, "wide": 0.24, "faces": "west" },
+    { "sign": "LP-2 circuits", "x": 28, "z": 19.45, "height": 1.5, "wide": 0.24, "faces": "west" },
+    { "sign": "LP-3 circuits", "x": 28, "z": 22.35, "height": 1.5, "wide": 0.24, "faces": "west" }
+  ],
   "covers": [
     { "x": 17.05, "z": 16.9, "w": 1, "d": 10.2, "kind": "rubber" },
     { "x": 18.05, "z": 20.35, "w": 0.98, "d": 0.5, "kind": "steel" },

@@ -1,6 +1,7 @@
 // Surfaces painted by the game itself, the same every time.
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import { nextRandom } from '../sim/rng.ts';
+import { paintSign, signCells } from './signs-paint.ts';
 
 type Pen = CanvasRenderingContext2D;
 
@@ -298,7 +299,7 @@ export const CONTROLLER_PARTS = {
 export interface PlateList {
   /** Gauge faces: a unit, and how far round its scale the needle is. Four at most. */
   dials: readonly { unit: string; reading: number }[];
-  /** Square signs with a picture. Four at most. */
+  /** Painted signs, by their names in src/data/safety-signs.json. */
   signs: readonly string[];
   /**
    * Names engraved on plates, with "|" between lines. A plate is four times as
@@ -307,98 +308,13 @@ export interface PlateList {
   words: readonly (string | readonly (string | number)[])[];
 }
 
-/** The pictures on the signs, each drawn about the middle of a square from -100 to 100. */
-const PICTURES: Record<string, { back: string; ink: string; draw(pen: Pen): void }> = {
-  'Eye wash': {
-    back: '#2f6a4b',
-    ink: '#e4e6dc',
-    draw(pen) {
-      pen.lineWidth = 9;
-      pen.beginPath();
-      pen.moveTo(-74, 0);
-      pen.quadraticCurveTo(0, -62, 74, 0);
-      pen.quadraticCurveTo(0, 62, -74, 0);
-      pen.stroke();
-      pen.beginPath();
-      pen.arc(0, 0, 17, 0, Math.PI * 2);
-      pen.fill();
-      for (const [x, y] of [[-52, 62], [-26, 50], [26, 50], [52, 62]] as const) {
-        pen.beginPath();
-        pen.moveTo(x, y - 14);
-        pen.quadraticCurveTo(x + 13, y + 10, x, y + 12);
-        pen.quadraticCurveTo(x - 13, y + 10, x, y - 14);
-        pen.fill();
-      }
-    },
-  },
-  'Fire extinguisher': {
-    back: '#d3d1c4',
-    ink: '#24282a',
-    draw(pen) {
-      pen.beginPath();
-      pen.roundRect(-26, -34, 46, 112, 14);
-      pen.fill();
-      pen.fillRect(-11, -54, 16, 24);
-      pen.lineWidth = 9;
-      pen.beginPath();
-      pen.moveTo(-34, -66);
-      pen.lineTo(30, -58);
-      pen.moveTo(3, -46);
-      pen.quadraticCurveTo(52, -46, 48, 8);
-      pen.lineTo(44, 34);
-      pen.stroke();
-      pen.beginPath();
-      pen.moveTo(34, 30);
-      pen.lineTo(54, 32);
-      pen.lineTo(64, 74);
-      pen.lineTo(26, 72);
-      pen.fill();
-    },
-  },
-  'Live parts': {
-    back: '#d3d1c4',
-    ink: '#1b1d1e',
-    draw(pen) {
-      pen.lineWidth = 11;
-      pen.lineJoin = 'round';
-      pen.beginPath();
-      pen.moveTo(0, -76);
-      pen.lineTo(84, 70);
-      pen.lineTo(-84, 70);
-      pen.closePath();
-      pen.stroke();
-      pen.beginPath();
-      for (const [x, y] of [[8, -40], [-24, 18], [-2, 14], [-12, 58], [24, -4], [2, 0]] as const) pen.lineTo(x, y);
-      pen.fill();
-    },
-  },
-  'No flames': {
-    back: '#d3d1c4',
-    ink: '#1b1d1e',
-    draw(pen) {
-      pen.beginPath();
-      pen.moveTo(4, -56);
-      pen.bezierCurveTo(10, -20, 44, -8, 38, 30);
-      pen.bezierCurveTo(34, 58, -34, 60, -38, 26);
-      pen.bezierCurveTo(-40, 4, -20, -4, -22, -26);
-      pen.bezierCurveTo(-6, -18, -2, -34, 4, -56);
-      pen.fill();
-      pen.lineWidth = 12;
-      pen.beginPath();
-      pen.arc(0, 4, 74, 0, Math.PI * 2);
-      pen.moveTo(-52, -48);
-      pen.lineTo(52, 56);
-      pen.stroke();
-    },
-  },
-};
-
 /** How big each line of a plate is written, in a cell 64 high, for one, two and three lines. */
 export const PLATE_LETTERS = [[33], [29, 25], [22, 17, 17]] as const;
 
 /** Everything written in one room, in one picture: gauges along the top, then signs, then nameplates. art/parts.py finds its way round it by the same rules. */
-export const plates = ({ dials: faces, signs, words }: PlateList) =>
-  canvas(1024, 512 + 64 * Math.ceil(words.length / 4), (pen) => {
+export const plates = ({ dials: faces, signs, words }: PlateList) => {
+  const { cells, end } = signCells(signs);
+  return canvas(1024, end + 64 * Math.ceil(words.length / 4), (pen) => {
     gauges(pen, faces.map(({ unit, reading }) => [unit, reading]));
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
@@ -409,23 +325,12 @@ export const plates = ({ dials: faces, signs, words }: PlateList) =>
       pen.font = `bold ${fits}px sans-serif`;
       pen.fillText(text, x, y);
     };
-    signs.forEach((name, i) => {
-      const { back, ink, draw } = PICTURES[name]!;
-      pen.fillStyle = back;
-      pen.fillRect(i * 256, 256, 256, 256);
-      pen.strokeStyle = pen.fillStyle = ink;
-      pen.lineWidth = 4;
-      pen.strokeRect(i * 256 + 9, 265, 238, 238);
-      pen.save();
-      pen.translate(i * 256 + 128, 364);
-      pen.scale(0.9, 0.9);
-      draw(pen);
-      pen.restore();
-      write(name, i * 256 + 128, 474, 214, 30);
-    });
+    for (const [name, cell] of cells) paintSign(pen, name, cell);
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
     words.forEach((word, i) => {
       const [text, shape] = typeof word === 'string' ? [word, 4] : (word as [string, number]);
-      const [x, y] = [(i % 4) * 256, 512 + Math.floor(i / 4) * 64];
+      const [x, y] = [(i % 4) * 256, end + Math.floor(i / 4) * 64];
       // Drawn as wide as the plate is for its height, then squeezed into the cell, so that the mesh stretches it back.
       const wide = 64 * shape;
       pen.save();
@@ -456,6 +361,7 @@ export const plates = ({ dials: faces, signs, words }: PlateList) =>
       pen.restore();
     });
   });
+};
 
 /** Sprayed steel after some years: smudges, runs and scratches, on white to be tinted. It repeats without a seam. */
 export const wornPaint = (metres: number) => {

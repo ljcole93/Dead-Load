@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { signCells } from '../../src/world/signs-paint.ts';
 import { Box3, BoxGeometry, Color, Matrix4, ShaderChunk, SpotLight, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import house from '../../src/data/boiler-house.json' with { type: 'json' };
@@ -200,9 +201,10 @@ test('the names on the turbine hall’s machines are of things the station has',
 
 test('the names on the electrical room’s cabinets are of things the station has', () => {
   const { dials, signs, words } = electrical.plates;
-  // One picture holds them all, and has room for four gauges and four signs.
+  // One picture holds them all, and has room for four gauges. No phone takes one over 4096 high.
   expect(dials.length).toBeLessThanOrEqual(4);
-  expect(signs.length).toBeLessThanOrEqual(4);
+  expect(signCells(signs).end + 64 * Math.ceil(words.length / 4)).toBeLessThanOrEqual(4096);
+  expect(new Set(signs).size).toBe(signs.length);
   expect(new Set(words.map(String)).size).toBe(words.length);
   const machines = [...STATION.EQUIPMENT.map((e) => e.name), ...electrical.fixtures.map((f) => f.model.replace(/ \d$/, ''))];
   const kind = /(pump|fan|feeder|conveyor|hopper|collector|crane|transformer|generator|breaker|charger|panel|switch)( [AB])?$/i;
