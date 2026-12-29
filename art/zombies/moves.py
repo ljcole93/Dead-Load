@@ -344,53 +344,68 @@ def kick(t, at=0.0, rise=0.05, ring=0.30):
     return math.exp(-u / ring * 2.2) * math.cos(u / ring * 2.6)
 
 
+HIT_SECONDS = 0.9
+
+
 def hit(where):
     """Struck on 'left', 'right' or the middle of the chest, from mid-stride."""
     k = {'left': 1, 'right': -1, 'middle': 0}[where]
-    back = 'R' if where == 'right' else 'L'
+    # The foot on the struck side goes back first, and the other after it.
+    first, second = ('R', 'L') if where == 'right' else ('L', 'R')
+
+    def between(t, a, b):
+        return ease((t - a) / (b - a))
 
     def at(t):
-        t *= 0.6  # seconds
+        t *= HIT_SECONDS
         stood = walk(0)
         p = mix(stood, stood, 0)
         # Nothing left of it by the end, whatever still rings.
-        over = 1 - ease((t - 0.40) / 0.20)
-        j = kick(t) * over
-        late = kick(t, 0.035, 0.07) * over  # the head and arms are left behind, then follow
+        over = 1 - between(t, 0.62, HIT_SECONDS)
+        # The part struck is as far back as it goes by the second frame.
+        j = kick(t, rise=0.06, ring=0.45) * over
+        late = kick(t, 0.03, 0.10, 0.45) * over  # the head and arms are left behind, then follow
         more = lambda n, x=0, y=0, z=0: p.local.__setitem__(n, turn(x, y, z) @ p.local[n])
         if k:
-            more('belly', -5 * j, -3 * k * j, 9 * k * j)
-            more('chest', -10 * j, -6 * k * j, 22 * k * j)
-            more('collar' + back, 0, -8 * k * j, 16 * k * j)
-            more('neck', 7 * late, 4 * k * late, -10 * k * late)
-            more('head', 9 * late, 5 * k * late, -12 * k * late)
+            more('belly', -7 * j, -4 * k * j, 10 * k * j)
+            more('chest', -13 * j, -6 * k * j, 18 * k * j)
+            more('collar' + first, 0, -10 * k * j, 16 * k * j)
+            more('neck', 10 * late, 6 * k * late, -14 * k * late)
+            more('head', 13 * late, 8 * k * late, -18 * k * late)
         else:
-            more('belly', 9 * j)  # doubles over the blow
-            more('chest', -15 * j)
-            more('collarL', 0, 0, -12 * j)
-            more('collarR', 0, 0, 12 * j)
-            more('neck', 16 * late)
-            more('head', 14 * late)
-        more('jaw', 14 * max(0, j))
-        # The step: back and down under the weight, a moment there, then on.
-        away = ease((t - 0.07) / 0.17)
-        again = ease((t - 0.34) / 0.24)
-        step = away - again
-        up = math.sin(math.pi * min(1, max(0, (t - 0.07) / 0.17))) + 0.7 * math.sin(math.pi * min(1, max(0, (t - 0.34) / 0.24)))
-        gone = ease((t - 0.03) / 0.20) * (1 - ease((t - 0.30) / 0.30))
-        p.lift = stood.lift + np.array([-0.035 * k * gone, 0.100 * gone, -0.035 * gone])
+            more('belly', 16 * j)  # doubles over the blow
+            more('chest', -30 * j)
+            more('collarL', 0, 0, -18 * j)
+            more('collarR', 0, 0, 18 * j)
+            more('neck', 24 * late)
+            more('head', 20 * late)
+        more('jaw', 18 * max(0, j))
+        # Two steps back under the weight, a moment there, then on again.
+        back = {first: between(t, 0.04, 0.22), second: between(t, 0.22, 0.44)}
+        again = {first: between(t, 0.50, 0.70), second: between(t, 0.70, 0.90)}
+        up = lambda a, b: math.sin(math.pi * min(1, max(0, (t - a) / (b - a))))
+        high = {first: up(0.04, 0.22) + up(0.50, 0.70), second: up(0.22, 0.44) + up(0.70, 0.90)}
+        gone = between(t, 0.0, 0.34) * (1 - between(t, 0.50, HIT_SECONDS))
+        jolt = between(t, 0.0, 0.05) * (1 - between(t, 0.05, 0.30))
+        p.lift = stood.lift + np.array([-0.030 * k * gone, 0.270 * gone + 0.045 * jolt, -0.060 * gone])
+        # Leans back after the blow, then throws its weight forward to come on.
+        rock = between(t, 0.05, 0.30) * (1 - between(t, 0.34, 0.54))
+        come = between(t, 0.46, 0.62) * (1 - between(t, 0.70, HIT_SECONDS))
+        more('belly', -7 * rock + 8 * come)
+        more('chest', -8 * rock + 7 * come)
         for s, knee in (('L', 0.22), ('R', 0.35)):
             was = stood.world('foot' + s)
             to = stood.at('foot' + s).copy()
-            if s == back:
-                to = to + np.array([0.04 * (1 if s == 'L' else -1) * step, 0.30 * step, 0.055 * up])
+            gone_by = back[s] - again[s]
+            far = 0.44 if s == first else 0.30
+            to = to + np.array([0.05 * (1 if s == 'L' else -1) * gone_by, far * gone_by, 0.075 * high[s]])
             p.leg(s, to, 0, 10 if s == 'L' else -24, knee)
-            p.face('foot' + s, turn(14 * math.sin(math.pi * min(1, max(0, (t - 0.07) / 0.17)))) @ was if s == back else was)
+            p.face('foot' + s, turn(18 * high[s]) @ was)
         # Arms fly after the part that carries them; the struck one furthest.
         for s, sign in (('L', 1), ('R', -1)):
-            much = 1.0 if k == sign else 0.45
-            more('arm' + s, 20 * late * much - 6 * late, -sign * 16 * late * much, 0)
-            more('forearm' + s, 14 * late * much)
+            much = 1.0 if k == sign else (1.6 if k == 0 else 0.55)  # both flung wide
+            more('arm' + s, 16 * late * much - 10 * rock, -sign * (16 * late * much + 14 * rock), 0)
+            more('forearm' + s, 22 * late * much)
         return p
 
     return at
@@ -644,8 +659,8 @@ CLIPS = {
     'Pound': (pound, 1.7, 24, True),
     'Chase': (chase, SECONDS['Chase'], 20, True),
     'Reach': (reach, 1.6, 24, True),
-    'Hit': (hit('middle'), 0.6, 18, False),
-    'HitLeft': (hit('left'), 0.6, 18, False),
-    'HitRight': (hit('right'), 0.6, 18, False),
+    'Hit': (hit('middle'), HIT_SECONDS, 27, False),
+    'HitLeft': (hit('left'), HIT_SECONDS, 27, False),
+    'HitRight': (hit('right'), HIT_SECONDS, 27, False),
     **{n: (fall(n), FALL_SECONDS, FALL_FRAMES, False) for n in FALLS},
 }
