@@ -13,18 +13,35 @@
   "tint": 2,
   "row": { "about": "Where ?pose stands one of each look to show a movement, side on to whoever stands east of them.", "x": 10.6, "z": 24, "apart": 2.1, "facingDegrees": 0 },
   "states": {
-    "once": ["Hit", "Fall", "Down"],
-    "about": "Which movement shows what one of the dead is doing. once is done one time and then holds its last pose, until the state after it. into is how long to blend into it from any other movement, in seconds: nought where the pose before it is the same one.",
+    "once": ["Hit", "HitLeft", "HitRight", "FallChest", "FallHead", "FallLeft", "FallRight", "FallLegs", "FallBack"],
+    "about": "Which movement shows what one of the dead is doing. A list is picked from by where the shot landed, the first if none is named for that place; strength is near for a killing shot from within about 2 m, which throws it back. once is done one time and then holds its last pose, until the state after it. holds stays at the last pose of another state. into is how long to blend into it from any other movement, in seconds: nought where the pose before it is the same one.",
     "idle": { "movement": "Idle", "into": 0.6 },
     "walk": { "movement": "Walk", "into": 0.3 },
     "chase": { "movement": "Chase", "into": 0.3 },
     "beat": { "movement": "Pound", "into": 0.3 },
     "reach": { "movement": "Reach", "into": 0.25 },
-    "hit": { "movement": "Hit", "into": 0.1, "once": true, "then": "walk" },
-    "fall": { "movement": "Fall", "into": 0.15, "once": true, "then": "down" },
-    "down": { "movement": "Down", "into": 0 }
+    "hit": {
+      "movement": [
+        { "movement": "Hit", "where": "chest", "strength": "far" },
+        { "movement": "HitLeft", "where": "left", "strength": "far" },
+        { "movement": "HitRight", "where": "right", "strength": "far" }
+      ],
+      "into": 0.04, "once": true, "then": "walk"
+    },
+    "fall": {
+      "movement": [
+        { "movement": "FallChest", "where": "chest", "strength": "far" },
+        { "movement": "FallHead", "where": "head", "strength": "far" },
+        { "movement": "FallLeft", "where": "left", "strength": "far" },
+        { "movement": "FallRight", "where": "right", "strength": "far" },
+        { "movement": "FallLegs", "where": "legs", "strength": "far" },
+        { "movement": "FallBack", "where": "any", "strength": "near" }
+      ],
+      "into": 0.1, "once": true, "then": "down"
+    },
+    "down": { "holds": "fall", "into": 0 }
   },
-  "groundSpeed": { "about": "How fast the ground passes under each walking movement at pace 1, in metres a second, for a body at its own size. One that moves at speed metres a second has its feet stay put if the movement is played at speed / (this * wide * tall / the model's height, 1.79). Walk and Chase start on the same foot, and Hit and Fall start and end as Walk starts.", "Walk": 0.65, "Chase": 1.3, "Drag": 0.28 },
+  "groundSpeed": { "about": "How fast the ground passes under each walking movement at pace 1, in metres a second, for a body at its own size. One that moves at speed metres a second has its feet stay put if the movement is played at speed / (this * wide * tall / the model's height, 1.79). Walk and Chase start on the same foot. The hits start and end as Walk starts, and the falls start as Walk does (FallChest as Chase does).", "Walk": 0.65, "Chase": 1.3, "Drag": 0.28 },
   "blendSeconds": 0.7,
   "bodies": [
     { "look": "stoker", "tall": 1.72, "wide": 1 },

@@ -62,6 +62,7 @@ export interface Shown {
   doing: Doing;
   /** Where the last shot landed. */
   struck: Where;
+  near: boolean;
   /** How long it has been doing that, in ticks, which can fall between two. */
   ticks: number;
 }
@@ -454,7 +455,9 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
       action.setLoop(LoopOnce, 1).clampWhenFinished = true;
       action.play();
       one.mixer.setTime(share * action.getClip().duration);
-      return { ...at, yaw: (row.facingDegrees * Math.PI) / 180, doing: 'idle', struck: 'chest', ticks: 0 };
+      // A fall is marked as one, so that the patch under it goes where it goes.
+      const doing = pose.moves.startsWith('Fall') ? 'fall' : 'idle';
+      return { ...at, yaw: (row.facingDegrees * Math.PI) / 180, doing, struck: 'chest', near: false, ticks: 0 };
     });
   }
 
@@ -480,7 +483,7 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
         const off = Math.atan2(Math.sin(shown.yaw - one.yaw), Math.cos(shown.yaw - one.yaw));
         one.yaw = fresh ? shown.yaw : one.yaw + off * Math.min(1, seconds * TURNING);
         if (!pose) {
-          const movement = movementOf(shown.doing, shown.struck);
+          const movement = movementOf(shown.doing, shown.struck, undefined, shown.near);
           if (shown.doing !== one.doing || movement !== one.movement) change(one, shown.doing, movement, slot);
           pace(one, shown, slot);
           one.mixer.update(seconds);

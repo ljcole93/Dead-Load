@@ -268,7 +268,7 @@ test('one blow lands for each swing', () => {
 });
 
 test('a chase past a gap too narrow for a body never goes into a wall', () => {
-  // Between the make-up water tank and the wall there is 60 cm, and a body is 70 cm across.
+  // Between the makeup water tank and the wall there is 60 cm, and a body is 70 cm across.
   const player = { x: 54.75, y: 0, z: -17.75 };
   const night = hunt(nightOf([{ x: 44.25, y: 0, z: 3.95 }]));
   const up = barriers(true);

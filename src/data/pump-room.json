@@ -31,6 +31,15 @@
   "hangers": { "Deaerator": { "in": 0.2, "along": 0.29 } },
   "conduits": { "Feed pump A controller": 3.45, "Feed pump B controller": 3.45 },
   "drains": [{ "x": 17, "z": 10.2, "along": "x", "length": 10 }],
+  "plates": {
+    "dials": [{ "unit": "%", "reading": 0.27 }],
+    "signs": ["High voltage", "Authorized only"],
+    "words": []
+  },
+  "wallSigns": [
+    { "sign": "High voltage", "x": 22.6, "z": 14, "height": 1.6, "wide": 0.3, "faces": "north" },
+    { "sign": "Authorized only", "x": 22.2, "z": 14, "height": 1.6, "wide": 0.3, "faces": "north" }
+  ],
   "trays": [
     { "x": 27.8, "z": 0.4, "along": "z", "length": 13.2, "height": 3.45 },
     { "x": 16.6, "z": 0.2, "along": "x", "length": 11, "height": 3.45 }

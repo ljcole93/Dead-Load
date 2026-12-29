@@ -31,13 +31,17 @@
   "ceiling": { "color": [0.15, 0.15, 0.145] },
   "marking": { "away": 0.3, "wide": 0.07, "color": [0.4, 0.41, 0.38] },
   "wornPaintMetres": 1.7,
+  "wallSigns": [
+    { "sign": "High voltage", "x": 29, "z": 24.55, "height": 1.6, "wide": 0.3, "faces": "east" },
+    { "sign": "Authorized only", "x": 29, "z": 24.15, "height": 1.6, "wide": 0.3, "faces": "east" }
+  ],
   "plates": {
     "dials": [{ "unit": "V", "reading": 0.62 }, { "unit": "%", "reading": 0.66 }, { "unit": "°C", "reading": 0.36 }, { "unit": "Match", "reading": 0.46 }],
-    "signs": ["Live parts", "No flames"],
+    "signs": ["Live parts", "No flames", "High voltage", "Authorized only"],
     "words": [
       "Turbine", "Generator", "Turning gear", ["Generator breaker 52G|13.8 kV", 4.2],
-      "Condenser", "Condensate pump", "Air removal pump", "Make-up pump",
-      "Make-up water", "Main oil pump", "Backup oil pump", "Lube oil",
+      "Condenser", "Condensate pump", "Vacuum pump", "Makeup water pump",
+      "Makeup water", "Main oil pump", "Emergency oil pump", "Lube oil",
       "Oil cooler", "Steam isolation valve", "Lifts 10 t"
     ]
   },

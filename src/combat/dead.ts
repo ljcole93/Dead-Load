@@ -48,6 +48,8 @@ export interface Walker {
   health: number;
   /** Where the last shot landed. */
   struck: Where;
+  /** Whether it came from within about 2 m, hard enough to throw it off its feet. */
+  near: boolean;
   /** Its own speed, as a part of the usual one. */
   pace: number;
   /** Ticks left before it forgets the player. More than 0 and it is after them. */
@@ -101,6 +103,7 @@ export function addWalker(dead: Dead, at: Spot, yaw = 0): Dead {
     ticks: 0,
     health: rules.health,
     struck: 'chest',
+    near: false,
     pace: 1 + (roll.value * 2 - 1) * rules.paceSpread,
     seen: 0,
     heard: null,
@@ -115,14 +118,14 @@ export function addWalker(dead: Dead, at: Spot, yaw = 0): Dead {
 const standing = (w: Walker) => w.doing !== 'fall' && w.doing !== 'down';
 
 /** A shot or a blow landing on one of them. It staggers, or falls if that was enough. */
-export function hitWalker(dead: Dead, id: number, damage = 1, struck: Where = 'chest'): Dead {
+export function hitWalker(dead: Dead, id: number, damage = 1, struck: Where = 'chest', near = false): Dead {
   return {
     ...dead,
     walkers: dead.walkers.map((w): Walker => {
       if (w.id !== id || !standing(w)) return w;
       const health = w.health - damage;
       // Whoever did it is now known about.
-      return { ...w, health, struck, doing: health > 0 ? 'hit' : 'fall', ticks: 0, seen: FORGET_TICKS, head: null, aim: null };
+      return { ...w, health, struck, near, doing: health > 0 ? 'hit' : 'fall', ticks: 0, seen: FORGET_TICKS, head: null, aim: null };
     }),
   };
 }

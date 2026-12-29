@@ -25,6 +25,6 @@
   "fill": 0.16,
   "fillInTheDark": 0.25,
   "fillColor": [0.9, 0.95, 1.0],
-  "alarmWindows": ["Drum level high", "Drum level low", "Steam pressure", "Furnace draught", "Fan tripped", "Feed pump", "Condenser vacuum", "Lube oil", "Vibration", "Overspeed", "Breaker open", "Station battery", "Fuel feed", "Ash hopper", "Cooling water", "Generator"],
+  "alarmWindows": ["Drum level high", "Drum level low", "Steam pressure", "Furnace draft", "Fan tripped", "Feed pump", "Condenser vacuum", "Lube oil", "Vibration", "Overspeed", "Breaker open", "Station battery", "Fuel feed", "Ash hopper", "Cooling water", "Generator"],
   "trays": [ { "x": 17.2, "z": 15, "length": 10, "height": 2.95 } ]
 }

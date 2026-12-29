@@ -95,7 +95,7 @@ test('the zombies share one body, light enough for a crowd', () => {
   expect(triangles('zombie.glb')).toBeLessThanOrEqual(2999);
   expect(accessors[body!.attributes.POSITION]!.count).toBeLessThanOrEqual(1735);
   expect(skins![0]!.joints.length).toBeLessThanOrEqual(20);
-  expect(weighs('models/zombie.glb')).toBeLessThanOrEqual(175_000);
+  expect(weighs('models/zombie.glb')).toBeLessThanOrEqual(260_000);
   for (const { look } of dead.bodies) expect(weighs(`textures/zombie-${look}.webp`) + weighs(`textures/zombie-${look}-bumps.webp`), look).toBeLessThanOrEqual(110_000);
 });
 
@@ -170,6 +170,11 @@ test('a state can name one movement, one for where the shot landed, or hold the 
   // None for that place, so the first.
   expect(movementOf('fall', 'left', states)).toBe('FallHead');
   expect(movementOf('down', 'legs', states)).toBe('FallLegs');
+  // A killing shot from close by throws it back, wherever it landed.
+  expect(movementOf('fall', 'head', undefined, true)).toBe('FallBack');
+  expect(movementOf('down', 'left', undefined, true)).toBe('FallBack');
+  expect(movementOf('hit', 'left', undefined, true)).toBe('HitLeft');
+  expect(movementOf('fall', 'left')).toBe('FallLeft');
   expect(playsOnce('down', 'FallLegs', states)).toBe(true);
   expect(playsOnce('walk', 'Walk', states)).toBe(false);
 });

@@ -96,7 +96,7 @@ milestone 5.
   it a little above boiler pressure. Stopped or tripped, it drops right down.
   Running with little water getting away, it stands higher than usual, which
   points at the feedwater valve and not the pump.
-- With no power, every lamp goes out and emergency lamps light the ways out until
+- With no power, every lamp goes out and emergency lights light the ways out until
   the batteries run down. Signs can always be read. The backup generator starts by
   hand, in the electrical room.
 - Pushing the move stick past its edge sprints, mostly forward only. Stamina
@@ -171,8 +171,8 @@ at night is the yard lamps, the fence lights and a faint moon.
 
 A room has up to three real-time lamps with shadows, which move to
 wherever the player is. All other light is worked out once and kept in the
-surfaces, in three parts: the sky's, the lamps' and the emergency lamps'. So the
-lamps can go out, and the emergency lamps shine only in a blackout. Soft dark
+surfaces, in three parts: the sky's, the lamps' and the emergency lights'. So the
+lamps can go out, and the emergency lights shine only in a blackout. Soft dark
 edges where things meet are worked out once too. The limit is about 100 draw calls
 and 100,000 triangles, shadows included.
 

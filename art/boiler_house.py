@@ -567,7 +567,7 @@ MAKERS = {
     'Dust collector': dust_collector,
     'Blowdown tank': blowdown_tank,
     'Sample cooler': sample_cooler,
-    'Chemical tank and pump': chemical_feed,
+    'Chemical feed tank and pump': chemical_feed,
 }
 
 

@@ -90,6 +90,23 @@ def dial(m, at, way, radius, on=lambda u, v: (u, v)):
     m.face(points, (1, 1, 1), 'dial', uvs=uvs)
 
 
+def sign_cells(names):
+    """
+    Where each of a room's signs is in its picture, and where the nameplates start
+    under them. The game lays them out the same way, in src/world/signs-paint.ts.
+    """
+    with open(os.path.join(ROOT, 'src/data/safety-signs.json')) as f:
+        kit = json.load(f)
+    cells, top = {}, 256
+    for shape, (w, h) in kit['shapes'].items():
+        some = [name for name in names if kit['signs'][name]['shape'] == shape]
+        across = 1024 // w
+        for i, name in enumerate(some):
+            cells[name] = (i % across * w, top + i // across * h, w, h)
+        top += math.ceil(len(some) / across) * h
+    return cells, max(512, top)
+
+
 class Plates:
     """
     Where to find each gauge face, sign and name in the one picture a room keeps
@@ -103,7 +120,8 @@ class Plates:
         # than tall its plate is: 4, unless it says otherwise.
         self.words = [(word, 4) if isinstance(word, str) else tuple(word) for word in self.list['words']]
         self.wide = 1024
-        self.tall = 512 + 64 * math.ceil(len(self.list['words']) / 4)
+        self.signs, self.below = sign_cells(self.list['signs'])
+        self.tall = self.below + 64 * math.ceil(len(self.list['words']) / 4)
 
     def cell(self, x, y, w, h):
         """Turns a place in one cell, measured in pixels from the top, into a place in the picture."""
@@ -117,15 +135,16 @@ class Plates:
         # Just inside the cell, so that its neighbors never show at the edge.
         m.flat(at, way, wide, tall, (1, 1, 1), 'dial', uvs=[on(u, v) for u, v in ((0.01, 0.02), (0.99, 0.02), (0.99, 0.98), (0.01, 0.98))])
 
-    def sign(self, m, at, way, size, name):
-        i = self.list['signs'].index(name)
-        self._flat(m, at, way, size, size, self.cell(i * 256, 256, 256, 256))
+    def sign(self, m, at, way, wide, name):
+        """A painted sign this wide, as tall as its shape in src/data/safety-signs.json makes it."""
+        x, y, w, h = self.signs[name]
+        self._flat(m, at, way, wide, wide * h / w, self.cell(x, y, w, h))
 
     def word(self, m, at, way, wide, name, tall=None):
         """A nameplate, a quarter as tall as it is wide unless tall says how tall."""
         tall = tall or wide / 4
         i = self.words.index((name, round(wide / tall, 1)))
-        self._flat(m, at, way, wide, tall, self.cell(i % 4 * 256, 512 + i // 4 * 64, 256, 64))
+        self._flat(m, at, way, wide, tall, self.cell(i % 4 * 256, self.below + i // 4 * 64, 256, 64))
 
 
 def slats(m, at, way, wide, tall, count, tint, out=0.014):
