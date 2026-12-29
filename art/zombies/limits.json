@@ -1,0 +1,12 @@
+{
+  "about": "How far each joint goes, in degrees from how the model stands at rest, for both sides alike. Roughly the ranges a doctor's tables give an adult, taken from memory. The art script keeps a falling body inside them, and tests/unit/movements.test.ts holds the baked movements to them.",
+  "knee": { "back": [-5, 140] },
+  "elbow": { "bend": [0, 145] },
+  "hip": { "forward": [-20, 115], "out": [-25, 45], "twist": [-35, 35] },
+  "spine": { "forward": [-15, 35], "side": [-20, 20], "twist": [-25, 25] },
+  "neck": { "forward": [-35, 40], "side": [-30, 30], "twist": [-45, 45] },
+  "head": { "forward": [-30, 30], "side": [-20, 20], "twist": [-35, 35] },
+  "shoulder": { "from": [0.45, -0.55, -0.7], "swing": 115, "twist": [-80, 80] },
+  "ankle": { "forward": [-30, 45], "side": [-20, 20], "twist": [-30, 30] },
+  "wrist": { "forward": [-50, 50], "side": [-30, 30], "twist": [-60, 60] }
+}
