@@ -455,7 +455,9 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
       action.setLoop(LoopOnce, 1).clampWhenFinished = true;
       action.play();
       one.mixer.setTime(share * action.getClip().duration);
-      return { ...at, yaw: (row.facingDegrees * Math.PI) / 180, doing: 'idle', struck: 'chest', near: false, ticks: 0 };
+      // A fall is marked as one, so that the patch under it goes where it goes.
+      const doing = pose.moves.startsWith('Fall') ? 'fall' : 'idle';
+      return { ...at, yaw: (row.facingDegrees * Math.PI) / 180, doing, struck: 'chest', near: false, ticks: 0 };
     });
   }
 
