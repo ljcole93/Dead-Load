@@ -205,18 +205,18 @@ def switchgear(name, w, h, d, bottom):
             door = upright('switchgear breaker middle', 0.63, 1.4)
             # The plate the handle turns on, and its hub. The game draws the handle.
             x, y, z = door.at('handle')
-            wide, tall = door.size('handle')
+            across, tall = door.size('handle')
             with door.item('handle'):
-                m.box((x, y - tall / 2, z - wide / 2), (x + 0.008, y + tall / 2, z + wide / 2), DARK, bevel=0.008)
+                m.box((x, y - tall / 2, z - across / 2), (x + 0.008, y + tall / 2, z + across / 2), DARK, bevel=0.008)
                 m.tube([(x + 0.008, HUB, z), (x + 0.022, HUB, z)], 0.062, WORN, sides=14)
         else:
             door = upright('switchgear window middle', 0.63, 1.4)
             # A window to see that the breaker behind it really is open.
             x, y, z = door.at('window')
-            wide, tall = door.size('window')
+            across, tall = door.size('window')
             with door.item('window'):
-                m.box((x, y - tall / 2, z - wide / 2), (x + 0.012, y + tall / 2, z + wide / 2), DARK, bevel=0.008)
-                m.box((x + 0.012, y - tall / 2 + 0.025, z - wide / 2 + 0.025), (x + 0.014, y + tall / 2 - 0.025, z + wide / 2 - 0.025), GLASS, skip='west')
+                m.box((x, y - tall / 2, z - across / 2), (x + 0.012, y + tall / 2, z + across / 2), DARK, bevel=0.008)
+                m.box((x + 0.012, y - tall / 2 + 0.025, z - across / 2 + 0.025), (x + 0.014, y + tall / 2 - 0.025, z + across / 2 - 0.025), GLASS, skip='west')
             latch(door)
         disc(door, 'flag')
         plate(door, 'plate')
@@ -241,9 +241,9 @@ def switchgear(name, w, h, d, bottom):
             row(door, 'lamps', (GREEN, GLASS), 0.017)
             switch(door, 'switch')
         else:
-            for i in range(4):
-                for j in range(2):
-                    relay(door, f'relay{i}{j}')
+            for column in range(4):
+                for row_of in range(2):
+                    relay(door, f'relay{column}{row_of}')
         hinges(door)
         door.close()
 

@@ -48,6 +48,16 @@ class Door:
         self.start = len(m.faces)
         self.built = {}
         self.claimed = set()
+        # Doors on one face never lie over each other: that is a mistake in the script.
+        along = sum(corner[i] * self.right[i] for i in range(3))
+        face = sum(corner[i] * way[i] for i in range(3))
+        mine = (way, along, corner[1], along + size[0], corner[1] + size[1], face)
+        if not hasattr(m, 'doors'):
+            m.doors = []
+        for other, x0, y0, x1, y1, depth in m.doors:
+            if other == way and abs(depth - face) < 0.05 and min(mine[3], x1) - max(along, x0) > ROUNDING and min(mine[4], y1) - max(corner[1], y0) > ROUNDING:
+                raise SystemExit(f'{m.name}, {kind}: this door lies over another')
+        m.doors.append(mine)
         if size[0] < self.plan['w'] - CLOSE or size[1] < self.plan['h'] - CLOSE:
             raise SystemExit(f'{kind}: built {size[0]:.3f} x {size[1]:.3f}, smaller than the table says')
 

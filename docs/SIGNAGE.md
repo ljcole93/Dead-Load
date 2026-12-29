@@ -4,7 +4,7 @@ The approved plan for every sign, label and plate. The owner approved it in full
 Build from this file; `src/data/doors.json` holds the exact door layouts.
 
 ## Pull requests
-- [ ] 1. This plan, the door layouts with their check, and the plates on them:
+- [x] 1. This plan, the door layouts with their check, and the plates on them:
       receptacles, the doubled doors, the transfer switch's "Town", tags and
       feed lines.
 - [ ] 2. American terms everywhere (after the gauges and drives are in, since
