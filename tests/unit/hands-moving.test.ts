@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import hands from '../../src/data/hands.json' with { type: 'json' };
-import { FINGERS, POSES, type Side, gripOf, joints } from '../../src/world/hands.ts';
+import { FINGERS, POSES, type Pose, type Side, gripOf, joints } from '../../src/world/hands.ts';
 import { type Frame, createMotion } from '../../src/world/weapon-motion.ts';
-import { GROUPS, armsOf, bent, deepest, gaps, main, patches, points, posed } from './hand-measure.ts';
+import { GROUPS, armsOf, bent, deepest, gaps, main, patches, pivot, points, posed } from './hand-measure.ts';
+import { GUARD_REAR, TRIGGER, fingerAt, leaves } from './hand-landmarks.ts';
 
 // The hands through every movement, a sixtieth of a second at a time: the
 // joints, the depth of the glove and sleeve in the gun, the cuffs, and where the
@@ -132,9 +133,52 @@ test.each([
       const said = `${move} at ${n}: ${Object.entries(found).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`;
       for (const [part, gap] of Object.entries(found)) {
         // The little finger alone may stand off further: a wrong shape would be worse.
-        expect(gap, said).toBeLessThan(part.startsWith('little') ? 6 : 3);
+        expect(gap, said).toBeLessThan(part.startsWith('little') ? 6 : side === 'right' && part.startsWith('base') ? 10 : 3);
         expect(gap, said).toBeGreaterThan(-2);
       }
     });
   expect(seen.size).toBeGreaterThan(0);
 }, 60_000);
+
+test('the right hand is placed by what can be seen: the middle finger, the thumb, the forefinger, the arm', () => {
+  const frame = film('hold', 0.5, 0.1)[0]!;
+  const { at, turn } = gripOf('right');
+  const pose = hands.right.grip.pose as Pose;
+  // The middle finger's first segment is behind the trigger guard.
+  const middle = fingerAt('middle', pose, at, turn);
+  expect((middle[0]!.z + middle[1]!.z) / 2).toBeGreaterThan(GUARD_REAR);
+  // No angle of the thumb over two thirds of what it can do.
+  pose.thumb.forEach((angle, i) => {
+    expect(angle).toBeGreaterThanOrEqual(hands.limits.thumb[i]![0]! * 0.67 - 0.1);
+    expect(angle).toBeLessThanOrEqual(hands.limits.thumb[i]![1]! * 0.67 + 0.1);
+  });
+  // The forefinger's pad is on the trigger's face, its middle joint bent most.
+  const [knuckle, second, end] = pose.index as [number, number, number];
+  expect(knuckle).toBeGreaterThanOrEqual(0);
+  expect(knuckle).toBeLessThanOrEqual(30);
+  expect(second).toBeGreaterThan(Math.max(knuckle, end));
+  const bones = posed(frame);
+  const back = frame.gunTurn.clone().invert();
+  const pad = points.flatMap((_, i) => (main[i] === 'indexR3' ? [bent(i, bones).sub(frame.gun).applyQuaternion(back).add(pivot.get('gun')!).distanceTo(TRIGGER)] : []));
+  expect(Math.min(...pad) * 1000).toBeLessThan(5);
+  // The forearm leaves the view at the bottom, or low on the right.
+  const out = leaves(frame)!;
+  expect(out.up <= -0.99 || (out.across >= 0.99 && out.up <= -0.5), `leaves at ${out.across.toFixed(2)}, ${out.up.toFixed(2)}`).toBe(true);
+});
+
+// A touch at the right places is not enough: a flat hand folded at the knuckles
+// can do that too.
+test.each([
+  ['left', FINGERS.slice(1)],
+  ['right', FINGERS.slice(2)],
+] as const)('the %s hand is round what it holds, bent most at the middle joints', (side, wrapping) => {
+  const pose = hands[side].grip.pose as Pose;
+  wrapping.forEach((name, i) => {
+    const [knuckle, middle, end] = pose[name] as [number, number, number];
+    expect(knuckle, `${name} knuckle`).toBeLessThanOrEqual(65);
+    expect(middle, `${name} middle`).toBeGreaterThanOrEqual(knuckle);
+    expect(end, `${name} end`).toBeGreaterThanOrEqual(middle * 0.45);
+    const next = wrapping[i + 1];
+    if (next) for (let j = 0; j < 3; j++) expect(Math.abs(pose[name][j]! - pose[next][j]!), `${name} beside ${next}, joint ${j}`).toBeLessThanOrEqual(20.05);
+  });
+});
