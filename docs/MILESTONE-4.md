@@ -123,7 +123,7 @@ may change `src/data/map.json`.
 - A noise is heard as its loudness less the distance to it, through walls.
   Sight reaches 20 m all round, and the dark makes no difference yet.
 
-### 3. New movements and the weapon
+### 3. New movements and the weapon (done)
 - Models. Check: pictures.
 - Reaching for the player, being hit, falling and lying still. The shotgun with
   the hands that hold it: raising, firing and loading.
