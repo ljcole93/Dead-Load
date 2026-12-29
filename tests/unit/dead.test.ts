@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import data from '../../src/data/combat.json' with { type: 'json' };
-import { type Around, type Blow, type Dead, type Siege, FALL_TICKS, HIT_TICKS, TICK, addWalker, createDead, createSiege, hitWalker, reaching, stepDead } from '../../src/combat/dead.ts';
+import { type Around, type Blow, type Dead, type Siege, FALL_TICKS, HIT_TICKS, TICK, addWalker, createDead, createSiege, hitWalker, hunt, reaching, stepDead } from '../../src/combat/dead.ts';
 import { type Barriers, solidsFor } from '../../src/combat/ground.ts';
 import { type Spot, buildGrid } from '../../src/combat/grid.ts';
 import { type Noise, noiseAt, plantNoise } from '../../src/combat/noise.ts';
@@ -22,6 +22,7 @@ const barriers = (doorsShut: boolean, sectionsUp = true): Barriers => ({
   sections: ground.sections.map(() => sectionsUp),
 });
 const loud = (at: Spot, loudness = 500): Noise => ({ ...at, loudness });
+const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Random places a body can stand, within a box, the same every time. */
 function scatter(count: number, seed: number, x: [number, number], z: [number, number], y = 0): Spot[] {
@@ -217,6 +218,63 @@ test('with nothing to see or hear they wander', () => {
   expect(moved.length).toBeGreaterThan(4);
   expect(result.blows).toEqual([]);
 });
+
+test('out of sight long enough, the player is forgotten', () => {
+  const seen = { x: 62, y: 0, z: 25 };
+  // Inside the building, with the wall in the way.
+  const hidden = { x: 40, y: 0, z: 25 };
+  const up = barriers(true);
+  let dead = run(nightOf([{ x: 62, y: 0, z: 15 }]), { player: seen, barriers: up, noises: [] }, 1).dead;
+  expect(dead.walkers[0]!.doing).toBe('chase');
+  dead = run(dead, { player: hidden, barriers: up, noises: [] }, data.dead.forgetSeconds - 1.5).dead;
+  expect(dead.walkers[0]!.seen).toBeGreaterThan(0);
+  dead = run(dead, { player: hidden, barriers: up, noises: [] }, 2).dead;
+  expect(dead.walkers[0]!.seen).toBe(0);
+  expect(['idle', 'walk']).toContain(dead.walkers[0]!.doing);
+});
+
+test('a way is worked out again when a door is shut or a section comes down', () => {
+  // Bound through the building for the far yard, and a door on the way is shut
+  // behind its back. There is another way round, and it takes it: it doesn't
+  // stop to beat on the one that was open when it set out.
+  const far = { x: -6, y: 0, z: 15 };
+  const open = barriers(false);
+  const between = ground.doors.findIndex((d) => d.minX > 28 && d.minX < 29 && d.minZ === 3);
+  const shut = { ...open, doors: open.doors.map((_, i) => i === between) };
+  const coming = run(nightOf([{ x: 36, y: 0, z: 15 }]), { barriers: open, noises: [loud(far)] }, 5).dead;
+  expect(coming.walkers[0]!.x).toBeGreaterThan(29);
+  const round = run(coming, { barriers: shut, noises: [loud(far)] }, 80);
+  expect(round.blows).toEqual([]);
+  expect(apart(round.dead.walkers[0]!, far)).toBeLessThan(3);
+
+  // Beating at the fence, and then a section a few metres along is down: they go round by the gap.
+  const gap = west(10);
+  const section = sections[gap]!;
+  const goal = [loud({ x: section.x + 8, y: 0, z: section.z })];
+  const atFence = run(nightOf([{ x: section.x - 3, y: 0, z: section.z + 9 }]), { barriers: barriers(false), noises: goal }, 10);
+  expect(atFence.blows.length).toBeGreaterThan(0);
+  const down = { ...barriers(false), sections: sections.map((_, i) => i !== gap) };
+  const through = run(atFence.dead, { barriers: down, noises: goal }, 40);
+  expect(through.dead.walkers[0]!.x).toBeGreaterThan(section.x + 1);
+}, 30_000);
+
+test('one blow lands for each swing', () => {
+  const up = barriers(true);
+  const noises = [loud({ x: 39, y: 0, z: 15 })];
+  const there = run(nightOf([{ x: 47, y: 0, z: 15 }]), { barriers: up, noises }, 10).dead;
+  expect(there.walkers[0]!.doing).toBe('beat');
+  const swings = 5;
+  expect(run(there, { barriers: up, noises }, swings * data.dead.blowSeconds).blows.length).toBe(swings);
+});
+
+test('a chase past a gap too narrow for a body never goes into a wall', () => {
+  // Between the make-up water tank and the wall there is 60 cm, and a body is 70 cm across.
+  const player = { x: 54.75, y: 0, z: -17.75 };
+  const night = hunt(nightOf([{ x: 44.25, y: 0, z: 3.95 }]));
+  const up = barriers(true);
+  const result = run(night, (tick) => ({ player: tick < 30 / TICK ? player : undefined, barriers: up, noises: [] }), 30);
+  expect(result.room).toBeGreaterThan(-1e-6);
+}, 30_000);
 
 /** A night with plenty going on: a player on the move, the plant loud, shots, and a section down. */
 function busy(tick: number): Around {

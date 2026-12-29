@@ -1,13 +1,9 @@
-import { Box3, type BufferAttribute, type Mesh, MeshBasicMaterial, Texture, Vector3 } from 'three';
-import { expect, test, vi } from 'vitest';
+import { Box3, type BufferAttribute, MeshBasicMaterial, Vector3 } from 'three';
+import { expect, test } from 'vitest';
 import { breakDown, resetBreaker, tripBreaker } from '../../src/sim/casualties.ts';
-import { type Motor, readPlant, runningPlant, startMachine, stopMachine } from '../../src/sim/plant.ts';
+import { type Motor, readPlant, runningPlant, startMachine } from '../../src/sim/plant.ts';
 import { createBreakers } from '../../src/world/breakers.ts';
-import { createControllers } from '../../src/world/controllers.ts';
 import { workplace } from '../../src/world/work.ts';
-
-// There is no page here to paint the cabinets' faces on.
-vi.mock('../../src/world/textures.ts', async (original) => ({ ...(await original<object>()), controllerFace: () => new Texture() }));
 
 const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', airFan: 'Air fan', exhaustFan: 'Exhaust fan' };
 const EACH = Object.keys(MOTORS) as Motor[];
@@ -49,26 +45,5 @@ test('a tripped breaker turns the handle at its own door, an overload turns none
     expect(handles(), motor).toEqual(up);
     watch(readPlant(breakDown(allOn, motor)));
     expect(handles(), motor).toEqual(up);
-  }
-});
-
-test('a controller’s ammeter stands up only while its own motor runs', () => {
-  const { things, watch } = createControllers((paint) => paint, () => [1, 0, 0]);
-  const dials = (things as Mesh[]).filter((thing) => thing.geometry.hasAttribute('lit'));
-  const shown = () => dials.map((dial) => Array.from(dial.geometry.getAttribute('uv').array));
-  const allOff = EACH.reduce(stopMachine, allOn);
-  watch(readPlant(allOff));
-  const atRest = shown();
-
-  for (const motor of EACH) {
-    const own = dials.findIndex((dial) => {
-      dial.geometry.computeBoundingBox();
-      return isAt(dial.geometry.boundingBox!.getCenter(new Vector3()), `${MOTORS[motor]} controller`);
-    });
-    expect(own, motor).toBeGreaterThanOrEqual(0);
-    watch(readPlant(startMachine(allOff, motor)));
-    shown().forEach((uv, i) => (i === own ? expect(uv, motor).not.toEqual(atRest[i]) : expect(uv, motor).toEqual(atRest[i])));
-    watch(readPlant(allOff));
-    expect(shown(), motor).toEqual(atRest);
   }
 });

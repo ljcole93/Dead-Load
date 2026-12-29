@@ -29,6 +29,9 @@ const BLOW_TICKS = ticks(rules.blowSeconds);
 const FORGET_TICKS = ticks(rules.forgetSeconds);
 const WAIT_TICKS = ticks(rules.waitSeconds);
 
+/** Where a shot landed, which picks how it is taken. */
+export type Where = 'head' | 'chest' | 'left' | 'right' | 'legs';
+
 export type Doing = 'idle' | 'walk' | 'chase' | 'beat' | 'reach' | 'hit' | 'fall' | 'down';
 
 export interface Walker {
@@ -43,6 +46,8 @@ export interface Walker {
   /** How many ticks it has been doing that. */
   ticks: number;
   health: number;
+  /** Where the last shot landed. */
+  struck: Where;
   /** Its own speed, as a part of the usual one. */
   pace: number;
   /** Ticks left before it forgets the player. More than 0 and it is after them. */
@@ -95,6 +100,7 @@ export function addWalker(dead: Dead, at: Spot, yaw = 0): Dead {
     doing: 'idle',
     ticks: 0,
     health: rules.health,
+    struck: 'chest',
     pace: 1 + (roll.value * 2 - 1) * rules.paceSpread,
     seen: 0,
     heard: null,
@@ -109,14 +115,14 @@ export function addWalker(dead: Dead, at: Spot, yaw = 0): Dead {
 const standing = (w: Walker) => w.doing !== 'fall' && w.doing !== 'down';
 
 /** A shot or a blow landing on one of them. It staggers, or falls if that was enough. */
-export function hitWalker(dead: Dead, id: number, damage = 1): Dead {
+export function hitWalker(dead: Dead, id: number, damage = 1, struck: Where = 'chest'): Dead {
   return {
     ...dead,
     walkers: dead.walkers.map((w): Walker => {
       if (w.id !== id || !standing(w)) return w;
       const health = w.health - damage;
       // Whoever did it is now known about.
-      return { ...w, health, doing: health > 0 ? 'hit' : 'fall', ticks: 0, seen: FORGET_TICKS, head: null, aim: null };
+      return { ...w, health, struck, doing: health > 0 ? 'hit' : 'fall', ticks: 0, seen: FORGET_TICKS, head: null, aim: null };
     }),
   };
 }

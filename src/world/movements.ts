@@ -1,0 +1,27 @@
+// Which movement shows what one of the dead is doing, as `states` in
+// zombies.json has it. A state can name one movement, or a list of them by
+// where a shot landed, or `holds` the last pose of another state.
+import data from '../data/zombies.json' with { type: 'json' };
+import type { Doing, Where } from '../combat/dead.ts';
+
+export interface State {
+  movement?: string | { movement: string; where: string }[];
+  holds?: Doing;
+  into: number;
+  once?: boolean;
+}
+
+export type States = Record<Doing, State> & { once: string[] };
+
+export function movementOf(doing: Doing, struck: Where, states = data.states as unknown as States): string {
+  const { movement, holds } = states[doing];
+  if (holds) return movementOf(holds, struck, states);
+  if (typeof movement === 'string') return movement;
+  return (movement!.find((m) => m.where === struck) ?? movement![0]!).movement;
+}
+
+/** Whether it is done one time and then holds its last pose. */
+export function playsOnce(doing: Doing, movement: string, states = data.states as unknown as States): boolean {
+  const state = states[doing];
+  return state.once === true || state.holds !== undefined || states.once.includes(movement);
+}

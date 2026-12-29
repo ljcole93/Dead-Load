@@ -138,9 +138,9 @@ def slats(m, at, way, wide, tall, count, tint, out=0.014):
 
 def controller(name, w, h, d, bottom):
     """
-    A motor's controller, with its overload inside: one tall door like those of
+    A motor's variable speed drive, with its overload inside: one tall door like those of
     the motor cabinets, a button to reset it and the conduit on top. The game
-    draws the name plate, the ammeter's face and the lamp, where
+    draws the name plate, the screen, the ammeter's face and the lamp, where
     src/world/controllers.ts says. Made facing south.
     """
     m = Model(name)
@@ -150,20 +150,26 @@ def controller(name, w, h, d, bottom):
     m.box((-w / 2 + 0.02, 0.08, back), (w / 2 - 0.02, 1.9, front), NEWER, step=0.6, skip='bottom north')
     m.panel((0, 0.99, front), SOUTH, w - 0.1, 1.76, 0.022, door)
     face = front + 0.022
+    # Where everything on the door goes, which the game draws by too.
+    with open(os.path.join(ROOT, 'src/data/drive-door.json')) as f:
+        items = json.load(f)['items']
+    middle = lambda name: (items[name][0] + items[name][2] / 2, items[name][1] + items[name][3] / 2)
+    corners = lambda name, out: ((items[name][0], items[name][1], face), (items[name][0] + items[name][2], items[name][1] + items[name][3], face + out))
     # Hinges on the left, and the handle that holds it shut on the right.
     for y in (0.34, 0.99, 1.66):
         m.tube([(-w / 2 + 0.05, y - 0.05, face), (-w / 2 + 0.05, y + 0.05, face)], 0.016, DARK, sides=6)
-    m.box((w / 2 - 0.13, 0.9, face), (w / 2 - 0.095, 1.08, face + 0.025), DARK, skip='north')
-    m.box((w / 2 - 0.122, 0.91, face + 0.025), (w / 2 - 0.103, 1.03, face + 0.045), WORN, skip='north')
-    slats(m, (0, 0.46, face), SOUTH, 0.5, 0.3, 6, door)
-    # The ammeter's case, the lamp's collar and the button to reset it.
-    m.tube([(0, 1.47, face), (0, 1.47, face + 0.02)], 0.118, DARK, sides=14, caps=False)
-    m.tube([(-0.15, 1.19, face), (-0.15, 1.19, face + 0.018)], 0.068, DARK, sides=10, caps=False)
-    m.tube([(0.15, 1.19, face), (0.15, 1.19, face + 0.014)], 0.05, DARK, sides=10)
-    m.tube([(0.15, 1.19, face + 0.014), (0.15, 1.19, face + 0.05)], 0.033, GRIP, sides=10)
-    for x in (-0.3, 0.3):
-        for y in (0.15, 1.83):
-            m.stud((x, y, face), SOUTH, 0.01, DARK)
+    m.box(*corners('handle', 0.025), DARK, skip='north')
+    x, y = middle('handle')
+    m.box((x - 0.01, y - 0.08, face + 0.025), (x + 0.01, y + 0.04, face + 0.045), WORN, skip='north')
+    slats(m, (*middle('vents'), face), SOUTH, items['vents'][2], items['vents'][3], 6, door)
+    # The ammeter's case, the drive's screen beside it, the lamp's collar and the button to reset it.
+    m.tube([(*middle('ammeter'), face), (*middle('ammeter'), face + 0.02)], items['ammeter'][2] / 2, DARK, sides=14, caps=False)
+    m.box(*corners('screen', 0.016), DARK, skip='north')
+    m.tube([(*middle('lamp'), face), (*middle('lamp'), face + 0.018)], items['lamp'][2] / 2, DARK, sides=10, caps=False)
+    m.tube([(*middle('reset'), face), (*middle('reset'), face + 0.014)], items['reset'][2] / 2, DARK, sides=10)
+    m.tube([(*middle('reset'), face + 0.014), (*middle('reset'), face + 0.05)], 0.033, GRIP, sides=10)
+    for stud in ('studLeft', 'studRight'):
+        m.stud((*middle(stud), face), SOUTH, items[stud][2] / 2, DARK)
     # The gland the conduit leaves by.
     m.tube([(0, 1.9, back + 0.08), (0, 1.94, back + 0.08)], 0.055, STEEL, sides=8)
     m.tube([(0, 1.94, back + 0.08), (0, h, back + 0.08)], 0.026, STEEL, sides=8, caps=False)

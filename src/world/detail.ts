@@ -24,6 +24,8 @@ export interface Rules {
   cost: readonly [number, number, number, number];
   fullWithin: number;
   lightWithin: number;
+  /** Within this, the light body comes before anybody's full one. */
+  closeWithin: number;
   slack: number;
 }
 
@@ -42,19 +44,25 @@ export function pick(away: readonly number[], before: readonly Tier[], allowed: 
     .sort((a, b) => counted[a]! - counted[b]!);
   const tiers: Tier[] = away.map((far) => (far === Infinity ? NONE : DISTANT));
   let left = allowed.triangles - order.length * cost[DISTANT];
+  /** Gives the light body to all within so far that there is room for. */
+  const better = (within: number): void => {
+    for (const i of order) {
+      if (tiers[i] !== DISTANT) continue;
+      if (counted[i]! > within || left < cost[LIGHT] - cost[DISTANT]) break;
+      tiers[i] = LIGHT;
+      left -= cost[LIGHT] - cost[DISTANT];
+    }
+  };
+  // Close by, the distant body shows for what it is, so those come first.
+  better(rules.closeWithin);
   let full = 0;
   for (const i of order) {
-    if (full >= allowed.full || counted[i]! > rules.fullWithin || left < cost[FULL] - cost[DISTANT]) break;
+    if (full >= allowed.full || counted[i]! > rules.fullWithin || left < cost[FULL] - cost[tiers[i]!]) break;
+    left -= cost[FULL] - cost[tiers[i]!];
     tiers[i] = FULL;
-    left -= cost[FULL] - cost[DISTANT];
     full++;
   }
-  for (const i of order) {
-    if (tiers[i] === FULL) continue;
-    if (counted[i]! > rules.lightWithin || left < cost[LIGHT] - cost[DISTANT]) break;
-    tiers[i] = LIGHT;
-    left -= cost[LIGHT] - cost[DISTANT];
-  }
+  better(rules.lightWithin);
   return tiers;
 }
 
@@ -106,23 +114,36 @@ export function fewer(from: Shape, cell = DISTANT_CELL): Shape {
     else clusters.set(key, [i]);
   }
   const to = new Array<number>(count);
-  [...clusters.values()].forEach((points, n) => {
+  for (const points of clusters.values()) {
     const middle = [0, 1, 2].map((k) => points.reduce((sum, i) => sum + from.position[i * 3 + k]!, 0) / points.length);
     const off = (i: number) => Math.hypot(...middle.map((m, k) => from.position[i * 3 + k]! - m));
     // The one furthest from the middle keeps the outline.
     const kept = points.reduce((a, b) => (off(b) > off(a) ? b : a));
-    for (const i of points) to[i] = n;
-    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 4], ['bone', 4], ['weight', 4]] as const) {
-      out[name].push(...from[name].slice(kept * size, kept * size + size));
+    for (const i of points) to[i] = kept;
+  }
+  // Each triangle that is left keeps its own place in the picture, so that none
+  // of the picture is smeared across it: only its corners move.
+  const made = new Map<string, number>();
+  const corner = (i: number): number => {
+    const at = to[i]!;
+    const key = `${at},${from.uv[i * 2]},${from.uv[i * 2 + 1]}`;
+    let found = made.get(key);
+    if (found === undefined) {
+      made.set(key, (found = made.size));
+      for (const [name, size, of] of [['position', 3, at], ['normal', 3, at], ['uv', 2, i], ['color', 4, i], ['bone', 4, at], ['weight', 4, at]] as const) {
+        out[name].push(...from[name].slice(of * size, of * size + size));
+      }
     }
-  });
+    return found;
+  };
   const seen = new Set<string>();
   for (let i = 0; i < from.index.length; i += 3) {
-    const corners = [0, 1, 2].map((k) => to[from.index[i + k]!]!);
-    const key = [...corners].sort((a, b) => a - b).join();
-    if (new Set(corners).size < 3 || seen.has(key)) continue;
+    const corners = [from.index[i]!, from.index[i + 1]!, from.index[i + 2]!];
+    const moved = corners.map((c) => to[c]!);
+    const key = [...moved].sort((a, b) => a - b).join();
+    if (new Set(moved).size < 3 || seen.has(key)) continue;
     seen.add(key);
-    out.index.push(...corners);
+    out.index.push(...corners.map(corner));
   }
   return out;
 }

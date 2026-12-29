@@ -42,8 +42,9 @@ import combat from '../data/combat.json' with { type: 'json' };
 import night from '../data/night.json' with { type: 'json' };
 import data from '../data/zombies.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
-import type { Doing } from '../combat/dead.ts';
+import type { Doing, Where } from '../combat/dead.ts';
 import { FULL, LIGHT, NONE, type Shape, type Tier, fewer, pick, shapeOf } from './detail.ts';
+import { movementOf, playsOnce } from './movements.ts';
 import { type Lamps, skipUnlit } from './lamps.ts';
 import type { Point } from './light.ts';
 import { STATION } from './layout.ts';
@@ -59,6 +60,8 @@ export interface Shown {
   z: number;
   yaw: number;
   doing: Doing;
+  /** Where the last shot landed. */
+  struck: Where;
   /** How long it has been doing that, in ticks, which can fall between two. */
   ticks: number;
 }
@@ -270,6 +273,8 @@ interface Acting {
   mixer: AnimationMixer;
   actions: Map<string, AnimationAction>;
   doing: Doing | undefined;
+  /** The movement it is in. */
+  movement: string;
   /** How fast it is going over the ground, in metres a second. */
   speed: number;
   was: Point;
@@ -318,7 +323,7 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
     own.removeFromParent();
     const mixer = new AnimationMixer(body);
     const actions = new Map(model.animations.map((clip) => [clip.name, mixer.clipAction(clip)]));
-    acting.push({ body, mixer, actions, doing: undefined, speed: 0, was: { x: 0, y: 0, z: 0 }, yaw: 0 });
+    acting.push({ body, mixer, actions, doing: undefined, movement: '', speed: 0, was: { x: 0, y: 0, z: 0 }, yaw: 0 });
   }
   const skeleton = new Skeleton(bones, inverses);
 
@@ -379,16 +384,18 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
   }
 
   /** The movement for what it is doing, blended into from the one before. */
-  function change(one: Acting, doing: Doing, slot: number): void {
+  function change(one: Acting, doing: Doing, movement: string, slot: number): void {
     const state = data.states[doing];
-    const before = one.doing && one.actions.get(data.states[one.doing].movement)!;
-    const after = one.actions.get(state.movement)!;
+    const before = one.doing && one.actions.get(one.movement)!;
+    const after = one.actions.get(movement);
+    if (!after) throw new Error(`The zombies have no ${movement}`);
     // Walk and Chase start on the same foot, so one goes on from where the other was.
     const stride = before && (one.doing === 'walk' || one.doing === 'chase') && (doing === 'walk' || doing === 'chase') ? before.time / before.getClip().duration : undefined;
     one.doing = doing;
+    one.movement = movement;
     if (after === before) return;
     after.reset();
-    if (data.states.once.includes(state.movement)) after.setLoop(LoopOnce, 1).clampWhenFinished = true;
+    if (playsOnce(doing, movement)) after.setLoop(LoopOnce, 1).clampWhenFinished = true;
     if (stride !== undefined) after.time = stride * after.getClip().duration;
     // Out of step with each other.
     if (doing === 'idle') after.time = (slot * 0.7) % after.getClip().duration;
@@ -400,8 +407,7 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
 
   /** Sets the pace of the movement it is in. */
   function pace(one: Acting, shown: Shown, slot: number): void {
-    const { movement } = data.states[shown.doing];
-    const action = one.actions.get(movement)!;
+    const action = one.actions.get(one.movement)!;
     const { duration } = action.getClip();
     const seconds = shown.ticks * TICK;
     const once = ONCE_SECONDS[shown.doing];
@@ -409,13 +415,16 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
     if (once !== undefined) {
       action.time = Math.min(duration, (seconds / once) * duration);
       action.timeScale = 0;
+    } else if (shown.doing === 'down') {
+      action.time = duration;
+      action.timeScale = 0;
     } else if (shown.doing === 'beat') {
-      action.time = (seconds / BEAT_SECONDS % 1) * duration;
+      action.time = ((seconds / BEAT_SECONDS) % 1) * duration;
       action.timeScale = 0;
     } else if (shown.doing === 'walk' || shown.doing === 'chase') {
       // As fast as it is going, so that the feet don't slide.
       const { tall, wide } = data.bodies[slot]!;
-      const ground = data.groundSpeed[movement as 'Walk' | 'Chase'] * wide * (tall / MODEL_TALL);
+      const ground = data.groundSpeed[one.movement as 'Walk' | 'Chase'] * wide * (tall / MODEL_TALL);
       const usual = (shown.doing === 'walk' ? combat.dead.walkSpeed : combat.dead.chaseSpeed) / ground;
       action.timeScale = Math.min(usual * 1.4, one.speed / ground);
     }
@@ -438,11 +447,11 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
       const one = acting[i]!;
       const action = one.actions.get(pose.moves);
       if (!action) throw new Error(`The zombies have no ${pose.moves}`);
-      const share = pose.moment ?? i / (LOOKS.length - (data.states.once.includes(pose.moves) ? 1 : 0));
+      const share = pose.moment ?? i / (LOOKS.length - (playsOnce('idle', pose.moves) ? 1 : 0));
       action.setLoop(LoopOnce, 1).clampWhenFinished = true;
       action.play();
       one.mixer.setTime(share * action.getClip().duration);
-      return { ...at, yaw: (row.facingDegrees * Math.PI) / 180, doing: 'idle', ticks: 0 };
+      return { ...at, yaw: (row.facingDegrees * Math.PI) / 180, doing: 'idle', struck: 'chest', ticks: 0 };
     });
   }
 
@@ -468,7 +477,8 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
         const off = Math.atan2(Math.sin(shown.yaw - one.yaw), Math.cos(shown.yaw - one.yaw));
         one.yaw = fresh ? shown.yaw : one.yaw + off * Math.min(1, seconds * TURNING);
         if (!pose) {
-          if (shown.doing !== one.doing) change(one, shown.doing, slot);
+          const movement = movementOf(shown.doing, shown.struck);
+          if (shown.doing !== one.doing || movement !== one.movement) change(one, shown.doing, movement, slot);
           pace(one, shown, slot);
           one.mixer.update(seconds);
         }

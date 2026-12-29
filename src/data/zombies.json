@@ -6,6 +6,7 @@
     "tight": { "triangles": 9000, "full": 1, "shadows": 1 },
     "fullWithin": 8,
     "lightWithin": 16,
+    "closeWithin": 5,
     "shadowsWithin": 10,
     "slack": 0.6
   },
