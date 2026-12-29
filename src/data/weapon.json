@@ -1,0 +1,82 @@
+{
+  "about": "The shotgun in the player's hands, as it is seen. Metres and degrees, as the player sees it: x to the right, y up, z towards the player. place is where the gun is held: the point above its trigger, from the eyes, and how it is turned (pitch, yaw, roll). It has its own field of view, so that the player's setting never stretches it.",
+  "fieldOfView": 55,
+  "place": [0.12, -0.136, -0.37, 2.5, 4.5, 0],
+  "shot": {
+    "about": "What a shot throws out. The flash is soft, uneven and gone in flashSeconds, turned and sized afresh each time. Its light falls on the gun, the hands and whatever is near for lightSeconds. A thin smoke then drifts off and is gone after smokeSeconds. Strengths are how bright, sizes metres.",
+    "flashSeconds": 0.055,
+    "flashLength": 1.62,
+    "flashWidth": 0.27,
+    "lightSeconds": 0.09,
+    "light": 1.8,
+    "lightOnHands": 0.5,
+    "smokeSeconds": 0.98,
+    "smokePuffs": 5,
+    "smoke": 0.55
+  },
+  "moves": {
+    "about": "Each movement lasts seconds. at is how far through it a key is, from 0 to 1. gun and hand are moved and turned from where they are held: x, y, z, pitch, yaw, roll. armL and armR turn the forearms about the wrists. ease is how it goes on to the next key: out snaps off and slows, in runs into a stop, and without one it starts and ends gently. pump is how far back it is. The hand rides on the pump, so it needs no key to stay on it. shell is the one in that hand and spent the one thrown out: they are only seen while a key names them in show, until the next key. What a key leaves out is nought. Every movement but raise starts where one it follows ends.",
+    "raise": {
+      "seconds": 0.55,
+      "keys": [
+        { "at": 0, "gun": [0.04, -0.26, 0.06, -38, 18, -22] },
+        { "at": 0.75, "gun": [0, 0.006, -0.008, 2, -0.6, 1] },
+        { "at": 1 }
+      ]
+    },
+    "hold": {
+      "seconds": 3.2,
+      "keys": [
+        { "at": 0 },
+        { "at": 0.3, "gun": [0.001, -0.004, 0, -0.35, 0.2, 0] },
+        { "at": 0.65, "gun": [-0.001, 0.0015, 0.001, 0.25, -0.15, 0.3] },
+        { "at": 1 }
+      ]
+    },
+    "fire": {
+      "seconds": 1.1,
+      "keys": [
+        { "at": 0, "ease": "out" },
+        { "at": 0.045, "gun": [0.006, 0.018, 0.080, 14, 2.2, 6], "armR": [8, 5, 0], "armL": [5, -3, 0], "ease": "out" },
+        { "at": 0.082, "gun": [0.010, 0.026, 0.095, 18, 3, 8], "armR": [13, 9, 0], "armL": [12, -7, 0] },
+        { "at": 0.245, "gun": [-0.002, -0.005, 0.002, -1.8, -0.4, -1.5], "armR": [-2, -1, 0], "armL": [-2.5, 1, 0] },
+        { "at": 0.345, "gun": [0, 0.001, 0.003, 0.4, 0, 0.3] },
+        { "at": 0.382, "gun": [0, 0, 0.004, 0.4, 0, -1] },
+        { "at": 0.5, "gun": [-0.012, -0.006, 0.020, -2.2, 1.8, -11], "armL": [11, -7, 0], "armR": [2, 1, 0], "pump": 0.1, "ease": "out", "show": ["spent"] },
+        { "at": 0.60, "gun": [-0.012, -0.008, 0.030, -2.8, 1.8, -12], "armL": [13, -8, 0], "armR": [4, 2, 0], "pump": 0.1, "spent": [0.030, 0.028, 0.012, 15, 25, 40], "ease": "linear", "show": ["spent"] },
+        { "at": 0.69, "gun": [-0.011, -0.006, 0.022, -2, 1.7, -11], "armL": [11, -7, 0], "pump": 0.1, "spent": [0.135, 0.085, 0.050, 80, 120, 170], "ease": "linear", "show": ["spent"] },
+        { "at": 0.76, "gun": [-0.010, -0.005, 0.020, -1.5, 1.5, -10], "armL": [10, -6, 0], "pump": 0.1, "spent": [0.235, 0.065, 0.075, 150, 190, 280], "ease": "in", "show": ["spent"] },
+        { "at": 0.845, "gun": [0, 0, 0.002, 0, 0.3, -2], "spent": [0.34, -0.03, 0.10, 210, 250, 360], "ease": "out" },
+        { "at": 0.885, "gun": [0.002, 0.002, -0.016, 1.6, -0.2, 2], "armL": [-3, 2, 0], "armR": [-2, 0, 0] },
+        { "at": 1 }
+      ]
+    },
+    "loadStart": {
+      "seconds": 0.4,
+      "keys": [
+        { "at": 0 },
+        { "at": 0.55, "gun": [-0.045, 0.030, -0.050, 13, 9, -42], "hand": [-0.040, -0.080, 0.110, 25, 0, 0] },
+        { "at": 1, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.090, -0.230, 0.200, 40, 10, 10] }
+      ]
+    },
+    "loadShell": {
+      "seconds": 0.65,
+      "keys": [
+        { "at": 0, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.090, -0.230, 0.200, 40, 10, 10], "show": ["shell"] },
+        { "at": 0.42, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.018, -0.055, 0.268, 45, 0, -20], "show": ["shell"] },
+        { "at": 0.60, "gun": [-0.050, 0.043, -0.063, 15.5, 10, -47], "hand": [-0.006, -0.027, 0.262, 45, 0, -15], "shell": [0, 0.012, -0.012], "show": ["shell"] },
+        { "at": 0.72, "gun": [-0.050, 0.040, -0.065, 13.5, 10, -48], "hand": [-0.012, -0.035, 0.235, 45, 0, -15], "shell": [0, 0.026, -0.040] },
+        { "at": 1, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.090, -0.230, 0.200, 40, 10, 10] }
+      ]
+    },
+    "loadEnd": {
+      "seconds": 0.4,
+      "keys": [
+        { "at": 0, "gun": [-0.050, 0.040, -0.065, 14, 10, -48], "hand": [-0.090, -0.230, 0.200, 40, 10, 10] },
+        { "at": 0.5, "gun": [-0.028, 0.020, -0.030, 7, 5, -24], "hand": [-0.040, -0.080, 0.075, 25, 0, 0] },
+        { "at": 0.85, "gun": [0.001, -0.002, -0.004, -0.5, -0.4, 1.5] },
+        { "at": 1 }
+      ]
+    }
+  }
+}

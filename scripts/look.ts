@@ -1,6 +1,12 @@
 // Counts the drawing work at named spots, and takes their pictures if asked to:
 //   npm run look -- pump-room pump-valve lit
 //   npm run look -- pump-room dark pictures
+// Words for the address can follow, and go with every look: weapon puts the
+// shotgun out, weapon=fire:0.5 holds it at one moment, pose=Fall stands the dead
+// side by side in that movement (seen from pose-row), and far gives them the
+// light body:
+//   npm run look -- control-room lit dark weapon=fire:0.04 pictures
+//   npm run look -- pose-row zombies pose=Hit far pictures
 // Without spots it does them all, and without looks only the lit one. The station
 // is loaded once for each look, and the player is moved from spot to spot.
 import { mkdirSync } from 'node:fs';
@@ -102,6 +108,11 @@ const SPOTS: Record<string, string> = {
   'strip-north': '22,-10,0,180',
   'strip-south': '22,40,0,0',
   'fuel-piles': '-4,24.5,0,90,-10',
+  // Side on to the row that ?pose stands up.
+  'pose-row': '14.4,24,0,90,-20',
+  // As near a wall and a shut door as the player can stand.
+  'wall-close': '0.4,19,0,90,0',
+  'door-close': '46.6,15,0,90,0',
 };
 const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
@@ -121,6 +132,11 @@ const WATCH = 7;
 
 const asked = new Set(process.argv.slice(2));
 const pictures = asked.delete('pictures');
+// What goes on to the address as it is.
+const extra = [...asked].filter((word) => /^(weapon|pose|far)($|=)/.test(word));
+for (const word of extra) asked.delete(word);
+const added = extra.map((word) => `&${word}`).join('');
+const named = extra.map((word) => `-${word.replace(/[=:.]/g, '-')}`).join('');
 const unknown = [...asked].filter((word) => !(word in SPOTS) && !(word in LOOKS));
 if (unknown.length > 0) {
   console.error(`No spot or look is called ${unknown.join(' or ')}.\nSpots: ${Object.keys(SPOTS).join(', ')}\nLooks: ${Object.keys(LOOKS).join(', ')}`);
@@ -246,7 +262,7 @@ async function go({ look, spots: stops }: Round): Promise<void> {
     Object.assign(window, { hold });
   });
   // A lit, running plant, as a session starts cold and dark. Nothing breaks down in it.
-  await page.goto(`${url}?calm&sharp&running&at=${SPOTS[at]}${LOOKS[look]}`);
+  await page.goto(`${url}?calm&sharp&running&at=${SPOTS[at]}${LOOKS[look]}${added}`);
   await page.addStyleTag({ content: '#fps { visibility: hidden; }' });
   await page.waitForFunction(() => (window as unknown as Partial<Game>).deadLoad?.().station === 'ready', undefined, { timeout: 60000 });
   if (steamy(at)) {
@@ -267,7 +283,7 @@ async function go({ look, spots: stops }: Round): Promise<void> {
       await page.setViewportSize(FULL);
       await drawn(page, 3);
       await page.evaluate(() => (window as unknown as Game).hold(true));
-      await page.screenshot({ path: `shots/look-${at}-${look}.png` });
+      await page.screenshot({ path: `shots/look-${at}-${look}${named}.png` });
       await page.evaluate(() => (window as unknown as Game).hold(false));
       await page.setViewportSize(SMALL);
     }
