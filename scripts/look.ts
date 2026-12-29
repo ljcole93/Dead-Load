@@ -42,6 +42,7 @@ const SPOTS: Record<string, string> = {
   'gauge-a': '24.6,10.3,0,-44,-12',
   'gauge-a-end': '23.9,8.7,0,-90,-12',
   'gauge-b': '24.6,10,0,-137,-12',
+  'gauge-b-end': '23.9,11.7,0,-90,-18',
   'pump-standby': '24.2,10.2,0,-139,-10',
   'pump-wheel': '17.9,11.4,0,90,-12',
   'pump-deaerator': '18.6,9.4,4,-84,22',
@@ -95,6 +96,7 @@ const SPOTS: Record<string, string> = {
   'cabinet-air': '5.45,26.6,0,180,-8',
   'cabinet-switchgear': '19.6,19.5,0,90,-6',
   // An arm's length off and looking straight ahead, to see that no panel hides what is worked there.
+  'drive-door': '8.05,2,0,0,-22',
   'arm-cabinet': '26.65,12.8,0,180,0',
   'arm-breaker': '17.8,21.5,0,90,0',
   'strip-north': '22,-10,0,180',
@@ -103,7 +105,7 @@ const SPOTS: Record<string, string> = {
 };
 const steamy = (spot: string) => spot.startsWith('steam-');
 // No zombies can be seen from these.
-const EMPTY = /^(control|safe|pump|gauge|arm|electrical|turbine|steam|gate|strip)-/;
+const EMPTY = /^(control|safe|pump|gauge|arm|drive|electrical|turbine|steam|gate|strip)-/;
 // In the last two the station has no power, and in the very last its batteries are flat too.
 const LOOKS: Record<string, string> = { lit: '', zombies: '&zombies', crowd: '&crowd', dark: '&dark', flat: '&dark=0' };
 const LIMITS = { calls: 100, triangles: 100_000 };
