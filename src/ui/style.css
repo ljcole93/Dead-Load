@@ -564,7 +564,11 @@ body {
 .boiler .setting {
   grid-template: 1fr 4px / 1fr;
   justify-items: center;
-  padding: 2px 8px 6px;
+  padding: 2px 4px 6px;
+}
+
+.boiler .setting .value {
+  white-space: nowrap;
 }
 
 .boiler .setting .bar {
@@ -705,7 +709,7 @@ body {
 .gauge {
   display: flex;
   flex-direction: column;
-  padding: 1px 8px 3px;
+  padding: 1px 5px 3px;
 }
 
 .gauge .label {
@@ -817,6 +821,10 @@ body.atBoard #testPlant {
 
   .gauge {
     padding: 1px 4px 3px;
+  }
+
+  .boiler .setting .value {
+    font-size: 1.0625rem;
   }
 
   /* Room for "Feedwater" and "150%" side by side. */
