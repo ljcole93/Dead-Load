@@ -60,30 +60,36 @@ export function createSliders(): Settings {
   return settings;
 }
 
-export interface ZombieSwitches {
-  readonly zombies: boolean;
-  readonly crowd: boolean;
+export interface DeadSwitches {
+  /** How many of the dead there are. */
+  readonly count: number;
+  /** Whether they all know where the player is. */
+  readonly hunting: boolean;
 }
 
-/** The test menu's switches for the zombies standing about. */
-export function createZombieSwitches(zombies: boolean, crowd: boolean): ZombieSwitches {
-  const dead = find<HTMLInputElement>('zombies');
-  const many = find<HTMLInputElement>('crowd');
-  dead.checked = zombies || crowd;
-  many.checked = crowd;
-  // A crowd is zombies too.
-  dead.addEventListener('change', () => {
-    if (!dead.checked) many.checked = false;
-  });
-  many.addEventListener('change', () => {
-    if (many.checked) dead.checked = true;
-  });
+/** The test menu's slider and switch for the dead. */
+export function createDeadSwitches(count: number, hunting: boolean, most: number): DeadSwitches {
+  const slider = find<HTMLInputElement>('dead');
+  const output = find('deadValue');
+  const hunt = find<HTMLInputElement>('hunting');
+  slider.max = String(most);
+  slider.value = String(count);
+  hunt.checked = hunting;
+  let chosen = 0;
+  const read = (): void => {
+    chosen = Number(slider.value);
+    output.textContent = String(chosen);
+  };
+  // Only when the thumb lifts, so that dragging along it brings no crowd in and out.
+  slider.addEventListener('change', read);
+  slider.addEventListener('input', () => (output.textContent = slider.value));
+  read();
   return {
-    get zombies() {
-      return dead.checked;
+    get count() {
+      return chosen;
     },
-    get crowd() {
-      return many.checked;
+    get hunting() {
+      return hunt.checked;
     },
   };
 }

@@ -34,6 +34,7 @@ import { casts } from './shadows.ts';
 import { SKY } from './shapes.ts';
 import type { StationScene } from './station-scene.ts';
 import type { Walker } from './walker.ts';
+import type { Shown } from './zombies.ts';
 
 // How far the valve's wheel turns before its shadow is worked out again.
 const WHEEL_SHADOW = Math.PI / 60;
@@ -56,8 +57,8 @@ export interface Moving {
 
 export interface View {
   draw(walker: Walker, fieldOfView: number, doors: readonly Door[], moving: Moving, seconds: number): void;
-  /** Stands the zombies about, or takes them away. crowd is true to bring twenty of them instead of a few. */
-  show(zombies: boolean, crowd: boolean): void;
+  /** Takes where the dead are, and which fence sections are down for them to get in by. */
+  dead(now: readonly Shown[], gaps: readonly number[]): void;
   /** Whether the station has loaded. Until it has, or if it can't, there is nothing to see. */
   state(): 'loading' | 'ready' | 'failed';
   /** Sets how brightly the lamps burn. */
@@ -124,7 +125,6 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
 
   let built: StationScene | undefined;
   let state: 'loading' | 'ready' | 'failed' = 'loading';
-  let shown = '';
   let lamps: Burning = { station: 1, emergency: 0 };
   let stirred = false;
   /** How far round the wheel was when its shadow was last worked out. */
@@ -142,11 +142,11 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
   async function prepare(made: StationScene): Promise<void> {
     const parts = [...made.parts, ...leaves.filter((leaf) => leaf !== undefined)];
     // The lamps must be on for this, as they decide how everything is lit.
-    made.show(true, true, true);
+    made.show(true);
     // Where the browser can, this happens alongside the game instead of stopping it.
     const alongside = renderer.extensions.has('KHR_parallel_shader_compile');
     const ready = parts.map((part) => (alongside ? renderer.compileAsync(part, eye, scene) : renderer.compile(part, eye, scene)));
-    made.show(false, false, false);
+    made.show(false);
     await Promise.all(ready);
     const textures = new Set<Texture>();
     for (const part of parts) {
@@ -207,13 +207,10 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       renderer.toneMappingExposure = brightness;
       fog.far = fogFar;
     },
-    show(zombies, crowd) {
-      const wanted = `${zombies} ${crowd}`;
-      if (!built || wanted === shown) return;
-      shown = wanted;
-      stirred = true;
+    dead(now, gaps) {
+      if (!built) return;
       state = 'ready';
-      built.show(true, zombies, crowd);
+      built.dead(now, gaps);
     },
     state: () => state,
     burn(burning) {
@@ -229,6 +226,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       if (arrived) {
         rehearse();
         [built, arrived] = [arrived, undefined];
+        built.show(true);
       }
       // Anticlockwise to open, as seen from in front.
       const turn = (open: number) => open * jobs.wheelTurns * Math.PI * 2;

@@ -130,7 +130,7 @@ may change `src/data/map.json`.
 - **Done when:** every movement blends into walking without a jump, and a crowd of
   20 still fits the drawing limits.
 
-### 4. The dead in the game
+### 4. The dead in the game (done)
 - Siege. Check: phone.
 - They come in from outside and move as `src/combat` says. The ones that only stood
   about are gone. They can't hurt the player yet, and the test menu sets how many.
@@ -166,6 +166,10 @@ part 2.
 ### 8. The fence and the doors
 - Siege. Check: tests alone.
 - How strong each one is, what wears it down, and what putting it back takes.
+- Take out the two sections that task 4 leaves down while the test menu has the
+  dead on, so that they could get in before the fence could be broken: `gaps` in
+  src/data/combat.json, and what reads it (src/combat/horde.ts, and the lying
+  flat in src/world/station-scene.ts).
 - **Done when:** behaviors 49 and 50 pass.
 
 ### 9. The fence and the doors in the game
