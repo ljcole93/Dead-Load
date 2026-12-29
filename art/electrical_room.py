@@ -793,13 +793,14 @@ def distribution_board(name, tag):
     wide, tall = door.size('breakers')
     with door.item('breakers'):
         m.box((x - wide / 2, y - tall / 2, face), (x + wide / 2, y + tall / 2, face + 0.004), DARK, skip='north')
-        for i in range(8):
-            foot = y - 0.275 + i * 0.07
+        # Ten breakers, as many as the lines on the card beside it.
+        for i in range(5):
+            foot = y - 0.272 + i * 0.11
             for s in (-1, 1):
                 lo, hi = sorted((s * 0.03, s * 0.2))
-                m.flat(((lo + hi) / 2, foot + 0.026, face + 0.006), SOUTH, hi - lo, 0.052, CABLE)
+                m.flat(((lo + hi) / 2, foot + 0.045, face + 0.006), SOUTH, hi - lo, 0.09, CABLE)
                 toggle = s * (0.085 if (i * 7 + s) % 5 else 0.06)
-                m.box((toggle - 0.014, foot + 0.014, face + 0.006), (toggle + 0.014, foot + 0.038, face + 0.025), PALE, skip='north')
+                m.box((toggle - 0.014, foot + 0.031, face + 0.006), (toggle + 0.014, foot + 0.059, face + 0.025), PALE, skip='north')
     word(door, 'name', f'Lighting panel {tag}|208Y/120 V|Fed from T3')
     x, y, _ = door.at('latch')
     wide, tall = door.size('latch')

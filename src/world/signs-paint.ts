@@ -140,7 +140,7 @@ const PICTURES: Record<string, (pen: Pen, back: string) => void> = {
     pen.lineTo(-84, 70);
     pen.closePath();
     pen.stroke();
-    fill(pen, [8, -40], [-24, 18], [-2, 14], [-12, 58], [24, -4], [2, 0]);
+    fill(pen, [-5, -28], [10, -28], [1, 4], [19, 0], [-11, 52], [-4, 16], [-21, 20]);
   },
   // A lit match lying across, its flame standing up from the head, ringed and struck through.
   match(pen) {
@@ -180,7 +180,7 @@ const PICTURES: Record<string, (pen: Pen, back: string) => void> = {
     pen.lineTo(-92, 74);
     pen.closePath();
     pen.stroke();
-    fill(pen, [12, -52], [-32, 20], [-6, 14], [-24, 64], [34, -10], [6, -4], [28, -52]);
+    fill(pen, [-5, -28], [10, -28], [1, 4], [19, 0], [-11, 52], [-4, 16], [-21, 20]);
   },
   // A burst between a part and a person leaning away from it.
   arc(pen) {
@@ -188,10 +188,10 @@ const PICTURES: Record<string, (pen: Pen, back: string) => void> = {
     const reach = [58, 24, 46, 20, 66, 26, 50, 22, 60, 24, 44, 20, 62, 26];
     reach.forEach((r, i) => {
       const a = (i / reach.length) * Math.PI * 2;
-      burst.push([34 + Math.cos(a) * r, -8 + Math.sin(a) * r]);
+      burst.push([28 + Math.cos(a) * r, -8 + Math.sin(a) * r]);
     });
     fill(pen, ...burst);
-    pen.fillRect(86, -80, 12, 160);
+    pen.fillRect(93, -80, 11, 160);
     dot(pen, -62, -46, 18);
     pen.lineCap = 'round';
     line(pen, 24, [-64, -14], [-48, 28]);
@@ -228,7 +228,7 @@ const PICTURES: Record<string, (pen: Pen, back: string) => void> = {
     pen.stroke();
     pen.fillRect(-14, -8, 28, 36);
     pen.restore();
-    for (const [x, y, r] of [[-4, -22, 8], [4, 6, 10], [38, -10, 7]] as const) drop(pen, x, y, r);
+    for (const [x, y, r] of [[-2, -10, 8], [10, 8, 9], [38, -10, 7]] as const) drop(pen, x, y, r);
     // The hand, palm down, fingers to the left.
     pen.beginPath();
     pen.roundRect(-30, 34, 80, 40, 12);
@@ -329,7 +329,7 @@ export function paintSign(pen: Pen, name: string, [left, top, wide, tall]: Cell)
       write(pen, `${i + 1}`, 44, y, 28, 20);
       pen.textAlign = 'left';
       write(pen, word, 54, y, wide - 70, 21);
-      pen.fillRect(16, y + pitch / 2 - 1, wide - 32, 1);
+      if (i < words.length - 1) pen.fillRect(16, y + pitch / 2 - 1, wide - 32, 1);
     });
   } else if (shape === 'square') {
     drawPicture(108, 0.9);
@@ -339,9 +339,9 @@ export function paintSign(pen: Pen, name: string, [left, top, wide, tall]: Cell)
     if (signal) {
       const [band, letters] = SIGNALS[signal]!;
       pen.fillStyle = band;
-      pen.fillRect(12, 12, wide - 24, 62);
+      pen.fillRect(17, 17, wide - 34, 58);
       pen.fillStyle = letters;
-      write(pen, signal, wide / 2, 45, wide - 44, 46);
+      write(pen, signal, wide / 2, 48, wide - 48, 44);
     }
     // The words stand at the foot, and the picture has what is left above them.
     const size = words.length > 1 ? 29 : 33;
@@ -349,7 +349,7 @@ export function paintSign(pen: Pen, name: string, [left, top, wide, tall]: Cell)
     const head = foot - words.length * size;
     pen.fillStyle = ink;
     words.forEach((word, i) => write(pen, word, wide / 2, head + (i + 0.5) * size, wide - 30, size));
-    const from = signal ? 80 : 18;
+    const from = signal ? 82 : 18;
     drawPicture((from + head) / 2, Math.min(0.92, (head - from - 8) / 180));
   }
   pen.restore();
