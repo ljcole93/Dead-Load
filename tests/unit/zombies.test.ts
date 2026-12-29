@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import combat from '../../src/data/combat.json' with { type: 'json' };
 import dead from '../../src/data/zombies.json' with { type: 'json' };
-import { inTheWay } from '../../src/world/collision.ts';
+import { createDead, createSiege } from '../../src/combat/dead.ts';
+import { buildGrid } from '../../src/combat/grid.ts';
+import { GAPS, MOST, barriersFor, gather, inTheDoorway, inWalls, withCount } from '../../src/combat/horde.ts';
+import { SHUT } from '../../src/world/doors.ts';
+import { fenceSections } from '../../src/world/fence-sections.ts';
 import { STATION } from '../../src/world/layout.ts';
-import { nearest } from '../../src/world/nearest.ts';
-import { HALLS, within } from '../../src/world/rooms.ts';
+import { DISTANT, FULL, LIGHT, NONE, type Tier, pick } from '../../src/world/detail.ts';
 
 interface Gltf {
   nodes: { name: string }[];
@@ -21,40 +25,51 @@ function read(file: string): Gltf {
 }
 
 const weighs = (file: string) => readFileSync(new URL(`../../src/assets/${file}`, import.meta.url)).length;
-const all = [...dead.few, ...dead.crowd];
 const triangles = (file: string) => {
   const { meshes, accessors } = read(file);
   return accessors[meshes[0]!.primitives[0]!.indices]!.count / 3;
 };
 
-test('the zombies stand clear of everything and have the animations they play', () => {
-  const can = read('zombie.glb').animations?.map((a) => a.name);
-  for (const z of all) {
-    const where = `${z.look} at ${z.x}, ${z.z}`;
-    const [x, south] = [z.x * STATION.CELL, z.z * STATION.CELL];
-    expect(within(HALLS.boiler, x, z.height + 0.1, south), where).toBe(true);
-    const near = STATION.SOLIDS.filter((s) => {
-      const away = Math.hypot(Math.max(0, s.minX - x, x - s.maxX), Math.max(0, s.minZ - south, south - s.maxZ));
-      return away < 0.3 && inTheWay(s, x, south, z.height);
-    });
-    expect(near, where).toEqual([]);
-    const moves = z.habits.map((h) => h.moves);
-    expect(new Set(moves).size, where).toBe(moves.length);
-    for (const move of moves) expect(can, where).toContain(move);
+const siege = createSiege(buildGrid());
+const doorsShut = STATION.DOORS.map(() => SHUT);
+
+test('as many come as are asked for, from outside the fence, none inside another or anything else', () => {
+  expect(MOST).toBe(20);
+  expect(dead.bodies.length).toBe(MOST);
+  const all = withCount(siege, createDead(1), 25);
+  expect(all.walkers.length).toBe(MOST);
+  const { BOUNDS } = STATION;
+  for (const [i, a] of all.walkers.entries()) {
+    expect(a.id).toBe(i);
+    expect(a.x < BOUNDS.minX - 0.3 || a.x > BOUNDS.maxX + 0.3, `${a.x}, ${a.z}`).toBe(true);
+    for (const b of all.walkers.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2 * combat.way.radius);
   }
+  expect(Math.max(...inWalls(siege, all, barriersFor(siege, doorsShut)))).toBeLessThan(1e-6);
+  expect(withCount(siege, all, 3).walkers).toEqual(all.walkers.slice(0, 3));
 });
 
-test('a few stand about, and the crowd makes them twenty, none inside another', () => {
-  expect(dead.few.length).toBe(4);
-  expect(all.length).toBe(20);
-  for (const [i, a] of all.entries()) {
-    for (const b of all.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z) * STATION.CELL, `${a.x}, ${a.z} and ${b.x}, ${b.z}`).toBeGreaterThan(0.9);
-  }
+test('the sections that are down are one on each side, and the rest of the fence stands', () => {
+  const { sections } = fenceSections();
+  const down = barriersFor(siege, doorsShut).sections.flatMap((up, i) => (up ? [] : [sections[i]!.x]));
+  expect(down.length).toBe(GAPS.length);
+  expect(down.sort((a, b) => a - b)).toEqual([STATION.BOUNDS.minX, STATION.BOUNDS.maxX]);
 });
 
-test('no two of the few look alike or do the same thing', () => {
-  expect(new Set(dead.few.map((z) => z.look)).size).toBe(dead.few.length);
-  expect(new Set(dead.few.map((z) => z.habits[0]!.moves)).size).toBe(dead.few.length);
+test('a door is in their way until it is all the way open, and can not be shut on one', () => {
+  expect(barriersFor(siege, [{ open: true, amount: 0.9 }, { open: true, amount: 1 }, { open: false, amount: 1 }]).doors).toEqual([true, false, true]);
+  const door = STATION.DOORS[1]!;
+  const one = withCount(siege, createDead(1), 1);
+  const standing = { ...one.walkers[0]!, x: (door.minX + door.maxX) / 2, y: door.bottom, z: (door.minZ + door.maxZ) / 2 };
+  expect(inTheDoorway([standing], door)).toBe(true);
+  expect(inTheDoorway([{ ...standing, doing: 'down' }], door)).toBe(false);
+  expect(inTheDoorway(one.walkers, door)).toBe(false);
+});
+
+test('for counting the cost they can all be stood in one view, none inside anything', () => {
+  const eye = { x: 43.5, y: 0, z: 4.6 };
+  const all = gather(siege, withCount(siege, createDead(1), MOST), eye, (145 * Math.PI) / 180, barriersFor(siege, doorsShut));
+  expect(all.walkers.every((w) => Math.hypot(w.x - eye.x, w.z - eye.z) < 26)).toBe(true);
+  expect(Math.max(...inWalls(siege, all, barriersFor(siege, doorsShut)))).toBeLessThan(1e-6);
 });
 
 test('the zombies share one body, light enough for a crowd', () => {
@@ -65,7 +80,7 @@ test('the zombies share one body, light enough for a crowd', () => {
   expect(accessors[body!.attributes.POSITION]!.count).toBeLessThanOrEqual(1735);
   expect(skins![0]!.joints.length).toBeLessThanOrEqual(20);
   expect(weighs('models/zombie.glb')).toBeLessThanOrEqual(175_000);
-  for (const { look } of all) expect(weighs(`textures/zombie-${look}.webp`) + weighs(`textures/zombie-${look}-bumps.webp`), look).toBeLessThanOrEqual(110_000);
+  for (const { look } of dead.bodies) expect(weighs(`textures/zombie-${look}.webp`) + weighs(`textures/zombie-${look}-bumps.webp`), look).toBeLessThanOrEqual(110_000);
 });
 
 test('the far body is much lighter and fits the same bones', () => {
@@ -77,15 +92,28 @@ test('the far body is much lighter and fits the same bones', () => {
   expect(weighs('models/zombie-far.glb')).toBeLessThanOrEqual(35_000);
 });
 
-test('a whole crowd in full view stays within the triangle budget', () => {
-  // The bodies alone, with a full body and a shadow on each of three lamps for the nearest.
-  const cost = dead.full.count * triangles('zombie.glb') + (all.length - dead.full.count) * triangles('zombie-far.glb') + dead.shadows.count * 3 * triangles('zombie-far.glb');
-  expect(cost).toBeLessThanOrEqual(26_000);
+// The distant body is made in code: ten boxes.
+const cost = [0, 120, triangles('zombie-far.glb'), triangles('zombie.glb')] as const;
+const rules = { cost, ...dead.detail };
+const spent = (tiers: readonly Tier[]) => tiers.reduce<number>((sum, t) => sum + cost[t], 0);
+
+test('all that can be seen are drawn, the nearest best, within the triangles allowed', () => {
+  const none: Tier[] = Array(20).fill(NONE);
+  // All twenty close by, which is the most there can be to draw.
+  const away = Array.from({ length: 20 }, (_, i) => 2 + i * 0.3);
+  for (const { triangles: allowed, full } of [dead.detail.roomy, dead.detail.tight]) {
+    const tiers = pick(away, none, { triangles: allowed, full }, rules);
+    expect(tiers.every((t) => t !== NONE)).toBe(true);
+    expect(tiers.filter((t) => t === FULL).length).toBe(Math.min(full, Math.floor((allowed - 20 * cost[DISTANT]) / (cost[FULL] - cost[DISTANT]))));
+    expect(spent(tiers)).toBeLessThanOrEqual(allowed);
+    // Nearer is never drawn worse than further.
+    for (let i = 1; i < tiers.length; i++) expect(tiers[i]!).toBeLessThanOrEqual(tiers[i - 1]!);
+  }
+  expect(pick([Infinity, 30, 12, 3], none.slice(0, 4), dead.detail.roomy, rules)).toEqual([NONE, DISTANT, LIGHT, FULL]);
 });
 
-test('only the nearest few are picked, and one already picked holds its place', () => {
-  expect(nearest([5, 1, 9, 2], [false, false, false, false], 2, 8, 0.5)).toEqual([false, true, false, true]);
-  expect(nearest([9, 1], [false, false], 2, 8, 0.5)).toEqual([false, true]);
-  expect(nearest([3, 3.2], [false, true], 1, 8, 0.5)).toEqual([false, true]);
-  expect(nearest([Infinity], [true], 1, 8, 0.5)).toEqual([false]);
+test('one that has a better body keeps it against one that is hardly nearer', () => {
+  const one = { triangles: cost[FULL] + cost[DISTANT], full: 1 };
+  expect(pick([3, 3.2], [DISTANT, FULL], one, rules)).toEqual([DISTANT, FULL]);
+  expect(pick([3, 4.2], [DISTANT, FULL], one, rules)).toEqual([FULL, DISTANT]);
 });

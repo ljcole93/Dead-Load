@@ -50,5 +50,13 @@
     "samePlace": 3,
     "margin": 3,
     "arriveMetres": 2
+  },
+  "horde": {
+    "about": "The dead that the test menu brings. They start outside the fence at these places, half at each, in two files going back from the fence (out is which way, along x). Until the fence can be broken, these two sections are down while any of them are about. toward is where they face.",
+    "most": 20,
+    "gaps": [67, 86],
+    "from": [{ "x": -18, "z": 10.5, "out": -1 }, { "x": 74, "z": 11.6, "out": 1 }],
+    "apart": 1.2,
+    "toward": { "x": 28, "z": 15 }
   }
 }

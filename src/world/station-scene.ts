@@ -28,13 +28,15 @@ import { createSteam } from './steam.ts';
 import type { Readings } from '../sim/plant.ts';
 import type { Walker } from './walker.ts';
 import { buildYards } from './yards.ts';
-import { buildZombies } from './zombies.ts';
+import { type Shown, buildZombies } from './zombies.ts';
 
 export interface StationScene {
   /** Everything it draws, apart from the doors. */
   parts: Object3D[];
-  /** on is false to keep it all hidden, as while it is made ready. crowd is true to bring twenty of the dead instead of a few. */
-  show(on: boolean, zombies: boolean, crowd: boolean): void;
+  /** on is false to keep it all hidden, as while it is made ready. */
+  show(on: boolean): void;
+  /** Takes where the dead are. gaps are the fence sections down, which lie flat while there are any of them. */
+  dead(now: readonly Shown[], gaps: readonly number[]): void;
   /** stirred is true while something that casts a shadow, such as a door, is moving. */
   update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
   /** Turns the wheels of the hand valve and the steam isolation valve to these angles. */
@@ -56,6 +58,9 @@ export interface StationScene {
   /** Sets how brightly the lamps burn. */
   burn(lamps: Burning): void;
 }
+
+/** How far a fence section that is down has tipped over, in radians. */
+const FLAT = 1.52;
 
 /** A plain lit room, blurred, for shiny surfaces to reflect. Made once, on the phone. */
 function surroundings(renderer: WebGLRenderer) {
@@ -88,7 +93,7 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
   const yards = await buildYards(kit, lamps);
   const rooms = Object.entries({ control, ...halls }) as [Place, { group: Object3D }][];
   const query = new URLSearchParams(location.search);
-  const dead = await buildZombies(lamps, boiler.room, query);
+  const dead = await buildZombies(lamps, around, query);
   // Only what asks for the weapon loads any of it.
   const asked = query.get('weapon');
   const weapon = asked === null ? undefined : await (await import('./weapon.ts')).buildWeapon(lamps, around, asked);
@@ -111,7 +116,9 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
       .map((part) => cellsOf(part, name)),
   }));
   let shut: readonly Door[] = [];
-  let walking = false;
+  let recast = false;
+  let passed = 0;
+  let down: readonly number[] = [];
   let seen: ReadonlySet<Place> = new Set();
   /** What is in sight without looking through the control room's windows. */
   let near: ReadonlySet<Place> = new Set();
@@ -119,23 +126,26 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
   const eye = { x: 0, y: 0, z: 0 };
   return {
     parts: [...parts, dead.group, steam.group, signs.group, ...(weapon?.meshes ?? [])],
-    show(on, zombies, crowd) {
-      dead.crowd(crowd);
-      for (const group of [lamps.group, ...parts, steam.group, signs.group]) group.visible = on;
-      walking = on && zombies;
-      dead.group.visible = walking;
+    show(on) {
+      for (const group of [lamps.group, ...parts, dead.group, steam.group, signs.group]) group.visible = on;
+    },
+    dead(now, gaps) {
+      dead.show(now);
+      const wanted = now.length > 0 ? gaps : [];
+      if (wanted.join() === down.join()) return;
+      for (const section of down) yards.stand(section, 0);
+      for (const section of wanted) yards.stand(section, FLAT);
+      down = [...wanted];
     },
     update(walker, seconds, doors, stirred) {
       shut = doors;
       seen = inSight(walker, doors);
       near = inSight(walker, doors, false);
       Object.assign(eye, { x: walker.x, y: walker.y + player.eyeHeight, z: walker.z });
-      const recast = walking && dead.move(seconds, walker);
+      passed = seconds;
       steam.update(seconds, seen);
       signs.update(seconds, seen, eye);
-      const among = lamps.serving(boiler.room);
-      dead.shade(among);
-      lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, walking && among ? dead.spots : [], stirred || recast);
+      lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, dead.spots, stirred || recast);
       weapon?.update(walker, seconds);
     },
     turnWheels(feedwater, isolation) {
@@ -159,7 +169,8 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
     trim(view) {
       const glass = windows.some(({ hole, box }) => view.intersectsBox(box) && !deckHides(eye, hole));
       for (const [name, { group }] of rooms) group.visible = near.has(name) || (seen.has(name) && glass);
-      dead.group.visible = walking && boiler.group.visible;
+      // The next picture's shadows are worked out again if a different set now casts them.
+      recast = dead.draw(passed, eye, view, seen);
       for (const { name, box, parts } of sorted) {
         const inside = within(box, eye.x, eye.y, eye.z, IN_WALL);
         if (!(name === 'control' ? control : halls[name as keyof typeof halls]).group.visible) continue;
