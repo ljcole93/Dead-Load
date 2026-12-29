@@ -1,4 +1,4 @@
-# The new hands, before anything moves
+# The new hands
 
 Degrees. A finger is knuckle, middle, end, to the side (towards the little
 finger); 0 is straight and more is towards the palm. The thumb is across the
@@ -21,6 +21,9 @@ Each pose's sheet has clay above and painted below: palm, back, thumb's side,
 player's eyes. around-*.jpg is a grip on the gun from below, left, right,
 behind, above and ahead (hand in skin colour).
 
-## Not right yet
+## Moving
 
-- The movements are the old ones run on the new hand, and are not judged yet.
+clips/eyes.mp4 is a raise, a shot with its pump and a load of three shells, from
+the player's eyes; clips/close.mp4 is the same from beside the left arm (the
+open ends of the upper sleeves are behind the player and never seen in the
+game). The -quarter ones are at a quarter of the speed.
