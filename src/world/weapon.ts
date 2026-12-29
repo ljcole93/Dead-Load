@@ -29,7 +29,7 @@ import data from '../data/weapon.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Lamps } from './lamps.ts';
 import type { Walker } from './walker.ts';
-import { elbow, playing, shoulder } from './weapon-motion.ts';
+import { type Motion, elbow, playing, shoulder } from './weapon-motion.ts';
 import { buildShot, lightAt } from './weapon-shot.ts';
 
 export interface Weapon {
@@ -41,9 +41,11 @@ export interface Weapon {
    * Only the view takes it: the aim never does.
    */
   update(walker: Walker, seconds: number): { pitch: number; yaw: number; roll: number };
-  /** Fires, or only works the pump, as of the next picture. */
-  fire(): void;
-  pump(): void;
+  /** Fires, works the pump, keeps still for a moment, and tells of moments: see Motion. */
+  fire: Motion['fire'];
+  pump: Motion['pump'];
+  hold: Motion['hold'];
+  listen: Motion['listen'];
 }
 
 const RADIANS = Math.PI / 180;
@@ -159,6 +161,8 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
     light,
     fire: motion.fire,
     pump: motion.pump,
+    hold: motion.hold,
+    listen: motion.listen,
     update(walker, seconds) {
       const now = motion.advance(seconds, walker);
       bones.gun.position.copy(now.gun);

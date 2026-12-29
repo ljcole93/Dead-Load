@@ -139,24 +139,30 @@ export function buildShot(upClose: (shader: WebGLProgramParametersWithUniforms) 
       const t = age!;
       const next = chances(shot);
       const flash = flashAt(t);
-      // Longer than wide, along the barrel: a white heart, then dull orange tongues.
+      // Longer than wide: a white heart, then dull orange tongues. The barrel is
+      // seen nearly end on, where a flame laid along it in depth would swing
+      // wildly with the least unevenness. So it is laid flat to the eyes, straight
+      // on from the barrel as the barrel is seen.
+      middle.copy(muzzle).addScaledVector(along, -0.4);
+      const onward = Math.atan2(muzzle.y / -muzzle.z - middle.y / -middle.z, muzzle.x / -muzzle.z - middle.x / -middle.z);
       const grown = 1 + SHOT.darkGrowth * dark;
       for (let i = 0; i < SHEETS - 1; i++) {
-        const reach = grown * SHOT.flashLength * (0.65 + next() * 0.7) * [0.28, 1, 0.7, 0.55][i]!;
-        const broad = grown * SHOT.flashWidth * (0.7 + next() * 0.6) * [0.55, 1, 0.6, 0.5][i]!;
-        // The tongues splay a little off the line of the barrel.
-        long.set(along.x + (next() - 0.5) * 0.5 * (i > 1 ? 1 : 0.15), along.y + (next() - 0.5) * 0.5 * (i > 1 ? 1 : 0.15), along.z).normalize();
-        middle.copy(muzzle).addScaledVector(long, reach * 0.3);
-        wide.crossVectors(long, middle).normalize().multiplyScalar(broad / 2);
+        const reach = grown * SHOT.flashLength * (0.75 + next() * 0.5) * [0.45, 1, 0.75, 0.6][i]!;
+        const broad = grown * SHOT.flashWidth * (0.75 + next() * 0.5) * [0.6, 1, 0.65, 0.55][i]!;
+        const turned = onward + (next() - 0.5) * (i > 1 ? 0.5 : 0.12);
+        long.set(Math.cos(turned), Math.sin(turned), 0);
+        wide.set(-long.y, long.x, 0).multiplyScalar(broad / 2);
+        middle.copy(muzzle).addScaledVector(long, reach * 0.38);
         long.multiplyScalar(reach / 2);
         // In the dark the heart burns white, and the tongues pale.
         const [red, green, blue] = i === 0 ? [1.7 + 1.6 * dark, 1.55 + 1.6 * dark, 1.3 + 1.5 * dark] : [1.05 + 0.5 * dark, 0.6 + 0.45 * dark, 0.22 + 0.3 * dark];
-        sheet(i, next() * Math.PI * 2, red! * flash, green! * flash, blue! * flash, 0);
+        // The picture is not turned at random: its lumps keep to the line.
+        sheet(i, (next() - 0.5) * 0.5, red! * flash, green! * flash, blue! * flash, 0);
       }
       // The glare round it, square on to the eyes.
       middle.copy(muzzle).addScaledVector(along, 0.1);
-      long.set(SHOT.flashWidth * 1.5, 0, 0);
-      wide.set(0, SHOT.flashWidth * 1.5, 0);
+      long.set(SHOT.flashWidth * 2.4, 0, 0);
+      wide.set(0, SHOT.flashWidth * 2.4, 0);
       const glare = SHOT.glow * dark * flash;
       sheet(SHEETS - 1, next() * Math.PI * 2, glare, glare * 0.82, glare * 0.55, 0);
       // Smoke leaves the muzzle fast, slows, rises and spreads.
