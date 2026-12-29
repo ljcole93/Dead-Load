@@ -254,7 +254,7 @@ def switchgear(name, w, h, d, bottom):
         for y in (0.3, 1.1, 1.9):
             for x in (back + 0.08, front - 0.08):
                 m.stud((x, y, z), way, 0.01, DARK)
-    PLATES.sign(m, ((back + front) / 2, 1.5, d / 2 - 0.018), SOUTH, 0.3, 'Arc flash')
+    PLATES.sign(m, ((back + front) / 2, 1.5, d / 2 - 0.004), SOUTH, 0.3, 'Arc flash')
     return m
 
 

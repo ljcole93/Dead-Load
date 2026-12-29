@@ -9,7 +9,7 @@ Build from this file; `src/data/doors.json` holds the exact door layouts.
       feed lines.
 - [x] 2. American terms everywhere (after the gauges and drives are in, since
       both change `src/data/map.json`).
-- [ ] 3. The sign kit and the electrical room's signs.
+- [x] 3. The sign kit and the electrical room's signs.
 - [ ] 4. Turbine hall and yards.
 - [ ] 5. Boiler house, pump room and the four drive cabinets.
 - [ ] 6. Pipe markers, doors and exit arrows.
@@ -28,6 +28,15 @@ Build from this file; `src/data/doors.json` holds the exact door layouts.
 - Names are the ones on the board and the handheld, and change there and on the
   plates together.
 - Wall signs about 0.30 x 0.36 m, centered about 1.6 m up (our own sizes).
+
+## The sign kit
+`src/data/safety-signs.json` lists every sign: signal word, picture, words and
+cell shape. `src/world/signs-paint.ts` draws them into the room's one picture, so a
+sign is two triangles and no draw call. A new one is an entry there and its name
+under `plates.signs` in the room's data. On a machine, its art script places it
+with `PLATES.sign`; straight on a wall, it goes under `wallSigns` in the room's
+data, where `tests/unit/wall-signs.test.ts` checks it. Then run the room's art
+script again, as the plates move when signs are added.
 
 ## Doors
 Each kind of door has one layout: the name plate alone at the top, meters with

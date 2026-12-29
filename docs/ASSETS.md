@@ -13,6 +13,7 @@ Every image, sound and font gets a row before it merges.
 | Control room textures, gauge faces and labels (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
 | Boiler house, pump room, electrical room and turbine hall wall panels and gauge faces (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
 | Names, signs, gauge faces and worn paint on the electrical room's and the turbine hall's machines (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
+| Painted safety signs and their pictures, and the lighting panels' circuit cards (drawn by the game, no file) | This project, `src/world/signs-paint.ts` and `src/data/safety-signs.json` | Original drawings, made from what each sign means. No standard artwork. Uses the device's own sans-serif font |
 | Drum gauge faces and needles, and the water in the sight glass (drawn by the game, no file) | This project, `src/world/textures.ts` and `src/world/gauges.ts` | Original. Uses the device's own sans-serif font |
 | Steam and smoke puffs (drawn by the game, no file) | This project, `src/world/textures.ts` | Original |
 | The town's lights on the horizon (drawn by the game, no file) | This project, `src/world/town.ts` and `src/data/signs.json` | Original. An invented town, and no real skyline |
