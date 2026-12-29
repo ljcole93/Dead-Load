@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from boiler_house import safety_valve
-from parts import DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, dial, flange, make_room
+from parts import DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, controller, dial, flange, make_room
 from shapes import Model
 
 def feed_pump(name, w, h, d, bottom):
@@ -197,7 +197,7 @@ def lamp(name):
     return m
 
 
-MAKERS = {'Feed pump A': feed_pump, 'Feed pump B': feed_pump, 'Deaerator': deaerator, 'Relief valve': safety_valve}
+MAKERS = {'Motor controller': controller, 'Feed pump A': feed_pump, 'Feed pump B': feed_pump, 'Deaerator': deaerator, 'Relief valve': safety_valve}
 
 if __name__ == '__main__':
     make_room('Pump room', MAKERS, 'pump-room.glb', {'Hanging lamp': lamp, 'Valve': valve, 'Valve wheel': valve_wheel, 'Feed pump turning': pump_turning})

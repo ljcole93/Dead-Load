@@ -141,14 +141,6 @@ body {
   width: 24px;
 }
 
-#newLookState {
-  flex: 1;
-}
-
-#sliders #newLookState {
-  text-align: left;
-}
-
 #stats {
   grid-column: 1 / -1;
   margin: 4px 0;

@@ -352,7 +352,7 @@ async function jobs(say: Say): Promise<void> {
     await toggleTestMenu(stage);
   }
 
-  // Trip the running pump, start the standby by hand and reset the first one.
+  // Trip the running pump, start the standby by hand and reset the first one at its controller.
   const [pumpA, pumpB] = ['Feed pump A', 'Feed pump B'].map((name) => {
     const at = workplace(name);
     return { x: at.minX + 0.5, z: (at.minZ + at.maxZ) / 2 };
@@ -371,11 +371,25 @@ async function jobs(say: Say): Promise<void> {
   await tap(stage, 'Start pump B');
   await says(/^Running$/);
   await face(pumpA.x, pumpA.z);
+  await says(/^Tripped$/);
+  if (!(await nothingToDo())) errors.push('A tripped pump could be reset at the pump');
+  const controller = workplace('Feed pump A controller');
+  const door = { x: (controller.minX + controller.maxX) / 2, z: controller.minZ };
+  await goTo(24.2, door.z - 1);
+  await goTo(door.x, door.z - 1);
+  await face(door.x, door.z);
+  await says(/^Tripped$/);
+  await stage.picture('controller-tripped');
   await tap(stage, 'Reset pump A');
   await says(/^[2-9]\d% done$/);
   await stage.picture('pump-resetting');
-  if (!(await stage.until(() => page.getByRole('button', { name: 'Start pump A', exact: true }).isVisible(), 30))) throw new Error('Pump A was never reset');
-  say('Tripped feed pump A, started pump B by hand and reset pump A.');
+  await says(/^Stopped$/);
+  await stage.picture('controller-reset');
+  await goTo(24.2, door.z - 1);
+  await goTo(24.2, (pumpA.z + pumpB.z) / 2);
+  await face(pumpA.x, pumpA.z);
+  if (!(await stage.until(() => page.getByRole('button', { name: 'Start pump A', exact: true }).isVisible(), 5))) throw new Error('Pump A was never reset');
+  say('Tripped feed pump A, started pump B by hand and reset pump A at its controller.');
 
   // Stick the valve. Turn it by hand and let go, then start to free it, look
   // away, walk off partway, come back and finish.

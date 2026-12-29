@@ -5,6 +5,7 @@ Every image, sound and font gets a row before it merges.
 | File | Made by | License or source |
 | --- | --- | --- |
 | Area and exit signs (drawn by the game, no file) | This project, `src/world/between-rooms.ts` | Original. Uses the device's own sans-serif font |
+| Name plates, ammeter faces and lamps of the motor controllers (drawn by the game, no file) | This project, `src/world/controllers.ts` and `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
 | `src/assets/textures/Concrete049_1K-JPG_*.jpg` (Color, NormalGL) | ambientCG | CC0 1.0. Unchanged files from [Concrete049](https://ambientcg.com/view?id=Concrete049), 1K JPG |
 | `src/assets/textures/MetalPlates001_1K-JPG_*.jpg` (Color, NormalGL, Roughness) | ambientCG | CC0 1.0. Unchanged files from [MetalPlates001](https://ambientcg.com/view?id=MetalPlates001), 1K JPG |
 | Control room textures, gauge faces and labels (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
@@ -14,10 +15,10 @@ Every image, sound and font gets a row before it merges.
 | Steam and smoke puffs (drawn by the game, no file) | This project, `src/world/textures.ts` | Original |
 | The town's lights on the horizon (drawn by the game, no file) | This project, `src/world/town.ts` and `src/data/signs.json` | Original. An invented town, and no real skyline |
 | Fan hum, pump whine, safety valve roar and alarm tone (made by the game, no file) | This project, `src/world/sound.ts` and `src/data/sounds.json` | Original. Nothing recorded or copied |
-| `src/assets/models/boiler-house.glb` (21 models) | This project, `art/boiler_house.py` | Original. Made in Blender from the script |
+| `src/assets/models/boiler-house.glb` (22 models) | This project, `art/boiler_house.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |
 | `src/assets/models/fittings.glb` (10 valves and other fittings) | This project, `art/fittings.py` | Original. Made in Blender from the script |
 | `src/assets/models/electrical-room.glb` (18 models) | This project, `art/electrical_room.py` | Original. Made in Blender from the script |
-| `src/assets/models/pump-room.glb` (7 models) | This project, `art/pump_room.py` | Original. Made in Blender from the script |
+| `src/assets/models/pump-room.glb` (8 models) | This project, `art/pump_room.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |
 | `src/assets/models/turbine-hall.glb` (27 models) | This project, `art/turbine_hall.py` | Original. Made in Blender from the script |
 | `src/assets/models/yards.glb` (the yards' machines and lamps, the gate, windows, louvres and downpipes) | This project, `art/yards.py` | Original. Made in Blender from the script |
 | Outside wall sheeting, wood chips, chain link and the yards' labels (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Labels use the device's own sans-serif font |

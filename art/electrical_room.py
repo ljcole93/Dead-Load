@@ -12,12 +12,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from parts import DARK, EAST, KERB, MOTOR, NORTH, SOUTH, STEEL, UP, WEST, WORN, Plates, flange, make_room
+from parts import DARK, EAST, GLASS, KERB, MOTOR, NORTH, SOUTH, STEEL, UP, WEST, WORN, Plates, flange, make_room, slats
 from shapes import Model
 
 CABINET = (0.33, 0.37, 0.36)
 DOOR = (0.39, 0.43, 0.41)
-GLASS = (0.028, 0.035, 0.04)
 PALE = (0.60, 0.61, 0.57)
 GREEN = (0.10, 0.26, 0.17)
 HOT = (0.135, 0.115, 0.10)
@@ -41,9 +40,9 @@ PLATES = Plates('electrical-room.json')
 
 # What fills each metre of the switchgear, from north to south.
 BAYS = (
-    ('drawers', ('Turbine hall lights', 'Boiler house lights', 'Pump room lights', 'Lights and sockets', 'Lights and sockets', 'Lights and sockets', 'Spare')),
+    ('drawers', ('Turbine hall lights', 'Boiler house lights', 'Pump room lights', 'Lights and sockets', 'Fence', 'Gate', 'Yard lights')),
     ('drawers', ('Control room', 'Safe room', 'Gauges', 'Emergency lamps', 'Breaker controls', 'Spare', 'Spare')),
-    ('drawers', ('Fence', 'Fence', 'Gate', 'Yard lights', 'Yard lights', 'Spare', 'Spare')),
+    ('breaker', 'Air fan'),
     ('relays', 'Relays'),
     ('breaker', 'Feed pump A'),
     ('supply', 'Station transformer'),
@@ -341,18 +340,6 @@ def light(m, at, way, radius, tint, material='paint'):
     m.face([(at[0] + way[2] * math.cos(a) * radius, at[1] + math.sin(a) * radius, at[2] - way[0] * math.cos(a) * radius) for a in (2 * math.pi * i / 6 for i in range(6))], tint, material)
 
 
-def slats(m, at, way, wide, tall, count, tint, out=0.014):
-    """Openings for air, each under a pressed lip that keeps drips out."""
-    pitch = tall / count
-    right = (way[2] * wide / 2, 0, -way[0] * wide / 2)
-    for k in range(count):
-        y = at[1] - tall / 2 + k * pitch
-        low, high = y + pitch * 0.3, y + pitch * 0.95
-        m.flat((at[0] + way[0] * 0.001, y + pitch * 0.2, at[2] + way[2] * 0.001), way, wide, pitch * 0.4, GLASS)
-        spot = lambda s, up, off: (at[0] + s * right[0] + way[0] * off, up, at[2] + s * right[2] + way[2] * off)
-        m.face([spot(-1, low, out), spot(1, low, out), spot(1, high, 0.001), spot(-1, high, 0.001)], tint)
-
-
 # What each section of the motor cabinets feeds, from the top down: how many twelfths of its height, and the name.
 WEST_SIDE = (
     ((3, 'Yard lights'), (3, 'Stair lights'), (3, 'Spare'), (3, 'Spare')),
@@ -360,7 +347,7 @@ WEST_SIDE = (
     ((4, 'Main oil pump'), (4, 'Backup oil pump'), (4, 'Turning gear')),
     ((4, 'Fuel feeder A'), (4, 'Fuel feeder B'), (4, 'Spare')),
     ((6, 'Conveyor'), (3, 'Ash hopper'), (3, 'Spare')),
-    ((12, 'Air fan'),),
+    ((12, 'Spare'),),
     'relays',
     ((6, 'Spare'), (3, 'Spare'), (3, 'Spare')),
 )
