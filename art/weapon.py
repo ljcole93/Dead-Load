@@ -204,8 +204,9 @@ def gun(part):
         rings.append([Vector((math.cos(a) * 0.0055, p.y + side.y * math.sin(a) * 0.0024, p.x + side.x * math.sin(a) * 0.0024)) for a in (j * math.pi / 3 for j in range(6))])
     part.add(loft(rings), DARK)
     part.add(loft([[Vector((x, y, z + dz)) for x, dz in ((-0.0028, -0.003), (0.0028, -0.003), (0.0028, 0.003), (-0.0028, 0.003))] for z, y in ((-0.072, -0.036), (-0.068, -0.048), (-0.072, -0.058))]), STEEL)
-    # The stock: narrow at the wrist, where the hand is, then deeper to the butt.
-    stock = [(-0.012, -0.004, 0.0185, 0.0290, 2.6), (0.020, -0.012, 0.0170, 0.0235, 2.2), (0.060, -0.025, 0.0160, 0.0215, 2.0), (0.100, -0.040, 0.0172, 0.0240, 2.1), (0.160, -0.055, 0.0190, 0.0360, 2.4), (0.240, -0.068, 0.0205, 0.0480, 2.8), (0.330, -0.078, 0.0210, 0.0560, 2.8)]
+    # The stock: round and full at the wrist, so that a hand closes round it, with a
+    # swell under it for the last two fingers, then deeper to the butt.
+    stock = [(-0.012, -0.004, 0.0185, 0.0290, 2.6), (0.016, -0.0156, 0.0195, 0.0288, 2.0), (0.040, -0.0235, 0.0195, 0.0275, 2.0), (0.062, -0.0258, 0.0166, 0.0218, 2.0), (0.100, -0.040, 0.0172, 0.0240, 2.1), (0.160, -0.055, 0.0190, 0.0360, 2.4), (0.240, -0.068, 0.0205, 0.0480, 2.8), (0.330, -0.078, 0.0210, 0.0560, 2.8)]
     part.add(loft([oval((0, y, z), w, h, 16, square=q) for z, y, w, h, q in stock]), WOOD, worth=0.8)
     part.add(loft([oval((0, -0.078 - (z - 0.33) * 0.1, z), 0.0222, 0.0575, 16, square=2.8) for z in (0.328, 0.346)]), DARK, worth=0.4)
     # Cloth tape wound round the wrist, by somebody who meant to keep hold of it.
