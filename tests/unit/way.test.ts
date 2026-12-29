@@ -213,6 +213,37 @@ test('a gap in the fence changes the way when it is near enough', () => {
   expect(follow(way, from, gap(40))!.breaks).toEqual(first);
 });
 
+test('they all come through one gap, and none is held up at the section beside it', () => {
+  const { gate } = STATION.FENCE!;
+  const at = (x: number, z: number) =>
+    sections.reduce((best, s, i) => (Math.hypot(s.x - x, s.z - z) < Math.hypot(sections[best]!.x - x, sections[best]!.z - z) ? i : best), 0);
+  const gaps = {
+    'the north side': at(21, BOUNDS.minZ),
+    'a corner': at(BOUNDS.minX, BOUNDS.minZ + 1),
+    'beside the gate': at(BOUNDS.maxX, gate.minZ - 1),
+  };
+  const held: string[] = [];
+  for (const [name, gap] of Object.entries(gaps)) {
+    const up = { ...barriers(false), sections: sections.map((_, i) => i !== gap) };
+    const section = sections[gap]!;
+    const out = outsideOf(section);
+    // Out through the fence, and along it.
+    const [outX, outZ] = [Math.sign(out.x - section.x), Math.sign(out.z - section.z)];
+    const goal = { x: section.x - outX * 5, y: 0, z: section.z - outZ * 5 };
+    const way = wayTo(goal, up);
+    for (let along = -7; along <= 7; along++) {
+      for (const away of [0.6, 2, 4]) {
+        const from = { x: section.x + outX * away + Math.abs(outZ) * along, y: 0, z: section.z + outZ * away + Math.abs(outX) * along };
+        // Past the ground's edge, at a corner.
+        if (floorUnder(ground.floors, from.x, from.z, 0) === undefined) continue;
+        const result = walk(from, goal, up, way);
+        if (!result.arrived || result.broke.length > 0) held.push(`${name}, ${along} along and ${away} out: ${JSON.stringify(result)}`);
+      }
+    }
+  }
+  expect(held).toEqual([]);
+}, 30_000);
+
 test('what is told to be broken is what is up now, however old the way is', () => {
   const inside = { x: 43, y: 0, z: 15 };
   const outside = { x: 49, y: 0, z: 15 };

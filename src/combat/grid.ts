@@ -79,23 +79,23 @@ export function buildGrid(ground: Ground = buildGround(), start: Spot = STATION.
    * What a body could walk into on a straight move from one place to another:
    * the only solids `slide` needs to be given for it. Twenty of the dead against
    * every solid in the station would cost several milliseconds a tick. Given no
-   * barriers, every door and section is out of the way. Good for moves of a few
-   * metres.
+   * barriers, every door and section is out of the way, and `toBreak` is the number
+   * of one to leave out though it is up. Good for moves of a few metres.
    */
-  function solidsAlong(from: { x: number; z: number }, to: { x: number; z: number }, barriers?: Barriers): Rect[] {
+  function solidsAlong(from: { x: number; z: number }, to: { x: number; z: number }, barriers?: Barriers, toBreak?: number): Rect[] {
     const [minX, maxX] = from.x < to.x ? [from.x - ALONG, to.x + ALONG] : [to.x - ALONG, from.x + ALONG];
     const [minZ, maxZ] = from.z < to.z ? [from.z - ALONG, to.z + ALONG] : [to.z - ALONG, from.z + ALONG];
     const solids: Rect[] = [];
     for (const { rect: r, barrier } of near((from.x + to.x) / 2, (from.z + to.z) / 2).all) {
       if (r.minX > maxX || r.maxX < minX || r.minZ > maxZ || r.maxZ < minZ) continue;
-      if (barrier < 0 || (barriers && up(barrier, barriers))) solids.push(r);
+      if (barrier < 0 || (barriers && barrier !== toBreak && up(barrier, barriers))) solids.push(r);
     }
     return solids;
   }
 
   /** Whether a body can go straight from one place to another, as it would walk. */
-  function straight(from: Spot, to: Spot, barriers?: Barriers): boolean {
-    const solids = solidsAlong(from, to, barriers);
+  function straight(from: Spot, to: Spot, barriers?: Barriers, toBreak?: number): boolean {
+    const solids = solidsAlong(from, to, barriers, toBreak);
     const [dx, dz] = [to.x - from.x, to.z - from.z];
     // A short piece at a time, as `slide` does it, so as to give up at the first
     // thing in the way.
