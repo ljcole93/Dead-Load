@@ -71,8 +71,8 @@ export function deckHides(eye: Corner, window: Box): boolean {
 
 const overlap = (box: Bounds, room: Box) => box.max.x > room.minX - 0.1 && box.min.x < room.maxX + 0.1 && box.max.z > room.minZ - 0.1 && box.min.z < room.maxZ + 0.1;
 
-/** What is left from the plain look: signs, the walls and roofs, and the rest. */
-export type Left = 'sign' | 'shell' | 'rest';
+/** What no room builds: signs and dials, which are seen with whichever room they are in, and the rest. */
+export type Loose = 'sign' | 'rest';
 
 /** True if any of a box is out of doors. */
 const outside = ({ min, max }: Bounds) => min.x < BUILDING.minX || max.x > BUILDING.maxX || min.z < BUILDING.minZ || max.z > BUILDING.maxZ;
@@ -80,16 +80,14 @@ const outside = ({ min, max }: Bounds) => min.x < BUILDING.minX || max.x > BUILD
 /** True if a door has a room in sight on one side of it, or the yards. */
 export const doorSeen = (seen: ReadonlySet<Place>, door: number): boolean => SIDES[door]!.some((place) => seen.has(place));
 
-/** True for something left from the plain look that could be in view, given the rooms that are. */
-export function couldShow(seen: ReadonlySet<Place>, box: Bounds, kind: Left): boolean {
+/** True for something that no room builds that could be in view, given the rooms that are. */
+export function couldShow(seen: ReadonlySet<Place>, box: Bounds, kind: Loose): boolean {
   // What is indoors shows only with its room, even from the yards.
-  if (seen.has('open') && (kind === 'shell' || outside(box))) return true;
+  if (seen.has('open') && outside(box)) return true;
   // The boiler house has no roof, so whatever is taller than its walls shows over them.
   if (seen.has('boiler') && box.min.x < HALLS.boiler.maxX - 0.01 && box.max.y > STATION.WALL_HEIGHT) return true;
-  // Every room lays its own surfaces over the walls.
-  if (kind === 'shell') return false;
-  // The control room keeps some of its plain furniture. Halls draw everything of their own but the signs.
-  // What it keeps is on its own floor or above, never in the room under it.
+  // The control room has gray edges and a rail on its own floor or above, never in the room under it.
+  // Halls draw everything of their own but the signs and dials.
   if (seen.has('control') && overlap(box, CONTROL_ROOM) && box.max.y > CONTROL_ROOM.bottom) return true;
   return kind === 'sign' && [...seen].some((place) => place in HALLS && overlap(box, HALLS[place as HallName]));
 }

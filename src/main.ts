@@ -9,7 +9,7 @@ import { IDLE, type Job, WORKPLACES, dialNeedle, jobNow, jobsAt, letGo, startJob
 import { readPlant, stepPlant } from './sim/plant.ts';
 import { createBoard } from './ui/board.ts';
 import { press } from './ui/boardActions.ts';
-import { createFrameCounter, createJobPanel, createLookSwitches, createSliders, createStaminaBar, createUseButtons, setUpFullScreen, setUpTestMenu } from './ui/controls.ts';
+import { createFrameCounter, createJobPanel, createSliders, createStaminaBar, createUseButtons, createZombieSwitches, setUpFullScreen, setUpTestMenu, showLoadFailed } from './ui/controls.ts';
 import { find } from './ui/find.ts';
 import { createHandheld } from './ui/handheld.ts';
 import { jobLabel, jobText } from './ui/jobText.ts';
@@ -61,11 +61,11 @@ function standAt(place: string): void {
 standAt(query.get('at') ?? '');
 // Used by scripts/look.ts to go from view to view.
 Object.assign(window, { standAt, stir: view.stir });
-// The new look is on unless the test menu or ?plain turns it off. Its zombies are off until the menu or ?zombies puts them there.
-const looks = createLookSwitches(!query.has('plain'), query.has('zombies'), query.has('crowd'));
+// The zombies are off until the test menu or ?zombies puts them there.
+const dead = createZombieSwitches(query.has('zombies'), query.has('crowd'));
 // The picture stays covered until the station is ready, and the night waits for it.
 const cover = find('loading');
-let ready = overhead !== undefined || !looks.newLook;
+let ready = overhead !== undefined;
 cover.hidden = ready;
 let stamina = FULL_STAMINA;
 let doors: Door[] = DOORS.map(() => SHUT);
@@ -193,11 +193,12 @@ window.addEventListener('blur', () => touch.release());
 
 function frame(now: number): void {
   if (!ready) {
-    view.show(looks.newLook, looks.zombies, looks.crowd);
+    view.show(dead.zombies, dead.crowd);
     view.draw(walker, settings.fieldOfView, doors, moving(), 0);
+    // There is no game to show without the station, so it stops here.
+    if (view.state() === 'failed') return showLoadFailed();
     const built = sound.prepare();
-    // If it can't be loaded, the game goes on in the plain look.
-    ready = built && (view.look() === 'new' || view.look() === 'failed');
+    ready = built && view.state() === 'ready';
     cover.hidden = ready;
     last = now;
     requestAnimationFrame(frame);
@@ -253,7 +254,7 @@ function frame(now: number): void {
   showJob(place === undefined ? undefined : jobText(place, hands, plant, refused));
   showStamina(stamina);
   view.tune(settings.brightness, settings.fogFar);
-  view.show(looks.newLook, looks.zombies, looks.crowd);
+  view.show(dead.zombies, dead.crowd);
   const reading = readPlant(plant);
   lamps = fadeLamps(lamps, lampsFor(reading), seconds);
   view.burn(lamps);
@@ -264,7 +265,6 @@ function frame(now: number): void {
     const { calls, triangles } = view.counts();
     const text = `Resolution ${Math.round(drawn.scale * 100)}% · ${calls} draw calls · ${triangles} triangles`;
     if (stats.textContent !== text) stats.textContent = text;
-    looks.report(view.look());
   }
   countFrame(now);
   requestAnimationFrame(frame);
@@ -272,4 +272,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Read by scripts/shot.ts to check the controls and count the drawing work.
-Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, look: view.look(), sound: sound.state(), ...view.counts() }) });
+Object.assign(window, { deadLoad: () => ({ ...walker, stamina: stamina.level, valve: wheelTurn('feedwaterValve', plant), drain: plant.boilerDrain, drumLevel: readPlant(plant).drumLevel, isolation: plant.isolationValve, outOfStep: plant.outOfStep, speed: plant.turbineSpeed, breaker: plant.breakerClosed, scale: drawn.scale, lamps, station: view.state(), sound: sound.state(), ...view.counts() }) });

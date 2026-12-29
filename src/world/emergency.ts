@@ -1,5 +1,5 @@
 // The emergency lamps: two small heads on a box, fed by the station's batteries.
-// Both looks draw the same ones.
+// The rooms draw their bodies.
 import { BoxGeometry, type BufferGeometry, CircleGeometry, CylinderGeometry, Matrix4 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STATION } from './layout.ts';

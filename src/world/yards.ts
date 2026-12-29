@@ -1,4 +1,4 @@
-// Everything out of doors in the new look: the ground, the outside walls, the two
+// Everything out of doors: the ground, the outside walls, the two
 // yards and the fence. Its light is stored in the surfaces in three parts, as a
 // room's is, and the three lamps that follow the player serve a yard like a room.
 import {
@@ -38,6 +38,7 @@ import { skyOn } from './light.ts';
 import { TURN, modelName } from './models.ts';
 import { fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { BUILDING, outdoors, pipeHall } from './rooms.ts';
+import { BULB, BULB_SIZE } from './shapes.ts';
 import { SKIN, ahead } from './skin.ts';
 import { chainLink, cladding, plates, woodChips, wornPaint } from './textures.ts';
 
@@ -47,7 +48,7 @@ type Tint = readonly number[];
 
 const { finish, walls } = yards;
 
-/** Past the fence, as far as the plain ground goes. */
+/** How far the ground runs on past the fence, so the site doesn't end in mid air. */
 const BEYOND = 40;
 // Stored light can vary over surfaces cut this finely.
 const FINE = 1.3;
@@ -359,7 +360,7 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
   for (const [key, { paint, tall: over, list }] of shapes) {
     const mesh = new Mesh(room.store(mergeGeometries(list), paint === 'paint' || paint === 'dial'), paints[paint]);
     mesh.receiveShadow = true;
-    // Drawn before the plain look, which these mostly hide.
+    // Drawn before the little that lies under them.
     mesh.renderOrder = -1;
     (over ? tall : group).add(mesh);
     still.push(mesh);
@@ -369,6 +370,13 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
   const soot = new Mesh(mergeGeometries(dark), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, ...ahead(2) }));
   soot.renderOrder = 1;
   group.add(soot, lamps.cast(shadows.west, room), lamps.cast(shadows.east, room));
+
+  // The lamps themselves, which glow until they are out.
+  const bulbs = LAMPS.filter((l) => outdoors(l.x, l.z));
+  const bulb = new InstancedMesh(new BoxGeometry(1, 1, 1), lamps.glow(BULB), bulbs.length);
+  const size = new Matrix4().makeScale(...BULB_SIZE);
+  bulbs.forEach(({ x, y, z }, i) => bulb.setMatrixAt(i, size.setPosition(x, y, z)));
+  group.add(bulb);
 
   // The fence: a panel of chain link on two rails for each gap, and the posts
   // between them, each drawn many times from one shape.

@@ -44,9 +44,6 @@
         <input id="sound" type="range" />
         <output id="soundValue" for="sound"></output>
         <div id="looks">
-          <label for="newLook">New look</label>
-          <input id="newLook" type="checkbox" />
-          <output id="newLookState" for="newLook"></output>
           <label for="zombies">Zombies</label>
           <input id="zombies" type="checkbox" />
           <label for="crowd">Crowd of 20</label>
@@ -57,8 +54,9 @@
     </div>
     <div id="loading" role="status">
       <strong>Dead Load</strong>
-      <span>Loading the station</span>
-      <div class="track"><div></div></div>
+      <span id="loadingWords">Loading the station</span>
+      <div id="loadingTrack" class="track"><div></div></div>
+      <button id="retry" class="use" type="button" hidden>Try again</button>
     </div>
     <div id="rotate">Turn your phone sideways.</div>
     <button id="fullscreen" class="hud" type="button">Full screen</button>

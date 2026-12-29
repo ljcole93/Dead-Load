@@ -1,5 +1,5 @@
 {
-  "about": "How pipes, ducts and the fittings on them are drawn. Colors tell the player what is inside, the same in both looks. No red or amber, which are only for alarms. The fittings are the models from art/fittings.py, in metres on a pipe of the radius `pipe`, and grow with the pipe. A damper stays the size it is. One `bigFrom` times its own size or more is the finer `big` model, if its kind has one. From its middle, a fitting reaches `half` each way along the pipe, `wide` to its sides and `out` in front, where its wheel, cover or lever is `rim` across from the middle.",
+  "about": "How pipes, ducts and the fittings on them are drawn. Colors tell the player what is inside, the same everywhere. No red or amber, which are only for alarms. The fittings are the models from art/fittings.py, in metres on a pipe of the radius `pipe`, and grow with the pipe. A damper stays the size it is. One `bigFrom` times its own size or more is the finer `big` model, if its kind has one. From its middle, a fitting reaches `half` each way along the pipe, `wide` to its sides and `out` in front, where its wheel, cover or lever is `rim` across from the middle.",
   "colors": {
     "steam": "#a5a59d",
     "water": "#63766e",

@@ -1,4 +1,4 @@
-// The control room in the new look: lit on every pixel, with shadows.
+// The control room: lit on every pixel, with shadows.
 // It only dresses the room. What can be walked into is still the map's.
 import {
   BoxGeometry,
@@ -75,7 +75,7 @@ function cell(shape: BufferGeometry, column: number, columns: number): BufferGeo
 
 export interface ControlRoom {
   group: Group;
-  /** A door leaf in this look, where the leaf stands when shut. */
+  /** A door leaf of this room's, where the leaf stands when shut. */
   door(leaf: Rect & { bottom: number; top: number }): { shape: BufferGeometry; paint: Material };
 }
 
@@ -263,7 +263,7 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
   for (const [of, list] of shapes) {
     const mesh = new Mesh(lit.store(mergeGeometries(list)), of);
     mesh.receiveShadow = true;
-    // Drawn before the plain look, which these mostly hide.
+    // Drawn before the little that lies under them.
     mesh.renderOrder = -1;
     group.add(mesh);
     if (of !== paint.ceiling) shadows.push(mesh.geometry);

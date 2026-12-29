@@ -35,8 +35,8 @@ the next starts.
       start, behind a loading screen.
    4. The yards, the fence and the outside walls, before milestone 4. The night
       gets darker and 20 zombies are tried at once. Then the old look goes.
-      (Done, apart from removing the old look. Twenty zombies out of doors at
-      once have not been tried: the zombie test is in the boiler house only.)
+      (Done. Twenty zombies out of doors at once have not been tried: the zombie
+      test is in the boiler house only.)
 9. Release: closed test, fixes, store listing, production access, then live
    ads.
 10. PC version for Steam. Starts only when milestone 9 is done and the owner says

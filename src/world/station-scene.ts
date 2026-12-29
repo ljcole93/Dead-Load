@@ -1,5 +1,6 @@
-// Everything the new look adds to the plain station. It is loaded apart from the
-// rest, so that the game can say it is loading, and can still run without it.
+// The station as it is seen: its rooms, yards, lamps, steam, signs of life and
+// the dead. It is loaded apart from the rest, so that the loading screen is up
+// while it comes.
 import { Box3, type BufferGeometry, type Frustum, type Material, Mesh, MeshBasicMaterial, type Object3D, PMREMGenerator, type Scene, Vector3, type WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import boilerModels from '../assets/models/boiler-house.glb?url';
@@ -21,7 +22,7 @@ import { createLamps } from './lamps.ts';
 import { STATION } from './layout.ts';
 import type { Burning } from './light.ts';
 import { CONTROL_ROOM, HALLS, doorRoom, within } from './rooms.ts';
-import { type Left, type Place, WINDOWS, couldShow, deckHides, inSight } from './sight.ts';
+import { type Loose, type Place, WINDOWS, couldShow, deckHides, inSight } from './sight.ts';
 import { createSigns } from './show-signs.ts';
 import { createSteam } from './steam.ts';
 import type { Readings } from '../sim/plant.ts';
@@ -29,10 +30,10 @@ import type { Walker } from './walker.ts';
 import { buildYards } from './yards.ts';
 import { buildZombies } from './zombies.ts';
 
-export interface NewLook {
+export interface StationScene {
   /** Everything it draws, apart from the doors. */
   parts: Object3D[];
-  /** crowd is true to bring twenty of the dead instead of a few. */
+  /** on is false to keep it all hidden, as while it is made ready. crowd is true to bring twenty of the dead instead of a few. */
   show(on: boolean, zombies: boolean, crowd: boolean): void;
   /** stirred is true while something that casts a shadow, such as a door, is moving. */
   update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
@@ -42,8 +43,8 @@ export interface NewLook {
   turnDrain(angle: number): void;
   /** The leaf of a door in one of its rooms, where it stands when shut. */
   door(door: Doorway): { shape: BufferGeometry; paint: Material } | undefined;
-  /** True if something left from the plain look could be in view from where the player stands. */
-  couldShow(box: Box3, kind: Left): boolean;
+  /** True if something that no room builds could be in view from where the player stands. */
+  couldShow(box: Box3, kind: Loose): boolean;
   /** Shows what the plant reads: the steam, the smoke, the machines and the town's lights. */
   watch(now: Readings): void;
   /** True if a door has something in sight on one side of it. */
@@ -66,7 +67,7 @@ function surroundings(renderer: WebGLRenderer) {
   return texture;
 }
 
-export async function createNewLook(scene: Scene, occluders: readonly Rect[], renderer: WebGLRenderer): Promise<NewLook> {
+export async function createStationScene(scene: Scene, occluders: readonly Rect[], renderer: WebGLRenderer): Promise<StationScene> {
   // A round tank slung up among the lamps would only black out its own underside,
   // as the stored light takes it for a box. The real-time lamps still shade it.
   const slung = STATION.EQUIPMENT.filter((e) => e.name in pumpRoom.hangers);
