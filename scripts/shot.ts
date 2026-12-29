@@ -505,6 +505,21 @@ const wordsOnScreen = (page: Page): Promise<string> =>
     return document.body.innerText.replace(counter.innerText, '').trim();
   });
 
+/** The alarms that follow how the plant is doing, and so can arrive a moment sooner in one run than in another. */
+const PLANT_ALARMS = Object.entries(ALARM_TEXT).flatMap(([alarm, text]) => (alarm === 'feedPumpTripped' ? [] : [text]));
+
+/**
+ * The words of the same stop in two runs, but for what moves by itself: the
+ * readings on the handheld, and its newest alarm once either run has one of the
+ * plant's there. Whatever else is written has to match to the letter.
+ */
+function comparable(one: string, other: string): [string, string] {
+  const gauges = (words: string) => words.replace(/\b(Load|Pressure|Drum level)(\s+)\d+%/g, '$1$2#%');
+  const moved = PLANT_ALARMS.some((alarm) => one.includes(alarm) || other.includes(alarm));
+  const alarms = (words: string) => (moved ? [...PLANT_ALARMS, ALARM_TEXT.feedPumpTripped].reduce((left, alarm) => left.replaceAll(alarm, '(alarm)'), words) : words);
+  return [alarms(gauges(one)), alarms(gauges(other))];
+}
+
 /**
  * Trips feed pump A each way and does the very same things both times. Every
  * word on the screen has to match, so that only the lamp and the handle say
@@ -610,10 +625,16 @@ async function breakers(say: Say): Promise<void> {
     heard[kind] = words;
     await stage.close();
   }
+  let same = heard.overload.length === heard.breaker.length;
   heard.overload.forEach((words, i) => {
-    if (words !== heard.breaker[i]) errors.push(`The words differ between the two trips at stop ${i + 1}:\n${words}\n---\n${heard.breaker[i]}`);
+    const [overload, breaker] = comparable(words, heard.breaker[i] ?? '');
+    if (overload === breaker) return;
+    same = false;
+    errors.push(`The words differ between the two trips at stop ${i + 1}:\n${overload}\n---\n${breaker}`);
   });
-  say(`Tripped pump A by its overload and by its breaker: ${heard.overload.length} stops, the same words on screen at each, and each reset only at its own.`);
+  // The pump's own alarm is one of the words, so it has to have been there to compare.
+  for (const [kind, words] of Object.entries(heard)) if (!words[0]?.includes(ALARM_TEXT.feedPumpTripped)) errors.push(`The ${kind} trip raised no "${ALARM_TEXT.feedPumpTripped}"`);
+  if (same) say(`Tripped pump A by its overload and by its breaker: ${heard.overload.length} stops, the same words on screen at each but for the live readings.`);
 }
 
 /**
