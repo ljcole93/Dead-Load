@@ -823,7 +823,14 @@ async function ways(open_: typeof open, trails: Watch['trails']): Promise<void> 
 async function chased(say: Say): Promise<void> {
   const stage = await open(`${RUNNING}&dead=20&hunt&at=62,13,0,-90,-4`, { step: 0.1 });
   const { page } = stage;
-  const { goTo, face, visit, picture } = walkerOn(stage, say);
+  const { send, goTo, face, visit, picture } = walkerOn(stage, say);
+  /** Drags the right thumb up or down, to look down the stair and back. */
+  const tilt = async (from: number, to: number): Promise<void> => {
+    await send('touchStart', [640, from]);
+    await send('touchMove', [640, to]);
+    await send('touchEnd');
+    await stage.pictures(1);
+  };
   await watch(page);
   const walk = async (...path: (readonly [number, number])[]): Promise<void> => {
     for (const [x, z] of path) await goTo(x, z);
@@ -854,8 +861,10 @@ async function chased(say: Say): Promise<void> {
   await walk([14, 15], [14, 21]);
   await visit('drum platform, followed', 8, [6, 21]);
   await face(12, 21);
-  await stage.play(2);
+  await tilt(100, 190);
+  await stage.play(2.5);
   await stage.picture('dead-stair');
+  await tilt(190, 100);
   await visit('drum platform, further on', 8, [6, 8]);
   await visit('control room, followed', 4, [14, 8], [14, 7], [17, 7], [21, 7], [21, 12], [21, 17], [24.5, 23.5]);
   await gathered(20, 12, 120, 'control room');
@@ -865,10 +874,13 @@ async function chased(say: Say): Promise<void> {
   await tap(stage, 'Black out');
   await toggleTestMenu(stage);
   await walk([33, 8]);
-  await face(31, 24);
-  await stage.play(4);
+  await gathered(20, 9, 90, 'turbine hall');
+  // Off down the hall ahead of them, and turn to see them coming.
+  await walk([33, 4], [43, 4], [43, 24]);
+  await face(42, 6);
+  await stage.play(1.5);
   await stage.picture('dead-dark-hall');
-  await gathered(20, 8, 90, 'turbine hall');
+  await gathered(20, 8, 90, 'turbine hall again');
   const { trails, stuck, sunk } = await page.evaluate(() => (window as unknown as { watch: Watch }).watch);
   for (const one of stuck) errors.push(`One of the dead was stuck: ${one}`);
   for (const one of sunk) errors.push(`One of the dead stood in something: ${one}`);

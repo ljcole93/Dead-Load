@@ -4,13 +4,16 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { expect, test } from 'vitest';
 import combat from '../../src/data/combat.json' with { type: 'json' };
 import dead from '../../src/data/zombies.json' with { type: 'json' };
-import { createDead, createSiege } from '../../src/combat/dead.ts';
+import { createDead, createSiege, hitWalker } from '../../src/combat/dead.ts';
 import { buildGrid } from '../../src/combat/grid.ts';
 import { GAPS, MOST, barriersFor, gather, inTheDoorway, inWalls, withCount } from '../../src/combat/horde.ts';
+import player from '../../src/data/player.json' with { type: 'json' };
+import { slide } from '../../src/world/collision.ts';
 import { SHUT } from '../../src/world/doors.ts';
 import { fenceSections } from '../../src/world/fence-sections.ts';
 import { STATION } from '../../src/world/layout.ts';
 import { DISTANT, FULL, LIGHT, NONE, type Tier, fewer, pick, shapeOf } from '../../src/world/detail.ts';
+import { type States, movementOf, playsOnce } from '../../src/world/movements.ts';
 
 interface Gltf {
   nodes: { name: string }[];
@@ -55,6 +58,17 @@ test('the sections that are down are one on each side, and the rest of the fence
   const down = barriersFor(siege, doorsShut).sections.flatMap((up, i) => (up ? [] : [sections[i]!.x]));
   expect(down.length).toBe(GAPS.length);
   expect(down.sort((a, b) => a - b)).toEqual([STATION.BOUNDS.minX, STATION.BOUNDS.maxX]);
+});
+
+test('the player can not walk out where a section is down', () => {
+  const { sections } = fenceSections();
+  for (const i of GAPS) {
+    const { x, z } = sections[i]!;
+    const out = x === STATION.BOUNDS.minX ? -1 : 1;
+    let body = { x: x - out * 2, y: 0, z };
+    for (let step = 0; step < 100; step++) body = slide(body, out * 0.1, 0, player.radius, STATION.SOLIDS, STATION.FLOORS);
+    expect((body.x - x) * out, `section ${i}`).toBeLessThan(0);
+  }
 });
 
 test('a door is in their way until it is all the way open, and can not be shut on one', () => {
@@ -126,7 +140,11 @@ test('all that can be seen are drawn, the nearest best, within the triangles all
   for (const { triangles: allowed, full } of [dead.detail.roomy, dead.detail.tight]) {
     const tiers = pick(away, none, { triangles: allowed, full }, rules);
     expect(tiers.every((t) => t !== NONE)).toBe(true);
-    expect(tiers.filter((t) => t === FULL).length).toBe(Math.min(full, Math.floor((allowed - 20 * cost[DISTANT]) / (cost[FULL] - cost[DISTANT]))));
+    expect(tiers[0]).toBeGreaterThanOrEqual(LIGHT);
+    if (allowed === dead.detail.roomy.triangles) expect(tiers[0]).toBe(FULL);
+    expect(tiers.filter((t) => t === FULL).length).toBeLessThanOrEqual(full);
+    // The close ones don't get the distant body while there are triangles for a better one.
+    expect(tiers.filter((_, i) => away[i]! <= dead.detail.closeWithin).every((t) => t >= LIGHT)).toBe(true);
     expect(spent(tiers)).toBeLessThanOrEqual(allowed);
     // Nearer is never drawn worse than further.
     for (let i = 1; i < tiers.length; i++) expect(tiers[i]!).toBeLessThanOrEqual(tiers[i - 1]!);
@@ -136,6 +154,29 @@ test('all that can be seen are drawn, the nearest best, within the triangles all
 
 test('one that has a better body keeps it against one that is hardly nearer', () => {
   const one = { triangles: cost[FULL] + cost[DISTANT], full: 1 };
-  expect(pick([3, 3.2], [DISTANT, FULL], one, rules)).toEqual([DISTANT, FULL]);
-  expect(pick([3, 4.2], [DISTANT, FULL], one, rules)).toEqual([FULL, DISTANT]);
+  expect(pick([6, 6.2], [DISTANT, FULL], one, { ...rules, lightWithin: 0 })).toEqual([DISTANT, FULL]);
+  expect(pick([6, 7.2], [DISTANT, FULL], one, { ...rules, lightWithin: 0 })).toEqual([FULL, DISTANT]);
+});
+
+test('a state can name one movement, one for where the shot landed, or hold the end of another', () => {
+  const states: States = {
+    ...(dead.states as unknown as States),
+    once: ['FallHead', 'FallLegs'],
+    fall: { movement: [{ movement: 'FallHead', where: 'head' }, { movement: 'FallLegs', where: 'legs' }], into: 0.1 },
+    down: { holds: 'fall', into: 0 },
+  };
+  expect(movementOf('walk', 'chest', states)).toBe('Walk');
+  expect(movementOf('fall', 'legs', states)).toBe('FallLegs');
+  // None for that place, so the first.
+  expect(movementOf('fall', 'left', states)).toBe('FallHead');
+  expect(movementOf('down', 'legs', states)).toBe('FallLegs');
+  expect(playsOnce('down', 'FallLegs', states)).toBe(true);
+  expect(playsOnce('walk', 'Walk', states)).toBe(false);
+});
+
+test('a shot is remembered by where it landed', () => {
+  const one = withCount(siege, createDead(1), 1);
+  expect(hitWalker(one, 0).walkers[0]!.struck).toBe('chest');
+  expect(hitWalker(one, 0, 1, 'left').walkers[0]!).toMatchObject({ struck: 'left', doing: 'hit' });
+  expect(hitWalker(one, 0, 2, 'head').walkers[0]!).toMatchObject({ struck: 'head', doing: 'fall' });
 });
