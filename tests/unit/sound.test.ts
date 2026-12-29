@@ -47,6 +47,7 @@ test('a stopped machine is silent, and one that trips runs down over a second or
   for (let i = 0; i < 20; i++) spins = stepSpins(spins, tripped, 0.1);
   expect(mixAt(spins, tripped, NO_ALARMS, AT_BOARD).airFan.gain).toBe(0);
   expect(spins.exhaustFan).toBe(1);
+  expect(spins.speeds.exhaustFan).toBe(readPlant(running()).motorSpeed.exhaustFan);
 });
 
 test('the safety valves are as loud as they are open', () => {
@@ -80,7 +81,8 @@ test('the alarm can be heard in every hall and both yards', () => {
 
 test('everything sounding at once still fits, wherever it is heard from', () => {
   const now = { ...readPlant(running()), safetyValves: 1 };
-  const spins = { airFan: 1, exhaustFan: 1, feedPumpA: 1, feedPumpB: 1 };
+  const all = { airFan: 1, exhaustFan: 1, feedPumpA: 1, feedPumpB: 1 };
+  const spins = { ...all, speeds: all };
   const alarms = stepAlarms(NO_ALARMS, { ...now, stationPowered: false });
   for (const ear of [AT_BOARD, IN_YARD, ...VOICES.map((v) => SOURCES[v])]) {
     const mix = mixAt(spins, now, alarms, ear);

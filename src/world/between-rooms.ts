@@ -26,6 +26,7 @@ import type { Readings } from '../sim/plant.ts';
 import type { Rect } from './collision.ts';
 import { createBreakers } from './breakers.ts';
 import { createControllers } from './controllers.ts';
+import { createDischargeGauges } from './discharge.ts';
 import { emergencyLamp, lightFrom } from './emergency.ts';
 import { createDrumGauges } from './gauges.ts';
 import { STATION } from './layout.ts';
@@ -73,8 +74,11 @@ export interface BetweenRooms {
   things: { thing: Object3D; box: Box3; kind: Loose }[];
   /** How far round the matching dial's needle is, in turns from the top, and how full the drum is, from 0 to 1. */
   set(outOfStep: number, drumLevel: number): void;
-  /** Lights the lamps, moves the ammeters and sets the breaker handles by what the plant reads. */
-  watch(now: Readings): void;
+  /**
+   * Lights the lamps, moves the drives' screens, ammeters and pumps' gauges and
+   * sets the breaker handles by what the plant reads, this long after last time.
+   */
+  watch(now: Readings, seconds?: number): void;
   burn(lamps: Burning): void;
   /** How bright everything lit is, 1 being as made. */
   tune(brightness: number): void;
@@ -204,6 +208,8 @@ export function createBetweenRooms(occluders: readonly Rect[]): BetweenRooms {
 
   const gauges = createDrumGauges();
   add(gauges.mesh, 'sign');
+  const discharge = createDischargeGauges();
+  add(discharge.mesh, 'sign');
 
   return {
     things,
@@ -212,7 +218,8 @@ export function createBetweenRooms(occluders: readonly Rect[]): BetweenRooms {
       needle.rotation.x = outOfStep * Math.PI * 2;
       gauges.set(drumLevel);
     },
-    watch(now) {
+    watch(now, seconds) {
+      discharge.watch(now, seconds);
       controllers.watch(now);
       breakers.watch(now);
     },
@@ -223,6 +230,7 @@ export function createBetweenRooms(occluders: readonly Rect[]): BetweenRooms {
       glass.color.set(GLASS).multiplyScalar(Math.max(GLASS_OUT, batteries));
       edge.color.set(LINES).multiplyScalar(LINES_OUT + (1 - LINES_OUT) * station);
       gauges.burn(station);
+      discharge.burn(station);
     },
     tune(brightness) {
       solid.color.setScalar(brightness);

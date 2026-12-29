@@ -265,7 +265,7 @@ function frame(now: number): void {
   const reading = readPlant(plant);
   lamps = fadeLamps(lamps, lampsFor(reading), seconds);
   view.burn(lamps);
-  view.watch(reading);
+  view.watch(reading, seconds);
   sound.update(reading, alarms, { ...walker, y: walker.y + player.eyeHeight }, settings.sound, seconds);
   view.draw(walker, settings.fieldOfView, doors, shown, seconds);
   if (!menu.hidden) {
