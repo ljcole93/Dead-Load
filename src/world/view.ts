@@ -222,6 +222,7 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       built?.burn(burning);
     },
     watch(now) {
+      between.watch(now);
       built?.watch(now);
     },
     draw(walker, fieldOfView, doors, moving, seconds) {

@@ -315,3 +315,20 @@ Starting numbers, to be tuned:
   (behavior 52).
 - tests/unit/shift.test.ts plays a whole shift with the board's buttons and the
   jobs by hand.
+
+### Motor controllers (done)
+- Check: phone.
+- The owner asked for this after task 16. A tripped feed pump or fan is no longer
+  reset at the machine but at a motor controller cabinet close by. Start stays at
+  the machine and on the board.
+- The cabinets are on the map as equipment, and `faces` turns the way one looks.
+  One model, made by `art/parts.py`. The game draws the name plate, the ammeter
+  and the lamp (`src/world/controllers.ts`). The ammeter stays at rest.
+- The lamp, named Overload, is lit while the overload is tripped and there is
+  power. The board, the handheld and the messages say nothing about the cause.
+  The plant reads it as `overloadTripped`, which today is any tripped motor, as
+  nothing else trips one.
+- The air fan has a breaker door in the switchgear, like the other three, and
+  its door in the motor cabinets is a spare.
+- **Done when:** you can walk to a tripped pump's or fan's controller, reset it
+  there, and start it at the machine.

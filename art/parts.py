@@ -6,7 +6,7 @@ import os
 
 import bpy
 
-from shapes import build, contact_shade, export, triangles
+from shapes import Model, build, contact_shade, export, triangles
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -23,6 +23,10 @@ CHIPS = (0.17, 0.115, 0.07)
 SOOT = (0.10, 0.095, 0.09)
 # A little brighter than the machines, so that a wheel to turn is easy to find.
 GRIP = (0.50, 0.50, 0.46)
+# What is behind an opening, and a dark window.
+GLASS = (0.028, 0.035, 0.04)
+# A motor controller's cabinet and its door.
+NEWER = (0.35, 0.385, 0.385)
 
 EAST, WEST, SOUTH, NORTH, UP = (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)
 
@@ -120,6 +124,52 @@ class Plates:
         self._flat(m, at, way, wide, wide / 4, self.cell(i % 4 * 256, 512 + i // 4 * 64, 256, 64))
 
 
+def slats(m, at, way, wide, tall, count, tint, out=0.014):
+    """Openings for air, each under a pressed lip that keeps drips out."""
+    pitch = tall / count
+    right = (way[2] * wide / 2, 0, -way[0] * wide / 2)
+    for k in range(count):
+        y = at[1] - tall / 2 + k * pitch
+        low, high = y + pitch * 0.3, y + pitch * 0.95
+        m.flat((at[0] + way[0] * 0.001, y + pitch * 0.2, at[2] + way[2] * 0.001), way, wide, pitch * 0.4, GLASS)
+        spot = lambda s, up, off: (at[0] + s * right[0] + way[0] * off, up, at[2] + s * right[2] + way[2] * off)
+        m.face([spot(-1, low, out), spot(1, low, out), spot(1, high, 0.001), spot(-1, high, 0.001)], tint)
+
+
+def controller(name, w, h, d, bottom):
+    """
+    A motor's controller, with its overload inside: one tall door like those of
+    the motor cabinets, a button to reset it and the conduit on top. The game
+    draws the name plate, the ammeter's face and the lamp, where
+    src/world/controllers.ts says. Made facing south.
+    """
+    m = Model(name)
+    back, front = -d / 2 + 0.005, d / 2 - 0.09
+    door = tuple(c * 1.13 for c in NEWER)
+    m.box((-w / 2 + 0.05, 0, back), (w / 2 - 0.05, 0.08, front - 0.03), DARK, step=0.5, skip='bottom north')
+    m.box((-w / 2 + 0.02, 0.08, back), (w / 2 - 0.02, 1.9, front), NEWER, step=0.6, skip='bottom north')
+    m.panel((0, 0.99, front), SOUTH, w - 0.1, 1.76, 0.022, door)
+    face = front + 0.022
+    # Hinges on the left, and the handle that holds it shut on the right.
+    for y in (0.34, 0.99, 1.66):
+        m.tube([(-w / 2 + 0.05, y - 0.05, face), (-w / 2 + 0.05, y + 0.05, face)], 0.016, DARK, sides=6)
+    m.box((w / 2 - 0.13, 0.9, face), (w / 2 - 0.095, 1.08, face + 0.025), DARK, skip='north')
+    m.box((w / 2 - 0.122, 0.91, face + 0.025), (w / 2 - 0.103, 1.03, face + 0.045), WORN, skip='north')
+    slats(m, (0, 0.46, face), SOUTH, 0.5, 0.3, 6, door)
+    # The ammeter's case, the lamp's collar and the button to reset it.
+    m.tube([(0, 1.47, face), (0, 1.47, face + 0.02)], 0.118, DARK, sides=14, caps=False)
+    m.tube([(-0.15, 1.19, face), (-0.15, 1.19, face + 0.018)], 0.068, DARK, sides=10, caps=False)
+    m.tube([(0.15, 1.19, face), (0.15, 1.19, face + 0.014)], 0.05, DARK, sides=10)
+    m.tube([(0.15, 1.19, face + 0.014), (0.15, 1.19, face + 0.05)], 0.033, GRIP, sides=10)
+    for x in (-0.3, 0.3):
+        for y in (0.15, 1.83):
+            m.stud((x, y, face), SOUTH, 0.01, DARK)
+    # The gland the conduit leaves by.
+    m.tube([(0, 1.9, back + 0.08), (0, 1.94, back + 0.08)], 0.055, STEEL, sides=8)
+    m.tube([(0, 1.94, back + 0.08), (0, h, back + 0.08)], 0.026, STEEL, sides=8, caps=False)
+    return m
+
+
 def make_room(area, makers, out, loose, top=math.inf, wanted=None):
     """
     Makes every machine that stands in one area of the map, each checked against
@@ -139,9 +189,13 @@ def make_room(area, makers, out, loose, top=math.inf, wanted=None):
         w, h, d = e['w'], round(e['h'] - e['bottom'], 3), e['d']
         # Machines of one kind and size share a model. The game finds it by this name.
         kind = e['name'][:-2] if e['name'][-2:] in (' A', ' B') else e['name']
+        # Every motor controller is the same cabinet.
+        maker = e['name']
+        if maker.endswith(' controller'):
+            kind = maker = 'Motor controller'
         name = f'{kind} {w:g}x{h:g}x{d:g}'
         if name not in models:
-            models[name] = (makers[e['name']](name, w, h, d, e['bottom']), (w, h, d), e['bottom'] % 4 == 0)
+            models[name] = (makers[maker](name, w, h, d, e['bottom']), (w, h, d), e['bottom'] % 4 == 0)
     for name, make in loose.items():
         models[name] = (make(name), None, False)
 

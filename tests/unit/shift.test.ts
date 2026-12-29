@@ -126,7 +126,7 @@ function shift() {
       const other = side === 'A' ? 'B' : 'A';
       wait(WALK_SECONDS);
       job(`Feed pump ${other}`, `Start pump ${other}`);
-      job(`Feed pump ${side}`, `Reset pump ${side}`);
+      job(`Feed pump ${side} controller`, `Reset pump ${side}`);
     } else if (what === 'feedwaterValve') {
       wait(WALK_SECONDS);
       job('Feedwater valve', 'Free valve');
@@ -142,7 +142,7 @@ function shift() {
       set('Load', 0.2);
       set('Feedwater', 0.2);
       wait(WALK_SECONDS);
-      job(fan, 'Reset fan');
+      job(`${fan} controller`, 'Reset fan');
       job(fan, 'Start fan');
       wait(WALK_SECONDS);
       button(SWITCHES.boiler);

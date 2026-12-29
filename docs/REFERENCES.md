@@ -124,6 +124,14 @@ From the same kind of manuals, and with the same limits.
 | A backup generator has a small tank of its own, with a gauge, a vent, a way to fill it, and pipes to and from the engine | In the corner, over a tray. It is filled from outside |
 | Clear floor in front of the switchgear, to pull a breaker out | A spare one waits on its truck |
 
+## Motor controllers
+General practice, not checked against one of the manuals below.
+
+| Idea | How the game uses it |
+| --- | --- |
+| A motor's overload is in its controller, and is reset there by hand | A cabinet close by each feed pump and fan, with a reset button and a lamp |
+| A large motor has a breaker of its own in the switchgear | The air fan has one now, like the feed pumps and the exhaust fan |
+
 ## Manuals
 They are part of the Whole Building Design Guide, https://www.wbdg.org:
 - TM 5-650, Central Boiler Plants

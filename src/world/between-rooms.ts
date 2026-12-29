@@ -1,4 +1,5 @@
 // What the game shows that no one room builds: the boards with words on them,
+// the lettering and lamps of the motor controllers,
 // the glass of the emergency lamps, the sight glass, the drum gauges and the
 // matching dial's needle, and a little flat gray under and between the rooms.
 // Each is left out while it can't be seen.
@@ -21,7 +22,9 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import light from '../data/light.json' with { type: 'json' };
 import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
+import type { Readings } from '../sim/plant.ts';
 import type { Rect } from './collision.ts';
+import { createControllers } from './controllers.ts';
 import { emergencyLamp, lightFrom } from './emergency.ts';
 import { createDrumGauges } from './gauges.ts';
 import { STATION } from './layout.ts';
@@ -69,6 +72,8 @@ export interface BetweenRooms {
   things: { thing: Object3D; box: Box3; kind: Loose }[];
   /** How far round the matching dial's needle is, in turns from the top, and how full the drum is, from 0 to 1. */
   set(outOfStep: number, drumLevel: number): void;
+  /** Lights the lamps of whatever has tripped. */
+  watch(now: Readings): void;
   burn(lamps: Burning): void;
   /** How bright everything lit is, 1 being as made. */
   tune(brightness: number): void;
@@ -190,6 +195,9 @@ export function createBetweenRooms(occluders: readonly Rect[]): BetweenRooms {
   needle.position.set(cabinet.minX - 0.005, cabinet.bottom + dialUp, (cabinet.minZ + cabinet.maxZ) / 2);
   add(needle, 'sign');
 
+  const controllers = createControllers((paint) => litBy(paint, true), lightAt);
+  for (const thing of controllers.things) add(thing, 'sign');
+
   const gauges = createDrumGauges();
   add(gauges.mesh, 'sign');
 
@@ -200,7 +208,9 @@ export function createBetweenRooms(occluders: readonly Rect[]): BetweenRooms {
       needle.rotation.x = outOfStep * Math.PI * 2;
       gauges.set(drumLevel);
     },
+    watch: controllers.watch,
     burn({ station, emergency: batteries }) {
+      controllers.burn(station);
       lights.lampPower.value = station;
       lights.sparePower.value = batteries;
       glass.color.set(GLASS).multiplyScalar(Math.max(GLASS_OUT, batteries));
@@ -210,7 +220,7 @@ export function createBetweenRooms(occluders: readonly Rect[]): BetweenRooms {
     tune(brightness) {
       solid.color.setScalar(brightness);
       paintwork.color.setScalar(brightness);
-      for (const paint of lettering) paint.color.setScalar(brightness);
+      for (const paint of [...lettering, ...controllers.lettering]) paint.color.setScalar(brightness);
     },
   };
 }

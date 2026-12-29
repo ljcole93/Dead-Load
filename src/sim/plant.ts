@@ -20,6 +20,9 @@ export type Machine =
 /** What can go wrong by itself, each in its own way. A chute is above the feeder with its letter. */
 export type Equipment = 'feedPumpA' | 'feedPumpB' | 'feedwaterValve' | 'chuteA' | 'chuteB' | 'airFan' | 'exhaustFan';
 
+/** The machines driven by a motor with an overload in its controller. */
+export type Motor = 'feedPumpA' | 'feedPumpB' | 'airFan' | 'exhaustFan';
+
 /** The steps the plant can refuse. A machine's name means starting it. */
 export type Step =
   | Machine
@@ -104,6 +107,8 @@ export interface Readings {
   boilerDrain: number;
   /** A feed pump that has tripped and hasn't been reset, whether or not the other carries the flow. */
   feedPumpTripped: Readonly<Record<'feedPumpA' | 'feedPumpB', boolean>>;
+  /** A motor whose overload has tripped and hasn't been reset at its controller. */
+  overloadTripped: Readonly<Record<Motor, boolean>>;
   airDemand: number;
   airFlow: number;
   /** Fuel reaching the furnace, which is less than demand if a feeder stops. */
@@ -293,7 +298,7 @@ export function whyNot(p: Plant, step: Step): string | undefined {
     case 'exhaustFan':
     case 'feedPumpA':
     case 'feedPumpB':
-      return p.broken[step] ? 'It has tripped. Reset it by hand, at the machine.' : undefined;
+      return p.broken[step] ? 'It has tripped. Reset it by hand, at the controller by the machine.' : undefined;
     case 'startPurge':
       if (p.fireLit) return 'The fire is lit. Put it out first.';
       if (p.purgeTicks > 0) return p.purgeTicks < PURGE_TICKS ? 'The purge is already running.' : 'The furnace is already purged.';
@@ -475,6 +480,8 @@ export function readPlant(p: Plant): Readings {
     safetyValves: safetyValves(p),
     feedwaterFlow: feedwaterFlow(p),
     feedPumpTripped: { feedPumpA: p.broken.feedPumpA, feedPumpB: p.broken.feedPumpB },
+    // Nothing else trips a motor yet.
+    overloadTripped: { feedPumpA: p.broken.feedPumpA, feedPumpB: p.broken.feedPumpB, airFan: p.broken.airFan, exhaustFan: p.broken.exhaustFan },
     isolationValve: p.isolationValve,
     boilerDrain: p.boilerDrain,
     airDemand: p.airDemand,

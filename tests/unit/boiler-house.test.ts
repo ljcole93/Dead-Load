@@ -48,7 +48,9 @@ const STANDING: [string, number, number, number, number][] = [
   ['Fuel feeder A', 10.2, 4, 12, WEST],
   ['Fuel feeder B', 10.2, 4, 17.8, WEST],
   ['Exhaust fan', 4.8, 0, 2, WEST],
+  ['Exhaust fan controller', 8.05, 0, 1.4, NORTH],
   ['Air fan', 4.8, 0, 28, WEST],
+  ['Air fan controller', 5.45, 0, 28.6, Math.PI],
   ['Boiler drain', 9.5, 0, 7.6, WEST],
   ['Sight glass', 4, 8, 21.1, NORTH],
   ['Level gauge', 6.1, 8, 11.25, WEST],
@@ -94,7 +96,8 @@ test('a tripped fan: reset it and start it by hand, then purge and relight', () 
     let p = pass(breakDown(runningPlant(0.6), fan), 1).plant;
     expect(readPlant(p).boilerTripped).toBe(true);
     expect(lookAt(at, p)).toBe('Tripped');
-    expect(labels(at, p)).toEqual(['Reset fan']);
+    expect(labels(at, p)).toEqual([]);
+    expect(labels(`${at} controller`, p)).toEqual(['Reset fan']);
     p = does(p, `fix ${fan}`);
     expect(labels(at, p)).toEqual(['Start fan']);
     p = does(p, `start ${fan}`);
