@@ -22,14 +22,19 @@ export type Speeds = Record<Mover, number>;
 const each = <T>(value: (name: Mover) => T): Record<Mover, T> => Object.fromEntries(MOVERS.map((name) => [name, value(name)])) as Record<Mover, T>;
 
 /** Where everything settles, if nothing changes. */
-export const speedsNow = ({ running, turbineSpeed }: Readings): Speeds => each((name) => (name === 'turbine' ? Math.max(0, turbineSpeed) : Number(running[name])));
+export const speedsNow = ({ running, motorSpeed, turbineSpeed }: Readings): Speeds =>
+  each((name) => {
+    if (name === 'turbine') return Math.max(0, turbineSpeed);
+    // What has no drive goes flat out or not at all.
+    return name in motorSpeed ? motorSpeed[name as Motor] : Number(running[name]);
+  });
 
 /** A machine takes a moment to run up and longer to run down, as its sound does. The turbine is where the plant has it. */
 export function stepSpeeds(speeds: Speeds, now: Readings, seconds: number): Speeds {
   const target = speedsNow(now);
   return each((name) => {
     if (name === 'turbine') return target.turbine;
-    return target[name] > speeds[name] ? Math.min(1, speeds[name] + seconds / sounds.runUpSeconds) : Math.max(target[name], speeds[name] - seconds / sounds.runDownSeconds);
+    return target[name] > speeds[name] ? Math.min(target[name], speeds[name] + seconds / sounds.runUpSeconds) : Math.max(target[name], speeds[name] - seconds / sounds.runDownSeconds);
   });
 }
 
@@ -54,8 +59,20 @@ export function jitter(seconds: number, which: number): [number, number, number]
   return [x!, y!, z!];
 }
 
-/** The lamp on a motor controller. It needs the station's power, so in a blackout it is dark whatever has tripped. */
-export const overloadLit = ({ overloadTripped, stationPowered }: Readings, motor: Motor): boolean => stationPowered && overloadTripped[motor];
+/** A motor's controller has power while the station has and its breaker is in. */
+const driveLive = ({ stationPowered, motorBreakerTripped }: Readings, motor: Motor): boolean => stationPowered && !motorBreakerTripped[motor];
+
+/** The lamp on a motor controller. It needs power, so in a blackout or with the breaker out it is dark whatever has tripped. */
+export const overloadLit = (now: Readings, motor: Motor): boolean => driveLive(now, motor) && now.overloadTripped[motor];
+
+/** The number on a drive's screen, the motor's speed in percent. Nothing at all on a dead one. */
+export const driveScreen = (now: Readings, motor: Motor): number | undefined => (driveLive(now, motor) ? Math.round(now.motorSpeed[motor] * 100) : undefined);
+
+/** How far round its scale a controller's ammeter stands, from 0 to 1. It is a sign of life, not a measurement. */
+export const ammeterShare = (now: Readings, motor: Motor): number => now.motorSpeed[motor] * data.drive.ammeterAtTopSpeed;
+
+/** How far round its scale a feed pump's discharge gauge stands, from 0 to 1. It needs no power. */
+export const dischargeShare = (now: Readings, pump: 'feedPumpA' | 'feedPumpB'): number => share(now.dischargePressure[pump] / data.gauge.fullPressure);
 
 export interface Smoke {
   /** Puffs a second from the stack. */

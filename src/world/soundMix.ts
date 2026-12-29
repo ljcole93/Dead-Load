@@ -44,21 +44,28 @@ function roomsAt({ x, y, z }: Point): Room[] {
   return rooms.length ? rooms : ['outside'];
 }
 
-/** Whether each machine is turning, from 0, stopped, to 1, at full speed. */
-export type Spins = Record<'airFan' | 'exhaustFan' | 'feedPumpA' | 'feedPumpB', number>;
+type Fan = 'airFan' | 'exhaustFan' | 'feedPumpA' | 'feedPumpB';
 
-export const spinsNow = ({ running }: Readings): Spins => ({
-  airFan: Number(running.airFan),
-  exhaustFan: Number(running.exhaustFan),
-  feedPumpA: Number(running.feedPumpA),
-  feedPumpB: Number(running.feedPumpB),
+/**
+ * Whether each machine is turning, from 0, stopped, to 1, run up, which is how
+ * loud it is. And how fast, from 0 to 1, its top speed, which is its pitch.
+ */
+export type Spins = Record<Fan, number> & { speeds: Record<Fan, number> };
+
+const each = (value: (name: Fan) => number): Record<Fan, number> => ({
+  airFan: value('airFan'),
+  exhaustFan: value('exhaustFan'),
+  feedPumpA: value('feedPumpA'),
+  feedPumpB: value('feedPumpB'),
 });
+
+export const spinsNow = ({ running, motorSpeed }: Readings): Spins => ({ ...each((name) => Number(running[name])), speeds: each((name) => motorSpeed[name]) });
 
 /** A machine takes a moment to run up, and longer to run down. */
 export function stepSpins(spins: Spins, now: Readings, seconds: number): Spins {
-  const step = (name: keyof Spins): number =>
-    now.running[name] ? Math.min(1, spins[name] + seconds / data.runUpSeconds) : Math.max(0, spins[name] - seconds / data.runDownSeconds);
-  return { airFan: step('airFan'), exhaustFan: step('exhaustFan'), feedPumpA: step('feedPumpA'), feedPumpB: step('feedPumpB') };
+  const target = spinsNow(now);
+  const step = (from: number, to: number): number => (to > from ? Math.min(to, from + seconds / data.runUpSeconds) : Math.max(to, from - seconds / data.runDownSeconds));
+  return { ...each((name) => step(spins[name], target[name])), speeds: each((name) => step(spins.speeds[name], target.speeds[name])) };
 }
 
 export interface Voice {
@@ -89,7 +96,10 @@ const alarmSounding = (now: Readings, alarms: Alarms): boolean => now.gaugesLive
 function levels(spins: Spins, now: Readings, alarms: Alarms): Record<VoiceName, number> {
   const open = now.safetyValves;
   return {
-    ...spins,
+    airFan: spins.airFan,
+    exhaustFan: spins.exhaustFan,
+    feedPumpA: spins.feedPumpA,
+    feedPumpB: spins.feedPumpB,
     safetyValves: open > 0 ? data.leastOpen + (1 - data.leastOpen) * open : 0,
     alarm: alarmSounding(now, alarms) ? 1 : 0,
   };
@@ -107,11 +117,11 @@ export function mixAt(spins: Spins, now: Readings, alarms: Alarms, ear: Point): 
     const full = voice.nearMetres ?? data.nearMetres;
     const near = (full / Math.max(full, away)) ** (voice.falloff ?? data.falloff);
     const clear = rooms.some((room) => voice.clearIn.includes(room));
-    const spin = name in spins ? spins[name as keyof Spins] : 1;
+    const speed = name in spins.speeds ? spins.speeds[name as Fan] : 1;
     return {
       name,
       gain: voice.volume * level[name] * near * (clear ? 1 : (voice.wallGain ?? data.wallGain)),
-      pitch: data.slowPitch + (1 - data.slowPitch) * spin,
+      pitch: data.slowPitch + (1 - data.slowPitch) * speed,
       cutoff: clear ? data.openHz : (voice.wallHz ?? data.wallHz),
     };
   });

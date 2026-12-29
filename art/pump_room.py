@@ -78,12 +78,6 @@ def feed_pump(name, w, h, d, bottom):
     flange(m, (0.16, cy + 0.06, -0.3), NORTH, 0.125, STEEL, bolts=8, thick=0.025, sides=16)
     flange(m, (0.16, 0.92, -0.5), UP, 0.13, STEEL, bolts=8, thick=0.03, sides=16)
 
-    # Pressure before and after, for whoever is starting it.
-    m.tube([(0.12, cy + 0.2, 0.06), (0.12, 0.89, 0.06)], 0.011, WORN, sides=6, caps=False)
-    m.tube([(0.36, cy + 0.2, 0.06), (0.36, 0.89, 0.06)], 0.011, WORN, sides=6, caps=False)
-    m.box((0.02, 0.8, 0.03), (0.46, 0.985, 0.06), STEEL, bevel=0.01)
-    for dx in (0.13, 0.35):
-        dial(m, (dx, 0.892, 0.09), SOUTH, 0.074)
     for s in (0.3, 0.36):
         m.tube([(-0.3, 0.25, s), (0.02, 0.25, s), (0.05, 0.36, s - 0.09)], 0.01, WORN, sides=5, caps=False)
     m.box((0.18, 0.31, 0.19), (0.38, 0.41, 0.196), WORN)

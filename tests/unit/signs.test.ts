@@ -20,13 +20,13 @@ const after = (plant: Plant, seconds: number) => {
 
 test('a stopped fan runs down over a second or two, and the other keeps going', () => {
   const stopped = readPlant(stopMachine(running(), 'airFan'));
-  let speeds = speedsNow(readPlant(running()));
-  speeds = stepSpeeds(speeds, stopped, 0.5);
+  const before = speedsNow(readPlant(running()));
+  let speeds = stepSpeeds(before, stopped, 0.5);
   expect(speeds.airFan).toBeGreaterThan(0);
-  expect(speeds.airFan).toBeLessThan(1);
+  expect(speeds.airFan).toBeLessThan(before.airFan);
   speeds = stepSpeeds(speeds, stopped, 3);
   expect(speeds.airFan).toBe(0);
-  expect(speeds.exhaustFan).toBe(1);
+  expect(speeds.exhaustFan).toBe(before.exhaustFan);
 });
 
 test('the turbine turns at the speed the plant has, so it coasts down slowly after a trip', () => {
