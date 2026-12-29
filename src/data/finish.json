@@ -1,5 +1,5 @@
 {
-  "about": "How the halls are finished, unless a hall says otherwise in its own file. Colors are light in linear terms. No red or amber, which are only for alarms.",
+  "about": "How the halls are finished, unless a hall says otherwise in its own file. Colors are light in linear terms. No red or amber, which are for alarms and painted signs (docs/DESIGN.md).",
   "plateMetres": 2,
   "plateKeep": 0.34,
   "plateBumps": 0.85,

@@ -25,6 +25,7 @@ import { spinsNow } from '../../src/world/soundMix.ts';
 import { CONTROLLER_PARTS, SCREEN_GLYPHS } from '../../src/world/textures.ts';
 import { STATION } from '../../src/world/layout.ts';
 import { workplace } from '../../src/world/work.ts';
+import { type Rect, apart } from './rects.ts';
 
 // There is no page here to paint the faces on.
 vi.mock('../../src/world/textures.ts', async (original) => ({ ...(await original<object>()), controllerFace: () => new Texture(), pressureFace: () => new Texture() }));
@@ -206,11 +207,7 @@ test('each pump’s gauge stands at its own pump, moves with it alone and needs 
   expect(needle(0)).not.toEqual(up);
 });
 
-type Rect = [left: number, bottom: number, wide: number, tall: number];
 const items = Object.entries(door.items) as [string, Rect][];
-/** The space between two rectangles, or less than none if they overlap. */
-const apart = ([ax, ay, aw, ah]: Rect, [bx, by, bw, bh]: Rect): number => Math.max(bx - ax - aw, ax - bx - bw, by - ay - ah, ay - by - bh);
-
 test('nothing on a drive’s door overlaps: 2 cm between any two, and 3 cm from the edge', () => {
   const [left, bottom, wide, tall] = door.door as Rect;
   items.forEach(([name, rect], i) => {

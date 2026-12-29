@@ -19,7 +19,7 @@ Every image, sound and font gets a row before it merges.
 | Fan hum, pump whine, safety valve roar and alarm tone (made by the game, no file) | This project, `src/world/sound.ts` and `src/data/sounds.json` | Original. Nothing recorded or copied |
 | `src/assets/models/boiler-house.glb` (22 models) | This project, `art/boiler_house.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |
 | `src/assets/models/fittings.glb` (10 valves and other fittings) | This project, `art/fittings.py` | Original. Made in Blender from the script |
-| `src/assets/models/electrical-room.glb` (18 models) | This project, `art/electrical_room.py` | Original. Made in Blender from the script |
+| `src/assets/models/electrical-room.glb` (21 models) | This project, `art/electrical_room.py` | Original. Made in Blender from the script |
 | `src/assets/models/pump-room.glb` (8 models) | This project, `art/pump_room.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |
 | `src/assets/models/turbine-hall.glb` (27 models) | This project, `art/turbine_hall.py` | Original. Made in Blender from the script |
 | `src/assets/models/yards.glb` (the yards' machines and lamps, the gate, windows, louvres and downpipes) | This project, `art/yards.py` | Original. Made in Blender from the script |
