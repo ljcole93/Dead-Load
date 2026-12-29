@@ -2,7 +2,7 @@
 // strikes. What each one does to the plant is worked out in plant.ts.
 import data from '../data/casualties.json' with { type: 'json' };
 import night from '../data/night.json' with { type: 'json' };
-import { type Equipment, type Plant, readPlant } from './plant.ts';
+import { type Equipment, type Motor, type Plant, readPlant } from './plant.ts';
 import { nextRandom } from './rng.ts';
 
 /** Each casualty, as the equipment it can strike. */
@@ -14,6 +14,19 @@ const CASUALTIES: readonly (readonly Equipment[])[] = [
 ];
 
 export const EQUIPMENT: readonly Equipment[] = CASUALTIES.flat();
+
+const MOTORS: readonly Equipment[] = ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'];
+const isMotor = (equipment: Equipment): equipment is Motor => MOTORS.includes(equipment);
+
+/** Stops a pump or a fan by its breaker rather than its overload. Again changes nothing. */
+export function tripBreaker(p: Plant, motor: Motor): Plant {
+  if (p.motorBreakerTripped[motor]) return p;
+  return { ...p, motorBreakerTripped: { ...p.motorBreakerTripped, [motor]: true }, running: { ...p.running, [motor]: false } };
+}
+
+/** Puts a motor's breaker back on. One that hasn't tripped is left as it is. */
+export const resetBreaker = (p: Plant, motor: Motor): Plant =>
+  p.motorBreakerTripped[motor] ? { ...p, motorBreakerTripped: { ...p.motorBreakerTripped, [motor]: false } } : p;
 
 /** Only a machine that is running can fail. */
 function canFail(p: Plant, equipment: Equipment): boolean {
@@ -30,7 +43,7 @@ function canFail(p: Plant, equipment: Equipment): boolean {
   }
 }
 
-/** Trips a pump or a fan, sticks the valve or plugs a chute. Again changes nothing. */
+/** Trips a pump's or a fan's overload, sticks the valve or plugs a chute. Again changes nothing. */
 export function breakDown(p: Plant, equipment: Equipment): Plant {
   if (p.broken[equipment]) return p;
   const broken = { ...p.broken, [equipment]: true };
@@ -90,6 +103,12 @@ export function stepCasualties(schedule: Schedule, p: Plant): { schedule: Schedu
   const which = nextRandom(schedule.rng);
   const where = nextRandom(which.state);
   const places = possible[Math.floor(which.value * possible.length)];
-  const place = places?.[Math.floor(where.value * places.length)];
-  return { schedule: nextWait(where.state, now.wear), plant: place ? breakDown(p, place) : p };
+  const at = where.value * (places?.length ?? 0);
+  const place = places?.[Math.floor(at)];
+  const next = nextWait(where.state, now.wear);
+  if (!place) return { schedule: next, plant: p };
+  // What is left of that roll says which way a motor stops, so it takes no roll of
+  // its own and a seed's night keeps the same breakdowns at the same times.
+  const breaker = isMotor(place) && at % 1 < data.breakerShare;
+  return { schedule: next, plant: breaker ? tripBreaker(p, place) : breakDown(p, place) };
 }

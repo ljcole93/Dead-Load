@@ -1,5 +1,6 @@
 {
   "shortestGapSeconds": 75,
   "longestGapSeconds": 135,
-  "valveSticksAt": 0.6
+  "valveSticksAt": 0.6,
+  "breakerShare": 0.333333
 }

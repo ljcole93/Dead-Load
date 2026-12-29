@@ -77,9 +77,12 @@ milestone 5.
   by following them.
 - The generator is connected by hand, at the breaker on the turbine floor.
 - The feed pumps and the two fans each have a motor controller close by, with an
-  overload inside. A tripped one is reset there and started at the machine or the
-  board. Its amber lamp is the only sign that the overload is the cause, and it
-  is dark without power. The breakers are in the electrical room.
+  overload inside, and a breaker in the electrical room's switchgear. Either can
+  trip, and each is reset only where it is. A tripped motor is then started at
+  the machine or the board. No alarm or words say which it was: the player has to
+  look. An overload trip lights the controller's amber lamp. A tripped breaker
+  cuts the controller's power, so the lamp stays dark, and the breaker's handle
+  rests halfway. In a blackout the lamp is dark for both.
 - With no power, every lamp goes out and emergency lamps light the ways out until
   the batteries run down. Signs can always be read. The backup generator starts by
   hand, in the electrical room.

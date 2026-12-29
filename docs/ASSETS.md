@@ -6,6 +6,7 @@ Every image, sound and font gets a row before it merges.
 | --- | --- | --- |
 | Area and exit signs (drawn by the game, no file) | This project, `src/world/between-rooms.ts` | Original. Uses the device's own sans-serif font |
 | Name plates, ammeter faces and lamps of the motor controllers (drawn by the game, no file) | This project, `src/world/controllers.ts` and `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
+| Handles of the motor breakers in the switchgear (drawn by the game, no file) | This project, `src/world/breakers.ts` | Original |
 | `src/assets/textures/Concrete049_1K-JPG_*.jpg` (Color, NormalGL) | ambientCG | CC0 1.0. Unchanged files from [Concrete049](https://ambientcg.com/view?id=Concrete049), 1K JPG |
 | `src/assets/textures/MetalPlates001_1K-JPG_*.jpg` (Color, NormalGL, Roughness) | ambientCG | CC0 1.0. Unchanged files from [MetalPlates001](https://ambientcg.com/view?id=MetalPlates001), 1K JPG |
 | Control room textures, gauge faces and labels (drawn by the game, no file) | This project, `src/world/textures.ts` | Original. Uses the device's own sans-serif font |

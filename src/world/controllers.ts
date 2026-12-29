@@ -1,5 +1,5 @@
 // What the game draws on the motor controller cabinets: the name plate, the
-// ammeter's face, and the amber lamp that says the overload has tripped. The
+// ammeter, and the amber lamp that says the overload has tripped. The
 // rooms draw the cabinets themselves, from art/parts.py, which says where each
 // of these goes.
 import { BufferGeometry, CircleGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from 'three';
@@ -19,7 +19,7 @@ const LAMP = { x: -0.15, y: 1.19, radius: 0.052, out: 0.022 };
 const LAMP_NAME = { x: -0.15, y: 1.07, wide: 0.24, tall: 0.06 };
 /** How far behind the cabinet's front the face of its door is. */
 const DOOR_BACK = 0.068;
-const PICTURE = [512, 384] as const;
+const PICTURE = [512, 512] as const;
 // Amber, lit and not. Unlit glass is never brighter than the room it is in.
 const LIT = 0xffae1a;
 const UNLIT = 0x4a3410;
@@ -41,10 +41,30 @@ function showing(shape: BufferGeometry, [left, top, wide, tall]: readonly [numbe
   return shape;
 }
 
+/** Moves what an ammeter shows between its two faces in the picture, so it costs nothing to draw. */
+function showRunning(dial: Dial, running: boolean): void {
+  const { ammeter, ammeterRunning } = CONTROLLER_PARTS;
+  const [across, down] = running ? [(ammeterRunning[0] - ammeter[0]) / PICTURE[0], (ammeterRunning[1] - ammeter[1]) / PICTURE[1]] : [0, 0];
+  const uv = dial.picture.getAttribute('uv');
+  dial.atRest.forEach(([u, v], i) => uv.setXY(dial.first + i, u + across, v - down));
+  uv.needsUpdate = true;
+  dial.running = running;
+}
+
+interface Dial {
+  motor: Motor;
+  /** The merged picture, and where in it the ammeter's corners are. */
+  picture: BufferGeometry;
+  first: number;
+  atRest: [number, number][];
+  running: boolean;
+}
+
 export function createControllers(lit: (paint: MeshBasicMaterial) => MeshBasicMaterial, lightAt: (at: Point, normal: Point) => [number, number, number]): Controllers {
   const things: Object3D[] = [];
   const lettering: MeshBasicMaterial[] = [];
   const lamps: { motor: Motor; paint: MeshBasicMaterial; on: boolean }[] = [];
+  const dials: Dial[] = [];
   let power = 1;
   const color = (lamp: (typeof lamps)[number]) => {
     lamp.paint.color.set(lamp.on ? LIT : UNLIT);
@@ -66,6 +86,14 @@ export function createControllers(lit: (paint: MeshBasicMaterial) => MeshBasicMa
       showing(new PlaneGeometry(LAMP_NAME.wide, LAMP_NAME.tall), CONTROLLER_PARTS.lamp).translate(LAMP_NAME.x, LAMP_NAME.y, face + 0.006),
     ].map((shape) => put(shape));
     const picture = mergeGeometries(flat);
+    const [plate, ammeter] = [flat[0]!.getAttribute('position').count, flat[1]!.getAttribute('uv')];
+    dials.push({
+      motor: job.what as Motor,
+      picture,
+      first: plate,
+      atRest: Array.from({ length: ammeter.count }, (_, i) => [ammeter.getX(i), ammeter.getY(i)]),
+      running: false,
+    });
     const middle = new Vector3(0, AMMETER.y, face).applyAxisAngle(new Vector3(0, 1, 0), turn);
     const light = lightAt(
       { x: (cabinet.minX + cabinet.maxX) / 2 + middle.x, y: cabinet.bottom + middle.y, z: (cabinet.minZ + cabinet.maxZ) / 2 + middle.z },
@@ -85,6 +113,7 @@ export function createControllers(lit: (paint: MeshBasicMaterial) => MeshBasicMa
     things,
     lettering,
     watch(now) {
+      for (const dial of dials) if (now.running[dial.motor] !== dial.running) showRunning(dial, !dial.running);
       for (const lamp of lamps) {
         const on = overloadLit(now, lamp.motor);
         if (on === lamp.on) continue;

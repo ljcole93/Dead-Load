@@ -70,6 +70,10 @@ so a new entry takes the next free one wherever it sits.
 52. Either feed pump tripping raises an amber alarm, even if the other carries
     on. It stays lit until the pump is reset, and sounds again if the second
     pump trips too.
+54. A feed pump or a fan can also stop because its breaker tripped. Only
+    resetting the breaker, at its door in the switchgear, lets it start again.
+    Resetting the overload at its controller does nothing then, and the other way
+    round, and no alarm or words say which it was.
 
 Red means act now. Amber means find out why. Each alarm arrives with the system
 it watches, so some come after milestone 3.
@@ -88,10 +92,10 @@ it watches, so some come after milestone 3.
 
 | # | Casualty | What the player notices | Where to go and what to do | If ignored |
 | --- | --- | --- | --- | --- |
-| 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily | Start the standby pump from the board, or by hand at the pump. Reset the tripped one at the motor controller by it | Boiler trips on low level |
+| 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily | Start the standby pump from the board, or by hand at the pump. Reset the tripped one, at the motor controller by it or at its breaker | Boiler trips on low level |
 | 15 | Feedwater valve sticks | Valve demand moves but flow doesn't | Free it or work it by hand at the valve | Level drifts to a trip |
 | 16 | Fuel chute plugs | Pressure sags, one feeder turns with no fuel | Stop that feeder, clear the chute at the boiler | Pressure and output keep falling |
-| 17 | Fan trips | The draft noise stops and the boiler trips | Reset the fan at the motor controller by it, purge, relight | No power until it's fixed |
+| 17 | Fan trips | The draft noise stops and the boiler trips | Reset the fan, at the motor controller by it or at its breaker, purge, relight | No power until it's fixed |
 | 18 | Drum level gauge drifts | One gauge disagrees with the others. Automatic control follows the bad one and drives real level the opposite way | Switch to a good gauge, or read the sight glass at the drum | Trip with the board showing nothing wrong |
 | 19 | Wet fuel | Pressure and furnace temperature fall while fuel feed climbs | Lower load, switch to dry stock in the yard | Slow loss of the fire |
 | 20 | Fuel conveyor stops | Bin level falls with everything else normal | Clear the belt outside, in the yard | Fire goes out when the bin empties |

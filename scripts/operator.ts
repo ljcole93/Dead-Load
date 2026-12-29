@@ -2,13 +2,13 @@
 // load. It goes by the gauges and presses one thing at a time, like a player at
 // the board. With casualties on, it walks out to fix them and presses nothing
 // until it is back.
-import { createSchedule, EQUIPMENT, fix, type Schedule, stepCasualties, whyNotFix } from '../src/sim/casualties.ts';
+import { createSchedule, EQUIPMENT, fix, resetBreaker, type Schedule, stepCasualties, whyNotFix } from '../src/sim/casualties.ts';
 import {
   closeBreaker,
   coldPlant,
-  type Equipment,
   lightFire,
   type Machine,
+  type Motor,
   type Plant,
   readPlant,
   resetBoiler,
@@ -30,6 +30,8 @@ const SECONDS_BETWEEN_PRESSES = 2;
 /** To walk to a casualty and fix it, and then to walk back. */
 const SECONDS_OUT = 20;
 const SECONDS_BACK = 15;
+/** More again for a tripped breaker: the controller’s lamp is dark, so it is about 17 m on to the switchgear, and a second reset. */
+const SECONDS_TO_BREAKER = 15;
 /** How finely it moves a control. */
 const STEP = 0.05;
 /** Fuel for warming the boiler, and enough air to purge and to burn it. */
@@ -38,6 +40,7 @@ const WARMING_AIR = 0.6;
 
 const inSteps = (value: number): number => Math.min(1, Math.max(0, Math.round(value / STEP) * STEP));
 
+const MOTORS: Motor[] = ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'];
 const START_UP: Machine[] = ['backupGenerator', 'airFan', 'exhaustFan', 'conveyor'];
 
 /** What to press before walking out to a casualty, or no change if nothing is that urgent. */
@@ -108,19 +111,21 @@ export function runShift(seconds: number, seed?: number): Shift {
   let schedule: Schedule | undefined = seed === undefined ? undefined : createSchedule(seed, p);
   /** Ticks until it is back at the board, and what it went out to fix. */
   let away = 0;
-  let job: Equipment | undefined;
+  let job: ((p: Plant) => Plant) | undefined;
   const shift = { townPowered: Infinity, fullLoad: Infinity, trips: 0, casualties: 0, lowestLevel: 1, highestLevel: 0 };
   for (let tick = 1; tick <= seconds * TICKS_PER_SECOND; tick++) {
     if (away > 0) {
       away--;
       if (job && away <= SECONDS_BACK * TICKS_PER_SECOND) {
-        p = fix(p, job);
+        p = job(p);
         job = undefined;
       }
     } else if (tick % (SECONDS_BETWEEN_PRESSES * TICKS_PER_SECOND) === 0) {
       const first = pressFirst(p);
-      job = first === p ? EQUIPMENT.find((equipment) => !whyNotFix(first, equipment)) : undefined;
-      if (job) away = (SECONDS_OUT + SECONDS_BACK) * TICKS_PER_SECOND;
+      const broken = first === p ? EQUIPMENT.find((equipment) => !whyNotFix(first, equipment)) : undefined;
+      const breaker = first === p ? MOTORS.find((motor) => p.motorBreakerTripped[motor]) : undefined;
+      job = broken ? (at) => fix(at, broken) : breaker ? (at) => resetBreaker(at, breaker) : undefined;
+      if (job) away = (SECONDS_OUT + SECONDS_BACK + (broken ? 0 : SECONDS_TO_BREAKER)) * TICKS_PER_SECOND;
       else p = first === p ? press(p) : first;
     }
     const before = readPlant(p);

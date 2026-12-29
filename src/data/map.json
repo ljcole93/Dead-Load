@@ -135,6 +135,12 @@
     {"x": 8, "z": 17, "along": "x", "length": 5, "height": 4},
     {"x": 8, "z": 19, "along": "x", "length": 5, "height": 4}
   ],
+  "breakers": [
+    {"name": "Air fan breaker", "x": 16, "z": 19, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"},
+    {"name": "Feed pump A breaker", "x": 16, "z": 21, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"},
+    {"name": "Feed pump B breaker", "x": 16, "z": 23, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"},
+    {"name": "Exhaust fan breaker", "x": 16, "z": 26, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"}
+  ],
   "equipment": [
     {"name": "Board", "x": 26, "z": 22, "w": 1, "d": 3, "bottom": 4, "h": 4.8},
     {"name": "Alarm panel", "x": 25, "z": 15, "w": 2, "d": 0.3, "bottom": 4, "h": 6},

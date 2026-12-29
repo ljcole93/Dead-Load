@@ -10,6 +10,7 @@ import type { Page } from 'playwright-core';
 import player from '../src/data/player.json' with { type: 'json' };
 import { ALARM_TEXT } from '../src/ui/alarmText.ts';
 import { STATION } from '../src/world/layout.ts';
+import type { Rect } from '../src/world/collision.ts';
 import { workplace } from '../src/world/work.ts';
 import { SIZES, workBoard } from './shot-board.ts';
 import { FULL, type Game, type Stage, openTheatre } from './stage.ts';
@@ -363,7 +364,7 @@ async function jobs(say: Say): Promise<void> {
   await says(/^Running$/);
   if (!(await nothingToDo())) errors.push('A pump that runs as it should offered something to do');
   await test('Trip feed pump');
-  await says(/^Tripped$/);
+  await says(/^Stopped$/);
   await stage.picture('pump-tripped');
   await face(pumpB.x, pumpB.z);
   await says(/^Stopped$/);
@@ -371,14 +372,14 @@ async function jobs(say: Say): Promise<void> {
   await tap(stage, 'Start pump B');
   await says(/^Running$/);
   await face(pumpA.x, pumpA.z);
-  await says(/^Tripped$/);
-  if (!(await nothingToDo())) errors.push('A tripped pump could be reset at the pump');
+  await says(/^Stopped$/);
+  if (await page.getByRole('button', { name: 'Reset pump A', exact: true }).isVisible()) errors.push('A tripped pump could be reset at the pump');
   const controller = workplace('Feed pump A controller');
   const door = { x: (controller.minX + controller.maxX) / 2, z: controller.minZ };
   await goTo(24.2, door.z - 1);
   await goTo(door.x, door.z - 1);
   await face(door.x, door.z);
-  await says(/^Tripped$/);
+  await says(/^Stopped$/);
   await stage.picture('controller-tripped');
   await tap(stage, 'Reset pump A');
   await says(/^[2-9]\d% done$/);
@@ -479,6 +480,180 @@ async function jobs(say: Say): Promise<void> {
   await stage.picture('blackout-over');
   if (!(await nothingToDo())) errors.push('A running generator still offered something to do');
   say('Blacked out the station, was refused a pump, walked to the backup generator and brought the lights back.');
+  await stage.close();
+}
+
+/** A feed pump's two ways of stopping, which nothing but the lamp and the handle may tell apart. */
+const TRIPS = { overload: 'Trip feed pump', breaker: 'Trip pump breaker' } as const;
+type Kind = keyof typeof TRIPS;
+
+/** Where the player stands to work pump A, its controller and its breaker, and what they face there. */
+function pumpPlaces() {
+  const [pump, controller, breaker] = ['Feed pump A', 'Feed pump A controller', 'Feed pump A breaker'].map(workplace) as [Rect, Rect, Rect];
+  const middle = (r: Rect) => ({ x: (r.minX + r.maxX) / 2, z: (r.minZ + r.maxZ) / 2 });
+  return {
+    pump: { stand: [24.2, middle(pump).z], face: [pump.minX + 0.5, middle(pump).z] },
+    controller: { stand: [middle(controller).x, controller.minZ - 1], face: [middle(controller).x, controller.minZ] },
+    breaker: { stand: [breaker.maxX + 1.1, middle(breaker).z], face: [breaker.maxX, middle(breaker).z] },
+  } as const;
+}
+
+/** Everything written on the screen just now, but for the frame counter. */
+const wordsOnScreen = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const counter = document.querySelector<HTMLElement>('#fps')!;
+    return document.body.innerText.replace(counter.innerText, '').trim();
+  });
+
+/**
+ * Trips feed pump A each way and does the very same things both times. Every
+ * word on the screen has to match, so that only the lamp and the handle say
+ * which it was. Then each is reset, first at the wrong one of the two.
+ */
+async function breakers(say: Say): Promise<void> {
+  const places = pumpPlaces();
+  const heard = {} as Record<Kind, string[]>;
+  for (const kind of ['overload', 'breaker'] as const) {
+    const stage = await open(`${RUNNING}&at=26,4,0,90,0`);
+    const { page } = stage;
+    const { send, goTo, face } = walkerOn(stage, say);
+    /** The job panel lies over the lamp and the handle to a level eye, so a picture is taken looking down a little. */
+    const lookingDown = async (name: string, pixels = 55): Promise<void> => {
+      const tilt = async (from: number, to: number): Promise<void> => {
+        await send('touchStart', [640, from]);
+        await send('touchMove', [640, to]);
+        await send('touchEnd');
+        await stage.pictures(1);
+      };
+      await tilt(120, 120 + pixels);
+      await stage.picture(name);
+      await tilt(120 + pixels, 120);
+    };
+    const words: string[] = [];
+    const listen = async (): Promise<void> => void words.push(await wordsOnScreen(page));
+    const test = async (name: string): Promise<void> => {
+      await toggleTestMenu(stage);
+      await tap(stage, name);
+      await toggleTestMenu(stage);
+    };
+    type Place = keyof typeof places;
+    const lookAtPlace = async (place: Place): Promise<void> => {
+      await face(...places[place].face);
+      await stage.play(0.3);
+    };
+    const walk = async (...path: (readonly [number, number])[]): Promise<void> => {
+      for (const [x, z] of path) await goTo(x, z);
+    };
+    const toElectrical = () => walk([24.2, 12], [24, 13], [24, 16.5], [18.2, 16.5], places.breaker.stand);
+    const fromElectrical = () => walk([18.2, 16.5], [24, 16.5], [24, 13], [24.2, 12]);
+    const reset = async (): Promise<void> => {
+      await tap(stage, 'Reset pump A');
+      await stage.play(4.5);
+    };
+
+    // As it is with nothing wrong: the ammeter up and the handle on.
+    await walk([22, 6], [24.2, 9.5], [24.2, 12], places.controller.stand);
+    await lookAtPlace('controller');
+    if (kind === 'overload') await lookingDown('lamp-running');
+    await toElectrical();
+    await lookAtPlace('breaker');
+    if (kind === 'overload') await lookingDown('handle-on');
+    await fromElectrical();
+    await walk(places.pump.stand);
+
+    await test(TRIPS[kind]);
+    await lookAtPlace('pump');
+    await listen();
+    await tap(stage, 'Start pump A');
+    await listen();
+    await walk([24.2, 12], places.controller.stand);
+    await lookAtPlace('controller');
+    await listen();
+    await lookingDown(`lamp-${kind}`);
+    await toElectrical();
+    await lookAtPlace('breaker');
+    await listen();
+    if (kind === 'breaker') await lookingDown('handle-tripped');
+    // Stood back, with pump B's door alongside to compare.
+    await walk([18.7, places.breaker.face[1] + 1]);
+    await face(places.breaker.face[0], places.breaker.face[1] + 1);
+    await lookingDown(kind === 'breaker' ? 'handles-tripped-and-on' : 'handles-both-on');
+    await test('Black out');
+    await stage.play(1);
+    await listen();
+    await lookingDown(kind === 'breaker' ? 'handles-tripped-and-on-blackout' : 'handles-both-on-blackout');
+    await fromElectrical();
+    await walk(places.controller.stand);
+    await lookAtPlace('controller');
+    await listen();
+    await lookingDown(`lamp-${kind}-blackout`);
+    await test('Running plant');
+    await test(TRIPS[kind]);
+
+    // The wrong one first: it finishes like any other, says nothing and is still offered.
+    const [wrong, right]: [Place, Place] = kind === 'overload' ? ['breaker', 'controller'] : ['controller', 'breaker'];
+    let at: Place = 'controller';
+    const goToPlace = async (place: Place): Promise<void> => {
+      if (place !== at) await (place === 'breaker' ? toElectrical() : fromElectrical().then(() => walk(places.controller.stand)));
+      at = place;
+      await lookAtPlace(place);
+    };
+    await goToPlace(wrong);
+    await reset();
+    const panel = (await page.locator('#job').innerText()).trim();
+    if (!/Stopped/.test(panel)) errors.push(`A reset at the wrong one said something (${kind}): ${panel}`);
+    if (!(await page.getByRole('button', { name: 'Reset pump A', exact: true }).isVisible())) errors.push(`A reset at the wrong one was not offered again (${kind})`);
+    await goToPlace(right);
+    await reset();
+    if (await page.getByRole('button', { name: 'Reset pump A', exact: true }).isVisible()) errors.push(`The right reset did not reset (${kind})`);
+    await lookingDown(`reset-${kind}`);
+    heard[kind] = words;
+    await stage.close();
+  }
+  heard.overload.forEach((words, i) => {
+    if (words !== heard.breaker[i]) errors.push(`The words differ between the two trips at stop ${i + 1}:\n${words}\n---\n${heard.breaker[i]}`);
+  });
+  say(`Tripped pump A by its overload and by its breaker: ${heard.overload.length} stops, the same words on screen at each, and each reset only at its own.`);
+}
+
+/**
+ * The longest way round for a tripped breaker: from the board to the controller,
+ * try to start the pump, on to the breaker and back to the board, walking.
+ */
+async function worst(say: Say): Promise<void> {
+  const places = pumpPlaces();
+  const stage = await open(`${RUNNING}&at=24.5,23.5,4,-90,0`);
+  const { page } = stage;
+  const { goTo, face } = walkerOn(stage, say);
+  const clock = () => page.evaluate(() => performance.now() / 1000);
+  const walk = async (...path: (readonly [number, number])[]): Promise<void> => {
+    for (const [x, z] of path) await goTo(x, z);
+  };
+  const toPumps = [[27, 19], [30, 19], [30, 16], [30, 8], [30, 4], [26, 4], [24.2, 6]] as const;
+  await toggleTestMenu(stage);
+  await tap(stage, 'Trip pump breaker');
+  await toggleTestMenu(stage);
+  const began = await clock();
+  const lap = async (): Promise<number> => Math.round((await clock()) - began);
+  await walk(...toPumps, [24.2, 12], places.controller.stand);
+  await face(...places.controller.face);
+  await tap(stage, 'Reset pump A');
+  await stage.play(4.5);
+  const controller = await lap();
+  await walk([24.2, 12], places.pump.stand);
+  await face(...places.pump.face);
+  await tap(stage, 'Start pump A');
+  await stage.play(1);
+  const tried = await lap();
+  await walk([24.2, 12], [24, 13], [24, 16.5], [18.2, 16.5], places.breaker.stand);
+  await face(...places.breaker.face);
+  await tap(stage, 'Reset pump A');
+  await stage.play(4.5);
+  const reset = await lap();
+  await walk([18.2, 16.5], [24, 16.5], [24, 13], ...[...toPumps].reverse(), [24.5, 23.5]);
+  await face(26.5, 23.5);
+  const back = await lap();
+  say(`Worst case for a tripped breaker, walking: controller reset at ${controller} s, start tried at ${tried} s, breaker reset at ${reset} s, back at the board at ${back} s.`);
   await stage.close();
 }
 
@@ -676,10 +851,10 @@ async function cold(say: Say): Promise<void> {
 }
 
 // The longest first, so that none is left running alone at the end.
-const PARTS = { doors, indoors, jobs, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
+const PARTS = { doors, indoors, breakers, jobs, worst, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
 type Part = keyof typeof PARTS;
 /** The order to report them in. */
-const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'casualty', 'outdoors', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
+const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'breakers', 'worst', 'casualty', 'outdoors', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
 const TOGETHER = 4;
 
 const asked = process.argv.slice(2);

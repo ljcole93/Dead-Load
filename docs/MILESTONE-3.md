@@ -323,7 +323,7 @@ Starting numbers, to be tuned:
   the machine and on the board.
 - The cabinets are on the map as equipment, and `faces` turns the way one looks.
   One model, made by `art/parts.py`. The game draws the name plate, the ammeter
-  and the lamp (`src/world/controllers.ts`). The ammeter stays at rest.
+  and the lamp (`src/world/controllers.ts`).
 - The lamp, named Overload, is lit while the overload is tripped and there is
   power. The board, the handheld and the messages say nothing about the cause.
   The plant reads it as `overloadTripped`, which today is any tripped motor, as
@@ -332,3 +332,20 @@ Starting numbers, to be tuned:
   its door in the motor cabinets is a spare.
 - **Done when:** you can walk to a tripped pump's or fan's controller, reset it
   there, and start it at the machine.
+
+### Tripped breakers (done)
+- Check: phone.
+- A pump or a fan can also stop because its breaker tripped (behavior 54). One
+  time in three that one is struck it is the breaker, set in
+  `src/data/casualties.json`. It takes no roll of its own, so a seed's
+  breakdowns come at the same times as before.
+- Each of the four breaker doors in the switchgear is a place on the map
+  (`breakers`), with a handle the game draws (`src/world/breakers.ts`). Up is
+  on, and tripped is halfway, out to the side.
+- Reset is offered at the controller and the breaker after either kind of trip,
+  and Start at the machine. The words are the same for both. A controller's
+  ammeter now stands partway up while its motor runs.
+- The test menu has a button for each kind.
+- **Done when:** you can find out which of the two it was from the lamp and the
+  handle, reset it there and start the motor.
+
