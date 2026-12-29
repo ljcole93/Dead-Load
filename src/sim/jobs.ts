@@ -5,11 +5,13 @@
 import data from '../data/jobs.json' with { type: 'json' };
 import night from '../data/night.json' with { type: 'json' };
 import plantData from '../data/plant.json' with { type: 'json' };
-import { EQUIPMENT, fix, whyNotFix } from './casualties.ts';
+import { fix, resetBreaker, whyNotFix } from './casualties.ts';
 import {
   closeBreaker,
   type Equipment,
   type Machine,
+  type Motor,
+  motorTripped,
   type Plant,
   readPlant,
   startMachine,
@@ -97,12 +99,10 @@ const WHEELS = {
 };
 export type Wheel = keyof typeof WHEELS;
 
-const canBreak = (name: string): name is Equipment => (EQUIPMENT as readonly string[]).includes(name);
-
 function starting(machine: Machine): Task {
   return {
-    // A tripped one has to be reset first, which is a job of its own.
-    wanted: (p) => !p.running[machine] && !(canBreak(machine) && p.broken[machine]),
+    // A tripped one is offered too, and refused: nothing here says what is wrong.
+    wanted: (p) => !p.running[machine],
     whyNot: (p) => whyNot(p, machine),
     bitByBit: false,
     act: (p) => startMachine(p, machine),
@@ -118,7 +118,19 @@ function stopping(machine: Machine): Task {
   };
 }
 
+const MOTORS: readonly string[] = ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'] satisfies Motor[];
+const isMotor = (name: string): name is Motor => MOTORS.includes(name);
+
+/**
+ * A reset at a motor's controller or at its breaker. Both are offered after a
+ * trip of either kind, and the wrong one finishes like any other and changes nothing.
+ */
+function resetting(motor: Motor, act: (p: Plant) => Plant): Task {
+  return { wanted: (p) => motorTripped(p, motor), whyNot: () => undefined, bitByBit: false, act };
+}
+
 function fixing(equipment: Equipment): Task {
+  if (isMotor(equipment)) return resetting(equipment, (p) => fix(p, equipment));
   return {
     wanted: (p) => p.broken[equipment],
     whyNot: (p) => whyNotFix(p, equipment),
@@ -145,6 +157,8 @@ function task({ does, what }: { does: string; what: string }, ticks: number): Ta
       return stopping(what as Machine);
     case 'fix':
       return fixing(what as Equipment);
+    case 'reset':
+      return resetting(what as Motor, (p) => resetBreaker(p, what as Motor));
     case 'open':
       return turning(what as Wheel, 1, ticks);
     case 'close':
@@ -211,7 +225,9 @@ export function stepJobs(hands: Hands, p: Plant): { hands: Hands; plant: Plant; 
   const ticks = (done[job.id] ?? 0) + 1;
   if (ticks < job.ticks) return { hands: { ...hands, done: { ...done, [job.id]: ticks } }, plant: p };
   const plant = job.act(p);
-  return { hands: { done: unfinished(done, plant) }, plant };
+  // A finished job starts from nothing next time, even if it changed nothing and is still offered.
+  const { [job.id]: _, ...others } = done;
+  return { hands: { done: unfinished(others, plant) }, plant };
 }
 
 /** How far round a valve's wheel is, from 0, shut, to 1, as open as it goes. */
@@ -248,5 +264,5 @@ export function lookAt(place: string, p: Plant): string {
   if (what === 'breaker') return breakerWords(p);
   if (what === 'drumLevel') return `Drum level ${Math.round(readPlant(p).drumLevel * 100)}%`;
   if (what === 'feederA' || what === 'feederB') return feederWords(p, what);
-  return canBreak(what) && p.broken[what] ? 'Tripped' : p.running[what as Machine] ? 'Running' : 'Stopped';
+  return p.running[what as Machine] ? 'Running' : 'Stopped';
 }

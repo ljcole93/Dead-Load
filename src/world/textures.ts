@@ -192,11 +192,12 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
 }
 
 /**
- * What is written on a motor controller: its name plate, the ammeter's face and
- * the lamp's name. Each part is where CONTROLLER_PARTS says.
+ * What is written on a motor controller: its name plate, the ammeter's face
+ * twice, at rest and with its motor running, and the lamp's name. Each part is
+ * where CONTROLLER_PARTS says.
  */
 export const controllerFace = (name: string) =>
-  canvas(512, 384, (pen) => {
+  canvas(512, 512, (pen) => {
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     const plate = (x: number, y: number, wide: number, tall: number, words: string) => {
@@ -213,15 +214,18 @@ export const controllerFace = (name: string) =>
     };
     plate(...CONTROLLER_PARTS.name, name);
     plate(...CONTROLLER_PARTS.lamp, 'Overload');
-    pen.save();
-    pen.translate(CONTROLLER_PARTS.ammeter[0], CONTROLLER_PARTS.ammeter[1]);
-    // At rest, so that it never claims a current that isn't there.
-    gauges(pen, [['A', 0]]);
-    pen.restore();
+    for (const [part, reading] of [[CONTROLLER_PARTS.ammeter, 0], [CONTROLLER_PARTS.ammeterRunning, AMMETER_RUNNING]] as const) {
+      pen.save();
+      pen.translate(part[0], part[1]);
+      gauges(pen, [['A', reading]]);
+      pen.restore();
+    }
   });
 
 /** Where each part is in that picture: left, top, width and height in pixels. */
-export const CONTROLLER_PARTS = { name: [0, 0, 512, 128], ammeter: [0, 128, 256, 256], lamp: [256, 128, 256, 64] } as const;
+export const CONTROLLER_PARTS = { name: [0, 0, 512, 128], ammeter: [0, 128, 256, 256], lamp: [256, 128, 256, 64], ammeterRunning: [256, 256, 256, 256] } as const;
+/** How far up its scale an ammeter stands while its motor runs. It is a sign of life, not a measurement. */
+const AMMETER_RUNNING = 0.55;
 
 /** What a room's machines have written on them. */
 export interface PlateList {

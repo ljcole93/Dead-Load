@@ -38,6 +38,10 @@ OFF_WALL = 0.03
 # The gauge faces, signs and names, which the game draws.
 PLATES = Plates('electrical-room.json')
 
+# The doors whose breakers the player resets, each with a big handle. The game
+# draws the handle itself, as it moves, where src/world/breakers.ts says.
+HANDLED = ('Air fan', 'Feed pump A', 'Feed pump B', 'Exhaust fan')
+
 # What fills each metre of the switchgear, from north to south.
 BAYS = (
     ('drawers', ('Turbine hall lights', 'Boiler house lights', 'Pump room lights', 'Lights and sockets', 'Fence', 'Gate', 'Yard lights')),
@@ -126,12 +130,19 @@ def switchgear(name, w, h, d, bottom):
         slab(1.43, 2.07)
         for y in (0.74, 1.29, 1.53, 1.97):
             m.tube([(front + 0.02, y - 0.035, mid - 0.455), (front + 0.02, y + 0.035, mid - 0.455)], 0.013, DARK, sides=6)
-        lever(1.06, 0.39)
+        handled = names in HANDLED
+        if not handled:
+            lever(1.06, 0.39)
         lever(1.8, 0.39, 0.1)
         PLATES.word(m, (front + 0.03, 2.015, mid), EAST, 0.28, names)
-        # A window to see that the breaker behind it really is open.
-        m.box((front + 0.028, 0.98, mid - 0.2), (front + 0.04, 1.28, mid + 0.2), DARK, bevel=0.008)
-        m.box((front + 0.04, 1.005, mid - 0.175), (front + 0.042, 1.255, mid + 0.175), GLASS, skip='west')
+        if handled:
+            # The plate the handle turns on, and its hub.
+            m.box((front + 0.028, 0.89, mid - 0.24), (front + 0.036, 1.39, mid + 0.24), DARK, bevel=0.008)
+            m.tube([(front + 0.036, 1.1, mid), (front + 0.05, 1.1, mid)], 0.062, WORN, sides=14)
+        else:
+            # A window to see that the breaker behind it really is open.
+            m.box((front + 0.028, 0.98, mid - 0.2), (front + 0.04, 1.28, mid + 0.2), DARK, bevel=0.008)
+            m.box((front + 0.04, 1.005, mid - 0.175), (front + 0.042, 1.255, mid + 0.175), GLASS, skip='west')
         m.tube([(front + 0.028, 0.8, mid - 0.1), (front + 0.036, 0.8, mid - 0.1)], 0.036, DARK, sides=10)
         plate(0.8, 0.1, 0.16, 0.06)
 
