@@ -292,7 +292,7 @@ def intake(name, w, h, d, bottom):
 
 
 def pump(name, w, h, d, bottom):
-    """A cooling water pump: motor at the back, casing in front, on a steel base."""
+    """A circulating water pump: motor at the back, casing in front, on a steel base."""
     m = Model(name)
     m.box((-0.6, 0, -0.9), (0.6, 0.1, 0.9), CONCRETE, 'concrete', bevel=0.02)
     m.box((-0.45, 0.1, -0.82), (0.45, 0.17, 0.82), STEEL, bevel=0.01)
@@ -474,8 +474,8 @@ MAKERS = {
     'Main transformer': transformer,
     'Firewall': firewall,
     'Cooling water intake': intake,
-    'Cooling water pump A': pump,
-    'Cooling water pump B': pump,
+    'Circulating water pump A': pump,
+    'Circulating water pump B': pump,
     'Warm water outfall': outfall,
     'Fuel fill box': fill_box,
     'Fence light': fence_light,

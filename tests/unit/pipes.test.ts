@@ -188,14 +188,14 @@ test('each condensate pump can be shut off on both sides, and the way to the tan
   expect(main.valves.slice(2).map((v) => v.kind)).toEqual(['gate', 'automatic', 'gate']);
   const back = runs.find((p) => wayAt(main.points, p.points[0]!) && joins(p, p.points.at(-1)!).includes('Condenser'))!;
   expect(back.valves.map((v) => v.kind)).toEqual(['automatic']);
-  expect(kindsOn(between('Make-up pump', 'Condenser'))).toEqual(['check', 'automatic']);
-  expect(between('Make-up water tank', 'Make-up pump')).toHaveLength(1);
+  expect(kindsOn(between('Makeup water pump', 'Condenser'))).toEqual(['check', 'automatic']);
+  expect(between('Makeup water tank', 'Makeup water pump')).toHaveLength(1);
 });
 
 test('cooling water also serves the oil cooler and the generator, and is let out far from where it is taken in', () => {
   expect(fittingsFrom('Oil cooler', 'cooling water').sort()).toEqual(['gate', 'gate', 'gate', 'gate']);
   expect([...piped('Oil cooler', 'cooling water')]).toEqual(expect.arrayContaining(['Generator', 'Condenser']));
-  const pumped = ['Cooling water pump A', 'Cooling water pump B'].map((name) => runs.find((p) => joins(p, p.points[0]!).includes(name) && p.points.at(-1)!.y === 0)!);
+  const pumped = ['Circulating water pump A', 'Circulating water pump B'].map((name) => runs.find((p) => joins(p, p.points[0]!).includes(name) && p.points.at(-1)!.y === 0)!);
   expect(pumped.map((p) => p.valves.map((v) => v.kind))).toEqual([['check', 'gate'], ['check', 'gate']]);
   const [intake, outfall] = ['Cooling water intake', 'Warm water outfall'].map((name) => EQUIPMENT.find((e) => e.name === name)!);
   // It comes back up out of the ground there.
@@ -224,8 +224,8 @@ test('the condenser’s relief valve and the air pump both blow out of doors', (
   const blown = runs.find((p) => nearTo(relief, p.points[0]!, 0.05))!;
   expect(outside(blown)).toBe(true);
   expect(blown.valves).toEqual([]);
-  expect(kindsOn(between('Condenser', 'Air removal pump'))).toEqual(['gate', 'check']);
-  expect(outside(runs.find((p) => joins(p, p.points[0]!).includes('Air removal pump') && p.points.at(-1)!.y > 11)!)).toBe(true);
+  expect(kindsOn(between('Condenser', 'Vacuum pump'))).toEqual(['gate', 'check']);
+  expect(outside(runs.find((p) => joins(p, p.points[0]!).includes('Vacuum pump') && p.points.at(-1)!.y > 11)!)).toBe(true);
 });
 
 test('the backup generator’s exhaust goes out through the wall and up past the roof', () => {

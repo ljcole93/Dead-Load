@@ -52,9 +52,9 @@ BAYS = (
     ('breaker', 'Air fan'),
     ('relays', 'Relays'),
     ('breaker', 'Feed pump A'),
-    ('supply', 'Station transformer'),
+    ('supply', 'Station service transformer'),
     ('breaker', 'Feed pump B'),
-    ('breaker', 'Motor cabinets'),
+    ('breaker', 'Motor control center'),
     ('supply', 'Backup generator'),
     ('breaker', 'Exhaust fan'),
 )
@@ -65,9 +65,9 @@ CUBICLES = {
     'Air fan': 'Air fan|F-1',
     'Relays': 'Relays',
     'Feed pump A': 'Feed pump A|P-1A',
-    'Station transformer': 'Station transformer|Supply from T2',
+    'Station service transformer': 'Station service transformer|Supply from T2',
     'Feed pump B': 'Feed pump B|P-1B',
-    'Motor cabinets': 'Motor cabinets|MCC1',
+    'Motor control center': 'Motor control center|MCC1',
     'Backup generator': 'Backup generator|Supply from DG1',
     'Exhaust fan': 'Exhaust fan|F-2',
 }
@@ -437,9 +437,9 @@ def light(m, at, way, radius, tint, material='paint'):
     m.face([(at[0] + way[2] * math.cos(a) * radius, at[1] + math.sin(a) * radius, at[2] - way[0] * math.cos(a) * radius) for a in (2 * math.pi * i / 6 for i in range(6))], tint, material)
 
 
-# What each section of the motor cabinets feeds, from the top down: how many twelfths of its height, and the name.
+# What each section of the motor control center feeds, from the top down: how many twelfths of its height, and the name.
 WEST_SIDE = (
-    ((3, 'Spare'), (3, 'Stair lights'), (3, 'Spare'), (3, 'Spare')),
+    ((3, 'Spare'), (3, 'Stairway lights'), (3, 'Spare'), (3, 'Spare')),
     ((6, 'Battery charger'), (6, 'Battery charger')),
     ((4, 'Main oil pump'), (4, 'Spare'), (4, 'Turning gear')),
     ((4, 'Fuel feeder A'), (4, 'Fuel feeder B'), (4, 'Spare')),
@@ -449,32 +449,32 @@ WEST_SIDE = (
     ((6, 'Spare'), (3, 'Spare'), (3, 'Spare')),
 )
 EAST_SIDE = (
-    ((12, 'Cooling water pump A'),),
+    ((12, 'Circulating water pump A'),),
     'main',
-    ((12, 'Cooling water pump B'),),
+    ((12, 'Circulating water pump B'),),
     ((6, 'Condensate pump A'), (6, 'Condensate pump B')),
-    ((4, 'Air removal pump'), (4, 'Make-up pump'), (4, 'Chemical pump')),
-    ((6, 'Traveling crane'), (6, 'Dust collector')),
-    ((4, 'Water intake screens'), (4, 'Welding receptacles'), (4, 'Spare')),
-    ((3, 'Door motors'), (3, 'Room fan'), (3, 'Spare'), (3, 'Spare')),
+    ((4, 'Vacuum pump'), (4, 'Makeup water pump'), (4, 'Chemical feed pump')),
+    ((6, 'Bridge crane'), (6, 'Dust collector')),
+    ((4, 'Traveling screens'), (4, 'Welding receptacles'), (4, 'Spare')),
+    ((3, 'Door operators'), (3, 'Room fan'), (3, 'Spare'), (3, 'Spare')),
 )
 
 
 # What each unit door's plate says, on two lines where one would be small.
 UNITS = {name: name for name in ('Spare', 'Conveyor', 'Ash hopper')}
 UNITS.update({
-    'Stair lights': 'Stair|lights', 'Battery charger': 'Battery|charger', 'Main oil pump': 'Main|oil pump',
+    'Stairway lights': 'Stairway|lights', 'Battery charger': 'Battery|charger', 'Main oil pump': 'Main|oil pump',
     'Turning gear': 'Turning|gear', 'Fuel feeder A': 'Fuel|feeder A', 'Fuel feeder B': 'Fuel|feeder B',
-    'Cooling water pump A': 'Cooling|water pump A', 'Cooling water pump B': 'Cooling|water pump B',
+    'Circulating water pump A': 'Circulating|water pump A', 'Circulating water pump B': 'Circulating|water pump B',
     'Condensate pump A': 'Condensate|pump A', 'Condensate pump B': 'Condensate|pump B',
-    'Air removal pump': 'Air removal|pump', 'Make-up pump': 'Make-up|pump', 'Chemical pump': 'Chemical|pump',
-    'Traveling crane': 'Traveling|crane', 'Dust collector': 'Dust|collector', 'Water intake screens': 'Water intake|screens',
-    'Welding receptacles': 'Welding|receptacles', 'Door motors': 'Door|motors', 'Room fan': 'Room|fan',
+    'Vacuum pump': 'Vacuum|pump', 'Makeup water pump': 'Makeup water|pump', 'Chemical feed pump': 'Chemical|feed pump',
+    'Bridge crane': 'Bridge|crane', 'Dust collector': 'Dust|collector', 'Traveling screens': 'Traveling|screens',
+    'Welding receptacles': 'Welding|receptacles', 'Door operators': 'Door|operators', 'Room fan': 'Room|fan',
 })
 
 
 def motor_side(sections, h, d):
-    """One face of the motor cabinets, made facing east. Each door has a switch, lights and a name of its own."""
+    """One face of the motor control center, made facing east. Each door has a switch, lights and a name of its own."""
     m = Model('side')
     front = 0.43
     m.box((0, 0, -d / 2 + 0.04), (front - 0.05, 0.08, d / 2 - 0.04), DARK, step=1, skip='bottom west top')
@@ -503,7 +503,7 @@ def motor_side(sections, h, d):
             door.close()
             continue
         if units == 'main':
-            word(door, 'name', 'Motor cabinets|MCC1 · 480 V|Fed from SG1')
+            word(door, 'name', 'Motor control center|MCC1 · 480 V|Fed from SG1')
             for item, unit in (('meterV', 'V'), ('meterA', 'A')):
                 meter(door, item, unit, 0.03)
             x, y, z = door.at('handle')
@@ -511,7 +511,7 @@ def motor_side(sections, h, d):
                 m.panel((x, y, z), EAST, *door.size('handle'), 0.016, DARK)
                 m.tube([(x + 0.016, y, z), (x + 0.024, y, z)], 0.06, WORN, sides=12)
                 m.box((x + 0.024, y - 0.03, z - 0.016), (x + 0.044, y + 0.12, z + 0.016), WORN, skip='west')
-            word(door, 'plate', 'Main switch')
+            word(door, 'plate', 'Main breaker')
             warning(door, 'sign', 'Live parts')
             vent(door, 'vent', 6, door_paint)
             door.close()
@@ -553,7 +553,7 @@ def motor_side(sections, h, d):
     return m
 
 
-def motor_cabinets(name, w, h, d, bottom):
+def motor_control_center(name, w, h, d, bottom):
     """Two rows of motor starters back to back. The cables come in from the tray above."""
     m = motor_side(EAST_SIDE, h, d)
     m.name = name
@@ -572,12 +572,12 @@ def motor_cabinets(name, w, h, d, bottom):
                 with door.item(f'screw{i}') as at:
                     m.stud(at, way, 0.008, DARK)
             if side == 'left':
-                word(door, 'name', 'Motor cabinets|MCC1')
+                word(door, 'name', 'Motor control|center|MCC1')
             door.close()
     return m
 
 
-def station_transformer(name, w, h, d, bottom):
+def station_service_transformer(name, w, h, d, bottom):
     """Brings the power down to what the station's own machines run on. Three coils in resin, cooled by the air
     that rises through its louvres. It faces east, and joins the end of the switchgear to the south."""
     m = Model(name)
@@ -625,7 +625,7 @@ def station_transformer(name, w, h, d, bottom):
     warning(door, 'sign', 'Live parts')
     door.close()
     door = Door(m, 'station transformer right', (face, 1.59, middle - 0.005), EAST, (0.85, 0.42))
-    word(door, 'name', 'Station transformer T2|13.8 kV to 480 V')
+    word(door, 'name', 'Station service transformer T2|13.8 kV to 480 V')
     x, y, z = door.at('gauge')
     with door.item('gauge'):
         m.panel((x, y, z), EAST, *door.size('gauge'), 0.02, CABINET)
@@ -821,7 +821,7 @@ def transfer_switch(name):
         m.tube([(x, y, at + 0.012), (x, y, at + 0.04)], 0.045, STEEL, sides=12)
         m.tube([(x, y, at + 0.03), (x - 0.1, y + 0.14, at + 0.034), (x - 0.15, y + 0.21, at + 0.034)], [0.02, 0.016, 0.02], PALE, sides=8)
     word(door, 'name', 'Transfer switch TS1|Picks SG1 supply')
-    for item, dial, source in (('sourceA', 'meterA', 'Station|transformer'), ('sourceB', 'meterB', 'Backup|generator')):
+    for item, dial, source in (('sourceA', 'meterA', 'Station service|transformer'), ('sourceB', 'meterB', 'Backup|generator')):
         word(door, item, source)
         meter(door, dial, 'V', 0.034)
     row(door, 'lamps', (GREEN, GLASS, GREEN), 0.019)
@@ -864,7 +864,7 @@ def battery_charger(name, tag):
     return m
 
 
-def battery_panel(name):
+def dc_panel(name):
     """Shares out what the batteries hold to the few things that must not go dark."""
     m = Model(name)
     w, h, deep = 0.78, 1.15, 0.16
@@ -874,7 +874,7 @@ def battery_panel(name):
     # The breakers stand in a dark recess.
     m.flat((0, 0.375, at + 0.001), SOUTH, 0.66, 0.64, DARK)
     door = Door(m, 'battery panel', (-w / 2 + 0.025, 0.025, at), SOUTH, (w - 0.05, h - 0.05))
-    word(door, 'name', 'Battery panel DP-1|125 V DC')
+    word(door, 'name', 'DC panel DP-1|125 V DC')
     for item, unit in (('meterV', 'V'), ('meterA', 'A')):
         meter(door, item, unit, 0.034)
     # Two lamps that burn alike as long as neither side of the supply touches the building's steel.
@@ -883,7 +883,7 @@ def battery_panel(name):
         for across in (x - 0.035, x + 0.035):
             m.tube([(across, y, at), (across, y, at + 0.014)], 0.022, DARK, sides=8)
             light(m, (across, y, at + 0.016), SOUTH, 0.015, WHITE, 'glow')
-    names = ('Emergency|lamps', 'Gauges', 'Breaker|controls', 'Backup|oil pump', 'Relays', 'Spare')
+    names = ('Emergency|lights', 'Gauges', 'Breaker|controls', 'Emergency|oil pump', 'Relays', 'Spare')
     for i, name in enumerate(names):
         off = name == 'Spare'
         x, y, _ = door.at(f'breaker{i}')
@@ -899,7 +899,7 @@ def battery_panel(name):
     return m
 
 
-def battery_switch(name):
+def battery_disconnect(name):
     """Fuses and a switch between the batteries and everything that lives off them. Its cables come from the rack
     beside it and go up to the tray."""
     m = Model(name)
@@ -907,7 +907,7 @@ def battery_switch(name):
     m.box((-w / 2, low, 0), (w / 2, high, deep), CABINET, bevel=0.01)
     m.panel((-0.01, (low + high) / 2, deep), SOUTH, w - 0.05, high - low - 0.04, 0.016, DOOR)
     door = Door(m, 'battery switch', (-w / 2 + 0.015, low + 0.02, deep + 0.016), SOUTH, (w - 0.05, high - low - 0.04))
-    word(door, 'name', 'Battery|switch')
+    word(door, 'name', 'Battery|disconnect')
     for item in ('slotA', 'slotB'):
         with door.item(item):
             m.flat(door.at(item, 0.001), SOUTH, *door.size(item), DARK)
@@ -1072,8 +1072,8 @@ MAKERS = {
     'Switchgear': switchgear,
     'Backup generator': generator,
     'Batteries': batteries,
-    'Station transformer': station_transformer,
-    'Motor cabinets': motor_cabinets,
+    'Station service transformer': station_service_transformer,
+    'Motor control center': motor_control_center,
     'Fuel day tank': fuel_tank,
     'Spare breaker': spare_breaker,
 }
@@ -1086,8 +1086,8 @@ LOOSE = {
     'Transfer switch': transfer_switch,
     'Battery charger 1': lambda name: battery_charger(name, 'CH-1'),
     'Battery charger 2': lambda name: battery_charger(name, 'CH-2'),
-    'Battery panel': battery_panel,
-    'Battery switch': battery_switch,
+    'DC panel': dc_panel,
+    'Battery disconnect': battery_disconnect,
     'Fan and louvre': fan_and_louvre,
     'Eye wash': eye_wash,
     'Fire extinguisher': extinguisher,
