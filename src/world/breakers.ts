@@ -9,10 +9,10 @@ import type { Motor, Readings } from '../sim/plant.ts';
 import { STATION } from './layout.ts';
 
 // Metres. The hub's height, and how far behind the cubicle's side its face is.
-const HUB_UP = 1.1;
+export const HUB_UP = 1.1;
 const HUB_BACK = 0.1;
-const ARM = { wide: 0.06, long: 0.23, deep: 0.03 };
-const GRIP = { wide: 0.085, long: 0.075, deep: 0.04 };
+export const ARM = { wide: 0.06, long: 0.23, deep: 0.03 };
+export const GRIP = { wide: 0.085, long: 0.075, deep: 0.04 };
 // Pale enough to read by the emergency lamps against its dark plate.
 const PALE = 0xb9bbb0;
 const BLACK = 0x26282a;

@@ -16,6 +16,7 @@ from boiler_house import safety_valve
 from electrical_room import light, pilot, slats
 from mathutils import Vector
 
+from doors import Door
 from parts import DARK, EAST, KERB, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, Plates, flange, make_room, wheel, GRIP
 from pump_room import GRIP
 from shapes import Model
@@ -335,29 +336,62 @@ def breaker(name, w, h, d, bottom):
         m.panel((front, (y0 + y1) / 2, 0), WEST, wide, y1 - y0, 0.026, tint, edge=0.01)
 
     face = front - 0.026
+
+    def upright(kind, y0, y1):
+        """The door from y0 to y1, as seen from in front: its left edge is to the north."""
+        return Door(m, f'generator breaker {kind}', (face, y0, -wide / 2), WEST, (wide, y1 - y0))
+
+    def hinges(door):
+        for item in ('hingeLow', 'hingeHigh'):
+            x, y, z = door.at(item, -0.014)
+            with door.item(item):
+                m.tube([(x, y - 0.04, z), (x, y + 0.04, z)], 0.013, DARK, sides=6)
+
+    def lamps(door, item, paints):
+        wide_of = door.size(item)[0]
+        with door.item(item) as at:
+            for i, paint in enumerate(paints):
+                along = 0 if len(paints) == 1 else -wide_of / 2 + 0.022 + i * (wide_of - 0.044) / (len(paints) - 1)
+                pilot(m, (at[0], at[1], at[2] + along), WEST, 0.02, paint)
+
     slab(0.11, 0.5)
-    slats(m, (face, 0.3, 0), WEST, 0.7, 0.24, 6, DOOR)
+    door = upright('vent', 0.11, 0.5)
+    with door.item('vent'):
+        slats(m, door.at('vent'), WEST, *door.size('vent'), 6, DOOR)
+    door.close()
     slab(0.53, 1.2)
     slab(1.23, 1.7)
-    for y in (0.62, 1.11, 1.3, 1.62):
-        m.tube([(front - 0.012, y - 0.04, wide / 2 + 0.005), (front - 0.012, y + 0.04, wide / 2 + 0.005)], 0.013, DARK, sides=6)
 
     # How fast it turns against the town's power, with the strength of each beside it.
-    PLATES.dial(m, (front - 0.056, 1.485, 0), WEST, 0.155, 'Match')
-    for z in (-0.36, 0.36):
-        PLATES.dial(m, (front - 0.056, 1.485, z), WEST, 0.105, 'V')
-    for z in (-0.2, 0.2):
-        pilot(m, (face, 1.635, z), WEST, 0.022, PALE)
+    door = upright('meters', 1.23, 1.7)
+    for item, unit in (('meterLeft', 'V'), ('match', 'Match'), ('meterRight', 'V')):
+        with door.item(item):
+            PLATES.dial(m, door.at(item, 0.03), WEST, door.size(item)[0] / 2 / 1.12, unit)
+    lamps(door, 'lampLeft', (PALE,))
+    lamps(door, 'lampRight', (PALE,))
+    hinges(door)
+    door.close()
+
     # The breaker itself, seen through a window, and the handle that closes it.
-    m.box((face - 0.012, 0.8, -0.44), (face, 1.08, -0.06), DARK, bevel=0.008)
-    m.flat((face - 0.013, 0.94, -0.25), WEST, 0.33, 0.23, GLASS)
-    m.tube([(face, 0.94, 0.2), (face - 0.022, 0.94, 0.2)], 0.095, DARK, sides=16)
-    m.tube([(face - 0.03, 0.94, 0.2), (face - 0.03, 0.72, 0.29)], 0.013, GRIP, sides=8)
-    m.tube([(face - 0.024, 0.76, 0.274), (face - 0.024, 0.65, 0.319)], 0.02, GRIP, sides=8)
-    for z, paint in ((0.38, GREEN), (0.45, PALE)):
-        pilot(m, (face, 1.08, z), WEST, 0.018, paint)
-    PLATES.word(m, (face - 0.003, 1.155, 0), WEST, 0.32, 'Generator breaker')
-    PLATES.sign(m, (face - 0.003, 0.66, -0.34), WEST, 0.17, 'Live parts')
+    door = upright('handle', 0.53, 1.2)
+    x, y, z = door.at('window')
+    across, tall = door.size('window')
+    with door.item('window'):
+        m.box((x - 0.012, y - tall / 2, z - across / 2), (x, y + tall / 2, z + across / 2), DARK, bevel=0.008)
+        m.flat((x - 0.013, y, z), WEST, across - 0.05, tall - 0.05, GLASS)
+    x, y, z = door.at('handle')
+    y, z = y + 0.11, z - 0.015
+    with door.item('handle'):
+        m.tube([(x, y, z), (x - 0.022, y, z)], 0.095, DARK, sides=16)
+        m.tube([(x - 0.03, y, z), (x - 0.03, y - 0.22, z + 0.09)], 0.013, GRIP, sides=8)
+        m.tube([(x - 0.024, y - 0.18, z + 0.074), (x - 0.024, y - 0.29, z + 0.119)], 0.02, GRIP, sides=8)
+    lamps(door, 'lamps', (GREEN, PALE))
+    with door.item('name'):
+        PLATES.word(m, door.at('name', 0.003), WEST, door.size('name')[0], 'Generator breaker 52G|13.8 kV', door.size('name')[1])
+    with door.item('sign'):
+        PLATES.sign(m, door.at('sign', 0.003), WEST, door.size('sign')[0], 'Live parts')
+    hinges(door)
+    door.close()
     return m
 
 

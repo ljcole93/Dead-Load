@@ -35,7 +35,7 @@
     "dials": [{ "unit": "V", "reading": 0.62 }, { "unit": "%", "reading": 0.66 }, { "unit": "°C", "reading": 0.36 }, { "unit": "Match", "reading": 0.46 }],
     "signs": ["Live parts", "No flames"],
     "words": [
-      "Turbine", "Generator", "Turning gear", "Generator breaker",
+      "Turbine", "Generator", "Turning gear", ["Generator breaker 52G|13.8 kV", 4.2],
       "Condenser", "Condensate pump", "Air removal pump", "Make-up pump",
       "Make-up water", "Main oil pump", "Backup oil pump", "Lube oil",
       "Oil cooler", "Steam isolation valve", "Lifts 10 t"
