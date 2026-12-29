@@ -99,6 +99,9 @@ class Plates:
     def __init__(self, file):
         with open(os.path.join(ROOT, 'src/data', file)) as f:
             self.list = json.load(f)['plates']
+        # A name is its words, with "|" between lines, and how many times wider
+        # than tall its plate is: 4, unless it says otherwise.
+        self.words = [(word, 4) if isinstance(word, str) else tuple(word) for word in self.list['words']]
         self.wide = 1024
         self.tall = 512 + 64 * math.ceil(len(self.list['words']) / 4)
 
@@ -118,10 +121,11 @@ class Plates:
         i = self.list['signs'].index(name)
         self._flat(m, at, way, size, size, self.cell(i * 256, 256, 256, 256))
 
-    def word(self, m, at, way, wide, name):
-        """A nameplate, a quarter as tall as it is wide."""
-        i = self.list['words'].index(name)
-        self._flat(m, at, way, wide, wide / 4, self.cell(i % 4 * 256, 512 + i // 4 * 64, 256, 64))
+    def word(self, m, at, way, wide, name, tall=None):
+        """A nameplate, a quarter as tall as it is wide unless tall says how tall."""
+        tall = tall or wide / 4
+        i = self.words.index((name, round(wide / tall, 1)))
+        self._flat(m, at, way, wide, tall, self.cell(i % 4 * 256, 512 + i // 4 * 64, 256, 64))
 
 
 def slats(m, at, way, wide, tall, count, tint, out=0.014):

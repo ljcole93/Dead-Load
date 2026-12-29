@@ -152,8 +152,10 @@ Grounded and semi-realistic: it should look like a real power station, though a
 fictional one. Believable materials with wear, light that falls and casts
 shadows, and equipment with the detail of the real thing. Not photorealism, which
 a phone can't run well. Dark nights and strong light from lamps and fires. Fog
-and darkness set the mood and hide distance, which also keeps it fast. Alarm red
-and warning amber are used only for alarms and warnings.
+and darkness set the mood and hide distance, which also keeps it fast. Lit alarm
+red and warning amber are used only for alarms and warnings. Painted signs may
+use muted red, orange and yellow, never lit, and never within a hand's width
+(10 cm) of a real lamp.
 
 Art is original or CC0, with no real brands. Textures are muted, so that lamps,
 alarms and warnings stand out. Names and sound stay original.

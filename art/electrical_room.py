@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from doors import Door
 from parts import DARK, EAST, GLASS, KERB, MOTOR, NORTH, SOUTH, STEEL, UP, WEST, WORN, Plates, flange, make_room, slats
 from shapes import Model
 
@@ -41,11 +42,13 @@ PLATES = Plates('electrical-room.json')
 # The doors whose breakers the player resets, each with a big handle. The game
 # draws the handle itself, as it moves, where src/world/breakers.ts says.
 HANDLED = ('Air fan', 'Feed pump A', 'Feed pump B', 'Exhaust fan')
+# How high the handle's hub is, as src/world/breakers.ts has it.
+HUB = 1.1
 
 # What fills each metre of the switchgear, from north to south.
 BAYS = (
-    ('drawers', ('Turbine hall lights', 'Boiler house lights', 'Pump room lights', 'Lights and sockets', 'Fence', 'Gate', 'Yard lights')),
-    ('drawers', ('Control room', 'Safe room', 'Gauges', 'Emergency lamps', 'Breaker controls', 'Spare', 'Spare')),
+    ('drawers', ('Turbine hall lights', 'Boiler house lights', 'Pump room lights', 'Lights and receptacles', 'Fence', 'Gate', 'Yard lights')),
+    ('drawers', ('Control room', 'Safe room', 'Spare', 'Spare', 'Spare', 'Spare', 'Spare')),
     ('breaker', 'Air fan'),
     ('relays', 'Relays'),
     ('breaker', 'Feed pump A'),
@@ -55,6 +58,50 @@ BAYS = (
     ('supply', 'Backup generator'),
     ('breaker', 'Exhaust fan'),
 )
+
+
+# What the plate on each of the switchgear's upper doors says: the name, and what the board can't tell.
+CUBICLES = {
+    'Air fan': 'Air fan|F-1',
+    'Relays': 'Relays',
+    'Feed pump A': 'Feed pump A|P-1A',
+    'Station transformer': 'Station transformer|Supply from T2',
+    'Feed pump B': 'Feed pump B|P-1B',
+    'Motor cabinets': 'Motor cabinets|MCC1',
+    'Backup generator': 'Backup generator|Supply from DG1',
+    'Exhaust fan': 'Exhaust fan|F-2',
+}
+
+
+def word(door, item, name):
+    """A nameplate that fills its place on a door."""
+    with door.item(item):
+        PLATES.word(door.m, door.at(item, 0.003), door.way, door.size(item)[0], name, door.size(item)[1])
+
+
+def meter(door, item, unit, out):
+    """A round meter, its case filling its place."""
+    with door.item(item):
+        PLATES.dial(door.m, door.at(item, out), door.way, door.size(item)[0] / 2 / 1.12, unit)
+
+
+def vent(door, item, count, tint, out=0.014):
+    with door.item(item):
+        slats(door.m, door.at(item), door.way, *door.size(item), count, tint, out=out)
+
+
+def warning(door, item, name):
+    with door.item(item):
+        PLATES.sign(door.m, door.at(item, 0.002), door.way, door.size(item)[0], name)
+
+
+def row(door, item, paints, radius):
+    """Small round lights side by side, filling their place."""
+    wide = door.size(item)[0]
+    with door.item(item) as at:
+        for i, paint in enumerate(paints):
+            along = 0 if len(paints) == 1 else -wide / 2 + radius * 1.1 + i * (wide - radius * 2.2) / (len(paints) - 1)
+            pilot(door.m, [a + door.right[k] * along for k, a in enumerate(at)], door.way, radius, paint)
 
 
 def pilot(m, at, way, radius, paint):
@@ -79,91 +126,126 @@ def switchgear(name, w, h, d, bottom):
         mid = z0 + wide / 2
         # No two cubicles have aged quite alike.
         tone = 1 + 0.05 * math.sin(i * 2.4)
-        shell, door = [tuple(c * tone for c in paint) for paint in (CABINET, DOOR)]
+        shell, door_paint = [tuple(c * tone for c in paint) for paint in (CABINET, DOOR)]
         m.box((back, 0.1, z0 + 0.008), (front, h - 0.1, z0 + wide - 0.008), shell, step=0.55, skip='bottom west')
 
-        def slab(y0, y1, dz0=-0.45, dz1=0.45, deep=0.028, paint=door):
+        def slab(y0, y1, dz0=-0.45, dz1=0.45, deep=0.028, paint=door_paint):
             m.panel((front, (y0 + y1) / 2, mid + (dz0 + dz1) / 2), EAST, dz1 - dz0, y1 - y0, deep, paint, edge=0.01)
 
-        def lever(y, dz, tall=0.16):
-            m.box((front + 0.028, y - 0.03, mid + dz - 0.022), (front + 0.045, y + 0.03, mid + dz + 0.022), DARK)
-            m.box((front + 0.045, y - tall, mid + dz - 0.011), (front + 0.064, y + 0.02, mid + dz + 0.011), WORN)
+        def latch(door):
+            _, x, _ = door.at('latch')
+            y, z = door.at('latch')[1], door.at('latch')[2]
+            tall = door.size('latch')[1]
+            top = y + tall / 2
+            with door.item('latch'):
+                m.box((front + 0.028, top - 0.06, z - 0.022), (front + 0.045, top, z + 0.022), DARK)
+                m.box((front + 0.045, top - tall, z - 0.011), (front + 0.064, top - 0.01, z + 0.011), WORN)
 
-        def plate(y, dz, across=0.2, up=0.045):
-            m.box((front + 0.028, y - up / 2, mid + dz - across / 2), (front + 0.031, y + up / 2, mid + dz + across / 2), PALE, skip='west')
+        def disc(door, item, paint=DARK):
+            x, y, z = door.at(item)
+            with door.item(item):
+                m.tube([(x, y, z), (x + 0.008, y, z)], door.size(item)[0] / 2, paint, sides=10)
 
-        def light(y, dz, paint):
-            pilot(m, (front + 0.028, y, mid + dz), EAST, 0.017, paint)
+        def plate(door, item):
+            x, y, z = door.at(item)
+            wide, tall = door.size(item)
+            with door.item(item):
+                m.box((x, y - tall / 2, z - wide / 2), (x + 0.003, y + tall / 2, z + wide / 2), PALE, skip='west')
 
-        def switch(y, dz):
-            m.tube([(front + 0.028, y, mid + dz), (front + 0.04, y, mid + dz)], 0.034, DARK, sides=10)
-            m.box((front + 0.04, y - 0.036, mid + dz - 0.01), (front + 0.075, y + 0.02, mid + dz + 0.01), DARK, skip='west')
+        def switch(door, item):
+            x, y, z = door.at(item)
+            with door.item(item):
+                m.tube([(x, y, z), (x + 0.012, y, z)], 0.034, DARK, sides=10)
+                m.box((x + 0.012, y - 0.035, z - 0.01), (x + 0.047, y + 0.02, z + 0.01), DARK, skip='west')
 
-        def relay(y, dz):
-            m.panel((front + 0.028, y, mid + dz), EAST, 0.13, 0.19, 0.047, DARK, edge=0.01)
-            m.flat((front + 0.076, y, mid + dz), EAST, 0.09, 0.14, GLASS)
-            m.flat((front + 0.077, y - 0.04, mid + dz), EAST, 0.06, 0.04, PALE)
+        def relay(door, item):
+            x, y, z = door.at(item)
+            with door.item(item):
+                m.panel((x, y, z), EAST, *door.size(item), 0.047, DARK, edge=0.01)
+                m.flat((x + 0.048, y, z), EAST, 0.09, 0.14, GLASS)
+                m.flat((x + 0.049, y - 0.04, z), EAST, 0.06, 0.04, PALE)
 
-        def louvres(y0, count, half=0.28):
-            slats(m, (front + 0.028, y0 + count * 0.021 - 0.02, mid), EAST, 2 * half, count * 0.042, count, door)
+        def hinges(door):
+            for item in ('hingeLow', 'hingeHigh'):
+                x, y, z = door.at(item, -0.008)
+                with door.item(item):
+                    m.tube([(x, y - 0.035, z), (x, y + 0.035, z)], 0.013, DARK, sides=6)
+
+        def upright(kind, y0, y1, left=0.45, wide=0.9):
+            """The door from y0 to y1, as seen from in front: its left edge is to the south."""
+            return Door(m, kind, (front + 0.028, y0, mid + left), EAST, (wide, y1 - y0))
 
         if kind == 'drawers':
             # Motor starters, each in a drawer of its own that can be pulled out and swapped.
             rows = ((0.14, 0.4), (0.42, 0.68), (0.7, 0.96), (0.98, 1.24), (1.26, 1.52), (1.54, 1.8), (1.82, 2.07))
             for (y0, y1), name in zip(reversed(rows), names):
-                y = (y0 + y1) / 2
                 slab(y0, y1, -0.44, 0.3)
-                m.tube([(front + 0.028, y, mid + 0.17), (front + 0.042, y, mid + 0.17)], 0.05, DARK, sides=8)
-                m.box((front + 0.042, y - 0.048, mid + 0.159), (front + 0.066, y + 0.048, mid + 0.181), WORN, skip='west')
-                PLATES.word(m, (front + 0.03, y + 0.055, mid - 0.24), EAST, 0.24, name)
-                light(y - 0.05, -0.32, GREEN)
-                light(y - 0.05, -0.24, PALE)
-                light(y - 0.05, -0.16, GLASS)
+                door = upright('switchgear drawer', y0, y1, 0.3, 0.74)
+                word(door, 'name', name)
+                x, y, z = door.at('knob')
+                with door.item('knob'):
+                    m.tube([(x, y, z), (x + 0.014, y, z)], 0.04, DARK, sides=8)
+                    m.box((x + 0.014, y - 0.038, z - 0.011), (x + 0.038, y + 0.038, z + 0.011), WORN, skip='west')
+                row(door, 'lamps', (GREEN, PALE, GLASS), 0.017)
+                door.close()
             # The cables of every drawer run down behind one tall door.
             slab(0.14, 2.07, 0.32, 0.46)
-            lever(1.1, 0.425, 0.1)
+            door = upright('switchgear cable door', 0.14, 2.07, 0.46, 0.14)
+            latch(door)
+            door.close()
             continue
 
         slab(0.14, 0.6)
-        louvres(0.24, 7)
-        slab(0.63, 1.4)
-        slab(1.43, 2.07)
-        for y in (0.74, 1.29, 1.53, 1.97):
-            m.tube([(front + 0.02, y - 0.035, mid - 0.455), (front + 0.02, y + 0.035, mid - 0.455)], 0.013, DARK, sides=6)
-        handled = names in HANDLED
-        if not handled:
-            lever(1.06, 0.39)
-        lever(1.8, 0.39, 0.1)
-        PLATES.word(m, (front + 0.03, 2.015, mid), EAST, 0.28, names)
-        if handled:
-            # The plate the handle turns on, and its hub.
-            m.box((front + 0.028, 0.89, mid - 0.24), (front + 0.036, 1.39, mid + 0.24), DARK, bevel=0.008)
-            m.tube([(front + 0.036, 1.1, mid), (front + 0.05, 1.1, mid)], 0.062, WORN, sides=14)
-        else:
-            # A window to see that the breaker behind it really is open.
-            m.box((front + 0.028, 0.98, mid - 0.2), (front + 0.04, 1.28, mid + 0.2), DARK, bevel=0.008)
-            m.box((front + 0.04, 1.005, mid - 0.175), (front + 0.042, 1.255, mid + 0.175), GLASS, skip='west')
-        m.tube([(front + 0.028, 0.8, mid - 0.1), (front + 0.036, 0.8, mid - 0.1)], 0.036, DARK, sides=10)
-        plate(0.8, 0.1, 0.16, 0.06)
+        door = upright('switchgear bottom', 0.14, 0.6)
+        vent(door, 'vent', 7, door_paint)
+        door.close()
 
-        if kind == 'supply':
-            for dz, unit in ((-0.27, '%'), (0, 'A'), (0.27, 'V')):
-                PLATES.dial(m, (front + 0.062, 1.83, mid + dz), EAST, 0.098, unit)
-            for dz, paint in ((-0.3, GREEN), (-0.22, PALE), (-0.14, GLASS)):
-                light(1.58, dz, paint)
-            switch(1.58, 0.02)
-            switch(1.58, 0.19)
-        elif kind == 'breaker':
-            PLATES.dial(m, (front + 0.062, 1.83, mid - 0.22), EAST, 0.098, 'A')
-            relay(1.83, 0.02)
-            relay(1.83, 0.2)
-            for dz, paint in ((-0.3, GREEN), (-0.22, GLASS)):
-                light(1.58, dz, paint)
-            switch(1.58, 0.02)
+        slab(0.63, 1.4)
+        if names in HANDLED:
+            door = upright('switchgear breaker middle', 0.63, 1.4)
+            # The plate the handle turns on, and its hub. The game draws the handle.
+            x, y, z = door.at('handle')
+            across, tall = door.size('handle')
+            with door.item('handle'):
+                m.box((x, y - tall / 2, z - across / 2), (x + 0.008, y + tall / 2, z + across / 2), DARK, bevel=0.008)
+                m.tube([(x + 0.008, HUB, z), (x + 0.022, HUB, z)], 0.062, WORN, sides=14)
         else:
-            for y in (1.86, 1.62):
-                for dz in (-0.28, -0.11, 0.06, 0.23):
-                    relay(y, dz)
+            door = upright('switchgear window middle', 0.63, 1.4)
+            # A window to see that the breaker behind it really is open.
+            x, y, z = door.at('window')
+            across, tall = door.size('window')
+            with door.item('window'):
+                m.box((x, y - tall / 2, z - across / 2), (x + 0.012, y + tall / 2, z + across / 2), DARK, bevel=0.008)
+                m.box((x + 0.012, y - tall / 2 + 0.025, z - across / 2 + 0.025), (x + 0.014, y + tall / 2 - 0.025, z + across / 2 - 0.025), GLASS, skip='west')
+            latch(door)
+        disc(door, 'flag')
+        plate(door, 'plate')
+        hinges(door)
+        door.close()
+
+        slab(1.43, 2.07)
+        layout = {'supply': 'supply', 'breaker': 'breaker', 'relays': 'relays'}[kind]
+        door = upright(f'switchgear {layout} top', 1.43, 2.07)
+        word(door, 'name', CUBICLES[names])
+        latch(door)
+        if kind == 'supply':
+            for item, unit in (('meterA', '%'), ('meterB', 'A'), ('meterC', 'V')):
+                meter(door, item, unit, 0.034)
+            row(door, 'lamps', (GREEN, PALE, GLASS), 0.017)
+            switch(door, 'switchA')
+            switch(door, 'switchB')
+        elif kind == 'breaker':
+            meter(door, 'meter', 'A', 0.034)
+            relay(door, 'relayA')
+            relay(door, 'relayB')
+            row(door, 'lamps', (GREEN, GLASS), 0.017)
+            switch(door, 'switch')
+        else:
+            for column in range(4):
+                for row_of in range(2):
+                    relay(door, f'relay{column}{row_of}')
+        hinges(door)
+        door.close()
 
     # The bolted plate at each open end, and the lifting eyes.
     for s, way in ((-1, NORTH), (1, SOUTH)):
@@ -278,19 +360,23 @@ def generator(name, w, h, d, bottom):
         m.box((0.56, 0.4, z - 0.025), (0.61, 0.9, z + 0.025), STEEL)
     m.box((0.46, 0.84, -1.32), (x, 1.46, -0.58), CABINET, bevel=0.012)
     m.box((x, 0.88, -1.28), (x + 0.018, 1.42, -0.62), DOOR, bevel=0.006)
-    for z, unit in ((-1.14, '°C'), (-0.95, 'A'), (-0.76, 'V')):
-        PLATES.dial(m, (x + 0.05, 1.29, z), EAST, 0.074, unit)
-    for i, paint in enumerate((GREEN, PALE, GLASS, GLASS)):
-        z = -1.16 + i * 0.09
-        pilot(m, (x + 0.018, 1.13, z), EAST, 0.02, paint)
-    m.tube([(x + 0.018, 1.0, -1.1), (x + 0.03, 1.0, -1.1)], 0.045, DARK, sides=12)
-    m.box((x + 0.03, 0.965, -1.112), (x + 0.066, 1.035, -1.088), WORN, bevel=0.005)
-    for z, paint in ((-0.94, GREEN), (-0.8, DARK)):
-        m.tube([(x + 0.018, 1.0, z), (x + 0.03, 1.0, z)], 0.045, WORN, sides=12)
-        m.tube([(x + 0.03, 1.0, z), (x + 0.055, 1.0, z)], 0.032, paint, sides=12)
-    for z, name in ((-0.94, 'Start'), (-0.8, 'Stop')):
-        PLATES.word(m, (x + 0.02, 0.925, z), EAST, 0.11, name)
-    PLATES.word(m, (x + 0.02, 1.13, -0.74), EAST, 0.18, 'Backup generator')
+    door = Door(m, 'generator panel', (x + 0.018, 0.88, -0.62), EAST, (0.66, 0.54))
+    for item, unit in (('meterA', '°C'), ('meterB', 'A'), ('meterC', 'V')):
+        meter(door, item, unit, 0.032)
+    row(door, 'lamps', (GREEN, PALE, GLASS, GLASS), 0.02)
+    face, y, z = door.at('key')
+    with door.item('key'):
+        m.tube([(face, y, z), (face + 0.012, y, z)], 0.035, DARK, sides=12)
+        m.box((face + 0.012, y - 0.035, z - 0.012), (face + 0.048, y + 0.035, z + 0.012), WORN, bevel=0.005)
+    for item, paint in (('start', GREEN), ('stop', DARK)):
+        face, y, z = door.at(item)
+        with door.item(item):
+            m.tube([(face, y, z), (face + 0.012, y, z)], 0.035, WORN, sides=12)
+            m.tube([(face + 0.012, y, z), (face + 0.037, y, z)], 0.025, paint, sides=12)
+    word(door, 'startPlate', 'Start')
+    word(door, 'stopPlate', 'Stop')
+    word(door, 'name', 'Backup generator|DG1 · 480 V')
+    door.close()
     for z in (-1.0, -0.95):
         m.tube([(0.5, 0.86, z), (0.44, 0.7, z), (0.4, 0.44, z)], 0.014, CABLE, sides=5, caps=False)
 
@@ -353,9 +439,9 @@ def light(m, at, way, radius, tint, material='paint'):
 
 # What each section of the motor cabinets feeds, from the top down: how many twelfths of its height, and the name.
 WEST_SIDE = (
-    ((3, 'Yard lights'), (3, 'Stair lights'), (3, 'Spare'), (3, 'Spare')),
+    ((3, 'Spare'), (3, 'Stair lights'), (3, 'Spare'), (3, 'Spare')),
     ((6, 'Battery charger'), (6, 'Battery charger')),
-    ((4, 'Main oil pump'), (4, 'Backup oil pump'), (4, 'Turning gear')),
+    ((4, 'Main oil pump'), (4, 'Spare'), (4, 'Turning gear')),
     ((4, 'Fuel feeder A'), (4, 'Fuel feeder B'), (4, 'Spare')),
     ((6, 'Conveyor'), (3, 'Ash hopper'), (3, 'Spare')),
     ((12, 'Spare'),),
@@ -369,9 +455,22 @@ EAST_SIDE = (
     ((6, 'Condensate pump A'), (6, 'Condensate pump B')),
     ((4, 'Air removal pump'), (4, 'Make-up pump'), (4, 'Chemical pump')),
     ((6, 'Traveling crane'), (6, 'Dust collector')),
-    ((4, 'Water intake screens'), (4, 'Welding sockets'), (4, 'Spare')),
+    ((4, 'Water intake screens'), (4, 'Welding receptacles'), (4, 'Spare')),
     ((3, 'Door motors'), (3, 'Room fan'), (3, 'Spare'), (3, 'Spare')),
 )
+
+
+# What each unit door's plate says, on two lines where one would be small.
+UNITS = {name: name for name in ('Spare', 'Conveyor', 'Ash hopper')}
+UNITS.update({
+    'Stair lights': 'Stair|lights', 'Battery charger': 'Battery|charger', 'Main oil pump': 'Main|oil pump',
+    'Turning gear': 'Turning|gear', 'Fuel feeder A': 'Fuel|feeder A', 'Fuel feeder B': 'Fuel|feeder B',
+    'Cooling water pump A': 'Cooling|water pump A', 'Cooling water pump B': 'Cooling|water pump B',
+    'Condensate pump A': 'Condensate|pump A', 'Condensate pump B': 'Condensate|pump B',
+    'Air removal pump': 'Air removal|pump', 'Make-up pump': 'Make-up|pump', 'Chemical pump': 'Chemical|pump',
+    'Traveling crane': 'Traveling|crane', 'Dust collector': 'Dust|collector', 'Water intake screens': 'Water intake|screens',
+    'Welding receptacles': 'Welding|receptacles', 'Door motors': 'Door|motors', 'Room fan': 'Room|fan',
+})
 
 
 def motor_side(sections, h, d):
@@ -384,34 +483,38 @@ def motor_side(sections, h, d):
     low, high = 0.25, 1.98
     for i, units in enumerate(sections):
         tone = 1 + 0.045 * math.sin(i * 2.1 + len(units))
-        shell, door = [tuple(c * tone for c in paint) for paint in (NEWER, tuple(c * 1.13 for c in NEWER))]
+        shell, door_paint = [tuple(c * tone for c in paint) for paint in (NEWER, tuple(c * 1.13 for c in NEWER))]
         z0 = -d / 2 + 0.02 + i * wide
         mid = z0 + wide / 2
         # The cables run along behind the covers at the top and the foot, and up behind the narrow door.
         m.panel((front, (high + h - 0.01) / 2 + 0.002, mid), EAST, wide - 0.006, h - 0.02 - high, 0.012, shell)
         m.panel((front, 0.165, mid), EAST, wide - 0.006, 0.16, 0.012, shell)
-        if units == 'relays':
-            m.panel((front, (low + high) / 2, mid), EAST, wide - 0.006, high - low - 0.006, 0.022, door)
+        if units in ('relays', 'main'):
+            m.panel((front, (low + high) / 2, mid), EAST, wide - 0.006, high - low - 0.006, 0.022, door_paint)
             face = front + 0.022
-            PLATES.word(m, (face + 0.002, 1.88, mid), EAST, 0.2, 'Relays')
-            slats(m, (face, 1.68, mid), EAST, 0.34, 0.16, 4, door)
-            slats(m, (face, 0.45, mid), EAST, 0.34, 0.26, 6, door)
-            m.box((face, 1.02, mid + 0.17), (face + 0.03, 1.18, mid + 0.195), DARK, skip='west')
+            door = Door(m, f'motor cabinet {units}', (face, low + 0.003, mid + (wide - 0.006) / 2), EAST, (wide - 0.006, high - low - 0.006))
+        if units == 'relays':
+            word(door, 'name', 'Relays')
+            vent(door, 'ventTop', 4, door_paint)
+            vent(door, 'vent', 6, door_paint)
+            x, y, z = door.at('latch')
+            with door.item('latch'):
+                m.box((x, y - 0.08, z - 0.0125), (x + 0.03, y + 0.08, z + 0.0125), DARK, skip='west')
+            door.close()
             continue
         if units == 'main':
-            m.panel((front, (low + high) / 2, mid), EAST, wide - 0.006, high - low - 0.006, 0.022, door)
-            face = front + 0.022
-            PLATES.word(m, (face + 0.002, 1.9, mid), EAST, 0.34, 'Motor cabinets')
-            for dz, unit in ((0.11, 'V'), (-0.11, 'A')):
-                PLATES.dial(m, (face + 0.03, 1.7, mid + dz), EAST, 0.08, unit)
-            m.panel((face, 1.2, mid), EAST, 0.24, 0.34, 0.016, DARK)
-            m.tube([(face + 0.016, 1.2, mid), (face + 0.024, 1.2, mid)], 0.06, WORN, sides=12)
-            m.box((face + 0.024, 1.17, mid - 0.016), (face + 0.044, 1.32, mid + 0.016), WORN, skip='west')
-            PLATES.word(m, (face + 0.002, 1.42, mid), EAST, 0.2, 'Main switch')
-            PLATES.sign(m, (face + 0.002, 0.84, mid), EAST, 0.22, 'Live parts')
-            slats(m, (face, 0.45, mid), EAST, 0.34, 0.26, 6, door)
-            for y in (0.7, 1.55):
-                m.stud((face, y, mid - 0.2), EAST, 0.012, DARK)
+            word(door, 'name', 'Motor cabinets|MCC1 · 480 V|Fed from SG1')
+            for item, unit in (('meterV', 'V'), ('meterA', 'A')):
+                meter(door, item, unit, 0.03)
+            x, y, z = door.at('handle')
+            with door.item('handle'):
+                m.panel((x, y, z), EAST, *door.size('handle'), 0.016, DARK)
+                m.tube([(x + 0.016, y, z), (x + 0.024, y, z)], 0.06, WORN, sides=12)
+                m.box((x + 0.024, y - 0.03, z - 0.016), (x + 0.044, y + 0.12, z + 0.016), WORN, skip='west')
+            word(door, 'plate', 'Main switch')
+            warning(door, 'sign', 'Live parts')
+            vent(door, 'vent', 6, door_paint)
+            door.close()
             continue
         m.panel((front, (low + high) / 2, z0 + 0.05), EAST, 0.094, high - low - 0.004, 0.012, shell)
         for y in (0.5, 1.7):
@@ -421,26 +524,31 @@ def motor_side(sections, h, d):
         for part, name in units:
             tall = (high - low) * part / 12
             spare = name == 'Spare'
-            m.panel((front, top - tall / 2, mid), EAST, across, tall - 0.005, 0.02, door)
+            m.panel((front, top - tall / 2, mid), EAST, across, tall - 0.005, 0.02, door_paint)
             face = front + 0.02
+            door = Door(m, f'motor cabinet unit {part}', (face, top - tall + 0.0025, mid + across / 2), EAST, (across, tall - 0.005))
+            word(door, 'name', UNITS[name])
             # The switch, on the left of the door. It can't be opened with the switch up.
-            m.flat((face + 0.001, top - 0.085, mid + across / 2 - 0.045), EAST, 0.052, 0.12, DARK)
-            y = top - (0.1 if spare else 0.07)
-            m.box((face, y - 0.026, mid + across / 2 - 0.054), (face + 0.044, y + 0.026, mid + across / 2 - 0.036), WORN, skip='west')
-            PLATES.word(m, (face + 0.002, top - 0.05, mid - 0.04), EAST, 0.24, name)
-            m.flat((face + 0.001, top - 0.115, mid - 0.04), EAST, 0.2, 0.046, DARK)
-            light(m, (face + 0.004, top - 0.115, mid + 0.03), EAST, 0.013, GLASS if spare else WHITE, 'paint' if spare else 'glow')
-            light(m, (face + 0.004, top - 0.115, mid - 0.02), EAST, 0.013, GREEN)
-            m.flat((face + 0.004, top - 0.115, mid - 0.085), EAST, 0.02, 0.026, WORN)
-            for y in (top - 0.03, top - tall + 0.03):
-                m.flat((face + 0.001, y, mid - across / 2 + 0.018), EAST, 0.014, 0.014, DARK)
-            if part >= 4:
-                slats(m, (face, top - tall + 0.12, mid), EAST, 0.24, 0.12, 3, door, out=0.01)
+            x, y, z = door.at('switch')
+            with door.item('switch'):
+                m.flat((x + 0.001, y, z), EAST, 0.052, 0.12, DARK)
+                at = y + (-0.015 if spare else 0.015)
+                m.box((x, at - 0.026, z - 0.009), (x + 0.044, at + 0.026, z + 0.009), WORN, skip='west')
+            x, y, z = door.at('lamps')
+            with door.item('lamps'):
+                m.flat((x + 0.001, y, z), EAST, 0.2, 0.046, DARK)
+                light(m, (x + 0.004, y, z + 0.07), EAST, 0.013, GLASS if spare else WHITE, 'paint' if spare else 'glow')
+                light(m, (x + 0.004, y, z + 0.02), EAST, 0.013, GREEN)
+                m.flat((x + 0.004, y, z - 0.045), EAST, 0.02, 0.026, WORN)
             if part == 12:
                 # A big motor is brought up to speed gently, and that takes the whole height.
-                PLATES.dial(m, (face + 0.03, 1.62, mid), EAST, 0.07, 'A')
-                PLATES.sign(m, (face + 0.002, 1.1, mid), EAST, 0.2, 'Live parts')
-                slats(m, (face, 1.36, mid), EAST, 0.24, 0.16, 4, door, out=0.01)
+                meter(door, 'meter', 'A', 0.03)
+                warning(door, 'sign', 'Live parts')
+                vent(door, 'vent', 4, door_paint, out=0.01)
+                vent(door, 'ventLow', 3, door_paint, out=0.01)
+            elif part >= 4:
+                vent(door, 'vent', 3, door_paint, out=0.01)
+            door.close()
             top -= tall
     return m
 
@@ -456,9 +564,16 @@ def motor_cabinets(name, w, h, d, bottom):
         m.flat((0, h / 2 + 0.035, z), way, 0.86, h - 0.09, DARK)
         for x in (-0.215, 0.215):
             m.panel((x, h / 2 + 0.035, z), way, 0.424, h - 0.1, 0.012, NEWER)
-            for y in (0.25, 1.1, 2.0):
-                m.stud((x + (0.18 if x > 0 else -0.18), y, z + s * 0.012), way, 0.008, DARK)
-        PLATES.word(m, (0, 1.85, z + s * 0.015), way, 0.44, 'Motor cabinets')
+        # Two doors, seen from the end of the row. The plate is on the one to the left.
+        for x in (-0.215, 0.215):
+            side = 'left' if x * way[2] < 0 else 'right'
+            door = Door(m, f'motor cabinet end, {side}', (x - 0.212 * way[2], h / 2 + 0.035 - (h - 0.1) / 2, z + s * 0.012), way, (0.424, h - 0.1))
+            for i in range(3):
+                with door.item(f'screw{i}') as at:
+                    m.stud(at, way, 0.008, DARK)
+            if side == 'left':
+                word(door, 'name', 'Motor cabinets|MCC1')
+            door.close()
     return m
 
 
@@ -504,13 +619,20 @@ def station_transformer(name, w, h, d, bottom):
             m.flat((front + 0.006, y, z), EAST, 0.69, 0.014, WORN)
         m.box((front + 0.025, 1.02, z + (0.375 if i == 0 else -0.395)), (front + 0.05, 1.16, z + (0.395 if i == 0 else -0.375)), DARK, bevel=0.004)
     face = front + 0.025
-    slats(m, (face, 1.78, middle + 0.43), EAST, 0.4, 0.26, 5, DOOR)
-    PLATES.sign(m, (face + 0.002, 1.79, middle + 0.12), EAST, 0.2, 'Live parts')
-    PLATES.word(m, (face + 0.002, 1.93, middle - 0.43), EAST, 0.36, 'Station transformer')
-    m.panel((face, 1.75, middle - 0.43), EAST, 0.34, 0.22, 0.02, CABINET)
-    PLATES.dial(m, (face + 0.045, 1.75, middle - 0.35), EAST, 0.07, '°C')
-    for k, paint in enumerate((GREEN, PALE, GLASS)):
-        light(m, (face + 0.022, 1.79 - k * 0.04, middle - 0.5), EAST, 0.012, paint)
+    # The upper doors, seen from in front: the one to the south is on the left.
+    door = Door(m, 'station transformer left', (face, 1.59, middle + 0.855), EAST, (0.85, 0.42))
+    vent(door, 'vent', 5, DOOR)
+    warning(door, 'sign', 'Live parts')
+    door.close()
+    door = Door(m, 'station transformer right', (face, 1.59, middle - 0.005), EAST, (0.85, 0.42))
+    word(door, 'name', 'Station transformer T2|13.8 kV to 480 V')
+    x, y, z = door.at('gauge')
+    with door.item('gauge'):
+        m.panel((x, y, z), EAST, *door.size('gauge'), 0.02, CABINET)
+        PLATES.dial(m, (x + 0.045, y, z + 0.08), EAST, 0.07, '°C')
+        for k, paint in enumerate((GREEN, PALE, GLASS)):
+            light(m, (x + 0.022, y + 0.04 - k * 0.04, z - 0.07), EAST, 0.012, paint)
+    door.close()
 
     # The box its cables come down into, and the closed bars that run on to the switchgear.
     m.box((-0.27, 2.07, -0.38), (0.07, h, 0.08), NEWER, bevel=0.01)
@@ -651,24 +773,35 @@ def conduits(m, y0, y1, spots, z=0.06, radius=0.021):
 RUN = 2.05
 
 
-def distribution_board(name):
-    """Small breakers for lights, sockets and motors, behind a frame."""
+def distribution_board(name, tag):
+    """Small breakers for lights, receptacles and motors, behind a frame."""
     m = Model(name)
     w, h, deep = 0.8, 1.1, 0.15
     m.box((-w / 2, 0, 0), (w / 2, h, deep), CABINET, bevel=0.01)
     m.box((-w / 2 + 0.03, 0.03, deep), (w / 2 - 0.03, h - 0.03, deep + 0.02), DOOR, bevel=0.006)
-    m.box((-0.25, 0.2, deep + 0.02), (0.25, 0.95, deep + 0.024), DARK, skip='north')
-    for i in range(10):
-        y = 0.235 + i * 0.07
-        for s in (-1, 1):
-            lo, hi = sorted((s * 0.03, s * 0.2))
-            m.flat(((lo + hi) / 2, y + 0.026, deep + 0.026), SOUTH, hi - lo, 0.052, CABLE)
-            x = s * (0.085 if (i * 7 + s) % 5 else 0.06)
-            m.box((x - 0.014, y + 0.014, deep + 0.026), (x + 0.014, y + 0.038, deep + 0.045), PALE, skip='north')
-    PLATES.word(m, (0, 1.015, deep + 0.022), SOUTH, 0.26, 'Lights and sockets')
-    m.box((0.3, 0.52, deep + 0.02), (0.33, 0.64, deep + 0.045), DARK, bevel=0.005)
-    for y in (0.2, 0.9):
-        m.box((-0.385, y - 0.04, deep + 0.004), (-0.365, y + 0.04, deep + 0.03), DARK)
+    face = deep + 0.02
+    door = Door(m, 'lighting panel', (-w / 2 + 0.03, 0.03, face), SOUTH, (w - 0.06, h - 0.06))
+    x, y, _ = door.at('breakers')
+    wide, tall = door.size('breakers')
+    with door.item('breakers'):
+        m.box((x - wide / 2, y - tall / 2, face), (x + wide / 2, y + tall / 2, face + 0.004), DARK, skip='north')
+        for i in range(8):
+            foot = y - 0.275 + i * 0.07
+            for s in (-1, 1):
+                lo, hi = sorted((s * 0.03, s * 0.2))
+                m.flat(((lo + hi) / 2, foot + 0.026, face + 0.006), SOUTH, hi - lo, 0.052, CABLE)
+                toggle = s * (0.085 if (i * 7 + s) % 5 else 0.06)
+                m.box((toggle - 0.014, foot + 0.014, face + 0.006), (toggle + 0.014, foot + 0.038, face + 0.025), PALE, skip='north')
+    word(door, 'name', f'Lighting panel {tag}|208Y/120 V|Fed from T3')
+    x, y, _ = door.at('latch')
+    wide, tall = door.size('latch')
+    with door.item('latch'):
+        m.box((x - wide / 2, y - tall / 2, face), (x + wide / 2, y + tall / 2, face + 0.025), DARK, bevel=0.005)
+    for item in ('hingeLow', 'hingeHigh'):
+        x, y, _ = door.at(item)
+        with door.item(item):
+            m.box((x - 0.01, y - 0.04, deep + 0.004), (x + 0.01, y + 0.04, deep + 0.03), DARK)
+    door.close()
     conduits(m, h, RUN, (-0.22, -0.13, 0.05, 0.2))
     return m
 
@@ -680,39 +813,53 @@ def transfer_switch(name):
     m.box((-w / 2, 0, 0), (w / 2, h, deep), CABINET, bevel=0.012)
     m.box((-w / 2 + 0.03, 0.03, deep), (w / 2 - 0.03, h - 0.03, deep + 0.022), DOOR, bevel=0.006)
     at = deep + 0.022
-    m.disc((0, 0.62, at), SOUTH, 0.13, 0.012, DARK, sides=20)
-    m.tube([(0, 0.62, at + 0.012), (0, 0.62, at + 0.04)], 0.045, STEEL, sides=12)
-    m.tube([(0, 0.62, at + 0.03), (-0.1, 0.76, at + 0.034), (-0.15, 0.83, at + 0.034)], [0.02, 0.016, 0.02], PALE, sides=8)
-    PLATES.word(m, (0, 1.22, at + 0.002), SOUTH, 0.26, 'Transfer switch')
-    for x, source in ((-0.24, 'Town'), (0.24, 'Backup generator')):
-        PLATES.word(m, (x, 0.86, at + 0.002), SOUTH, 0.2, source)
-        PLATES.dial(m, (x, 1.03, at + 0.034), SOUTH, 0.085, 'V')
-    for x, paint in ((-0.08, GREEN), (0, GLASS), (0.08, GREEN)):
-        pilot(m, (x, 0.35, at), SOUTH, 0.019, paint)
-    for k in range(4):
-        m.box((-0.3, 0.12 + k * 0.035, at), (0.3, 0.132 + k * 0.035, at + 0.008), STEEL, skip='north')
+    door = Door(m, 'transfer switch', (-w / 2 + 0.03, 0.03, at), SOUTH, (w - 0.06, h - 0.06))
+    x, y, _ = door.at('handle')
+    x, y = x + 0.02, y - 0.05
+    with door.item('handle'):
+        m.disc((x, y, at), SOUTH, 0.13, 0.012, DARK, sides=20)
+        m.tube([(x, y, at + 0.012), (x, y, at + 0.04)], 0.045, STEEL, sides=12)
+        m.tube([(x, y, at + 0.03), (x - 0.1, y + 0.14, at + 0.034), (x - 0.15, y + 0.21, at + 0.034)], [0.02, 0.016, 0.02], PALE, sides=8)
+    word(door, 'name', 'Transfer switch TS1|Picks SG1 supply')
+    for item, dial, source in (('sourceA', 'meterA', 'Station|transformer'), ('sourceB', 'meterB', 'Backup|generator')):
+        word(door, item, source)
+        meter(door, dial, 'V', 0.034)
+    row(door, 'lamps', (GREEN, GLASS, GREEN), 0.019)
+    _, y, _ = door.at('vent')
+    with door.item('vent'):
+        for k in range(4):
+            foot = y - 0.0585 + k * 0.035
+            m.box((-0.3, foot, at), (0.3, foot + 0.012, at + 0.008), STEEL, skip='north')
+    door.close()
     conduits(m, h, RUN, (-0.3, -0.18, 0.18, 0.3), radius=0.028)
     return m
 
 
-def battery_charger(name):
+def battery_charger(name, tag):
     """Keeps the batteries full while the station has power."""
     m = Model(name)
     w, h, deep = 0.7, 1.15, 0.18
     m.box((-w / 2, 0, 0), (w / 2, h, deep), CABINET, bevel=0.012)
     m.box((-w / 2 + 0.03, 0.03, deep), (w / 2 - 0.03, h - 0.03, deep + 0.018), DOOR, bevel=0.006)
     at = deep + 0.018
-    PLATES.word(m, (0, 1.065, at + 0.002), SOUTH, 0.26, 'Battery charger')
-    for x, unit in ((-0.14, 'V'), (0.14, 'A')):
-        PLATES.dial(m, (x, 0.9, at + 0.034), SOUTH, 0.09, unit)
-    for x, paint in ((-0.2, GREEN), (-0.12, PALE), (-0.04, GLASS)):
-        pilot(m, (x, 0.7, at), SOUTH, 0.019, paint)
-    m.tube([(0.16, 0.7, at), (0.16, 0.7, at + 0.03)], [0.045, 0.038], DARK, sides=12)
-    for k in range(9):
-        y = 0.13 + k * 0.045
-        m.box((-0.24, y, at), (0.24, y + 0.013, at + 0.011), CABINET, skip='north')
-        m.box((-0.24, y - 0.017, at), (0.24, y, at + 0.0015), GLASS, skip='north')
-    m.box((-0.33, 0.45, deep + 0.004), (-0.31, 0.6, deep + 0.03), DARK)
+    door = Door(m, 'battery charger', (-w / 2 + 0.03, 0.03, at), SOUTH, (w - 0.06, h - 0.06))
+    word(door, 'name', f'Battery charger {tag}|480 V in · 125 V DC out')
+    for item, unit in (('meterV', 'V'), ('meterA', 'A')):
+        meter(door, item, unit, 0.034)
+    row(door, 'lamps', (GREEN, PALE, GLASS), 0.019)
+    x, y, _ = door.at('knob')
+    with door.item('knob'):
+        m.tube([(x, y, at), (x, y, at + 0.03)], [0.045, 0.038], DARK, sides=12)
+    _, y, _ = door.at('vent')
+    with door.item('vent'):
+        for k in range(9):
+            foot = y - 0.178 + k * 0.045
+            m.box((-0.24, foot, at), (0.24, foot + 0.013, at + 0.011), CABINET, skip='north')
+            m.box((-0.24, foot - 0.017, at), (0.24, foot, at + 0.0015), GLASS, skip='north')
+    x, y, _ = door.at('hinge')
+    with door.item('hinge'):
+        m.box((x - 0.01, y - 0.075, deep + 0.004), (x + 0.01, y + 0.075, deep + 0.03), DARK)
+    door.close()
     conduits(m, h, RUN, (-0.12, 0.12))
     return m
 
@@ -724,22 +871,30 @@ def battery_panel(name):
     m.box((-w / 2, 0, 0), (w / 2, h, deep), CABINET, bevel=0.01)
     m.panel((0, h / 2, deep), SOUTH, w - 0.05, h - 0.05, 0.02, DOOR)
     at = deep + 0.02
-    PLATES.word(m, (0, 1.065, at + 0.002), SOUTH, 0.26, 'Battery panel')
-    for x, unit in ((-0.2, 'V'), (0.2, 'A')):
-        PLATES.dial(m, (x, 0.9, at + 0.034), SOUTH, 0.085, unit)
+    # The breakers stand in a dark recess.
+    m.flat((0, 0.375, at + 0.001), SOUTH, 0.66, 0.64, DARK)
+    door = Door(m, 'battery panel', (-w / 2 + 0.025, 0.025, at), SOUTH, (w - 0.05, h - 0.05))
+    word(door, 'name', 'Battery panel DP-1|125 V DC')
+    for item, unit in (('meterV', 'V'), ('meterA', 'A')):
+        meter(door, item, unit, 0.034)
     # Two lamps that burn alike as long as neither side of the supply touches the building's steel.
-    for x in (-0.04, 0.04):
-        m.tube([(x, 0.9, at), (x, 0.9, at + 0.014)], 0.022, DARK, sides=8)
-        light(m, (x, 0.9, at + 0.016), SOUTH, 0.015, WHITE, 'glow')
-    m.flat((0, 0.45, at + 0.001), SOUTH, 0.66, 0.62, DARK)
-    names = ('Emergency lamps', 'Gauges', 'Breaker controls', 'Backup oil pump', 'Relays', 'Spare')
+    x, y, _ = door.at('lamps')
+    with door.item('lamps'):
+        for across in (x - 0.035, x + 0.035):
+            m.tube([(across, y, at), (across, y, at + 0.014)], 0.022, DARK, sides=8)
+            light(m, (across, y, at + 0.016), SOUTH, 0.015, WHITE, 'glow')
+    names = ('Emergency|lamps', 'Gauges', 'Breaker|controls', 'Backup|oil pump', 'Relays', 'Spare')
     for i, name in enumerate(names):
-        x, y = (-0.165, 0.165)[i % 2], 0.66 - i // 2 * 0.21
         off = name == 'Spare'
-        m.panel((x, y - 0.03, at + 0.001), SOUTH, 0.15, 0.085, 0.026, CABLE)
-        m.box((x - 0.02, y - (0.06 if off else 0.03), at + 0.026), (x + 0.02, y - (0.03 if off else 0.0), at + 0.045), PALE, skip='north')
-        PLATES.word(m, (x, y + 0.05, at + 0.003), SOUTH, 0.24, name)
-    m.box((0.345, 0.5, at), (0.365, 0.64, at + 0.025), DARK)
+        x, y, _ = door.at(f'breaker{i}')
+        with door.item(f'breaker{i}'):
+            m.panel((x, y, at + 0.001), SOUTH, *door.size(f'breaker{i}'), 0.026, CABLE)
+            m.box((x - 0.02, y - (0.03 if off else 0.0), at + 0.026), (x + 0.02, y + (0.0 if off else 0.03), at + 0.045), PALE, skip='north')
+        word(door, f'label{i}', name)
+    x, y, _ = door.at('latch')
+    with door.item('latch'):
+        m.box((x - 0.01, y - 0.07, at), (x + 0.01, y + 0.07, at + 0.025), DARK)
+    door.close()
     conduits(m, h, RUN, (-0.25, -0.12, 0.12), radius=0.021)
     return m
 
@@ -751,9 +906,12 @@ def battery_switch(name):
     low, high, w, deep = 0.72, 1.16, 0.26, 0.13
     m.box((-w / 2, low, 0), (w / 2, high, deep), CABINET, bevel=0.01)
     m.panel((-0.01, (low + high) / 2, deep), SOUTH, w - 0.05, high - low - 0.04, 0.016, DOOR)
-    PLATES.word(m, (-0.01, high - 0.06, deep + 0.018), SOUTH, 0.17, 'Battery switch')
-    for x in (-0.07, 0.03):
-        m.flat((x, 0.88, deep + 0.017), SOUTH, 0.05, 0.13, DARK)
+    door = Door(m, 'battery switch', (-w / 2 + 0.015, low + 0.02, deep + 0.016), SOUTH, (w - 0.05, high - low - 0.04))
+    word(door, 'name', 'Battery|switch')
+    for item in ('slotA', 'slotB'):
+        with door.item(item):
+            m.flat(door.at(item, 0.001), SOUTH, *door.size(item), DARK)
+    door.close()
     # The handle is on the side, and up is on.
     m.tube([(-w / 2, 0.94, 0.07), (-w / 2 - 0.02, 0.94, 0.07)], 0.024, DARK, sides=8)
     m.box((-w / 2 - 0.036, 0.93, 0.058), (-w / 2 - 0.02, 1.07, 0.082), WORN, bevel=0.004)
@@ -921,9 +1079,13 @@ MAKERS = {
 }
 LOOSE = {
     'Hanging lamp': lamp,
-    'Distribution board': distribution_board,
+    # One model each, as each has its own tag.
+    'Lighting panel 1': lambda name: distribution_board(name, 'LP-1'),
+    'Lighting panel 2': lambda name: distribution_board(name, 'LP-2'),
+    'Lighting panel 3': lambda name: distribution_board(name, 'LP-3'),
     'Transfer switch': transfer_switch,
-    'Battery charger': battery_charger,
+    'Battery charger 1': lambda name: battery_charger(name, 'CH-1'),
+    'Battery charger 2': lambda name: battery_charger(name, 'CH-2'),
     'Battery panel': battery_panel,
     'Battery switch': battery_switch,
     'Fan and louvre': fan_and_louvre,
