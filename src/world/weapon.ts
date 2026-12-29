@@ -199,7 +199,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
         ['left', now.hand, now.handTurn, bones.foreL, bones.upperL, bones.cuffL],
         ['right', now.rightWrist, now.rightTurn, bones.foreR, bones.upperR, bones.cuffR],
       ] as const) {
-        const { elbow, top } = arm(side, wrist, turned, now.back);
+        const { elbow, top } = arm(side, wrist, turned, now.back, side === 'left' ? now.lead : undefined);
         lay(fore, wrist, elbow);
         lay(upper, elbow, top);
         knit.position.copy(wrist);

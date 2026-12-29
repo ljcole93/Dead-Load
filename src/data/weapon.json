@@ -62,31 +62,33 @@
     "seen": 0.55
   },
   "load": {
-    "about": "Loading one shell at a time. The gun is held in pose. Each shell takes seconds, more or less by up to spread. The hand starts at pouch (from the eyes, below the view), takes a shell at grab, has it at below, puts its nose to the port at enter, and by pushed has thumbed it up the tube; click is when the catch takes it. All are shares of its time. off is how the wrist first leaves the fore-end, from where it grips. leave and back are when, as shares of the first and last movement, the fingers open or close, the wrist is off or back, and the hand turns: to how it is held at rest, and from that to how it loads. under, port and seated are where the thumb's end is, from the gun, and shell where the shell lies from it. handTurn is how the hand is turned meanwhile. press is how many degrees further the thumb goes in as it pushes. push is the spring the shell is pushed against, in newtons, and lever how far that is from where the gun is held.",
+    "about": "Loading one shell at a time. The gun is held in pose. Each shell takes seconds, more or less by up to spread. The left hand runs one path through keys, and only comes to rest where it touches something. Times are shares of each movement: it has hold of a shell by grab, has its nose at the port at enter, has thumbed it up the tube by pushed, and the catch takes it at click. press is how many degrees the thumb gives as it pushes. push is the spring the shell is pushed against, in newtons, and lever how far that is from where the gun is held. sag is how far the gun drops and tips, in metres and degrees, while the left hand is off it.",
     "pose": [0.035, 0.03, -0.02, 9, 17, -78],
     "startSeconds": 0.38,
     "endSeconds": 0.42,
     "seconds": 0.72,
     "spread": 0.08,
     "grab": 0.1,
-    "below": 0.4,
     "enter": 0.55,
     "pushed": 0.74,
     "click": 0.77,
-    "pouch": [-0.11, -0.39, -0.4],
-    "off": [-0.001, -0.058, 0.072],
-    "leave": [0.49, 0.26, 0.4, 0.35, 0.7, 0.13, 0.82],
-    "back": [0.65, 0.6, 0.5, 0.0, 0.6, 0.66, 1],
-    "under": [-0.019, -0.118, -0.07],
-    "port": [-0.003, -0.064, -0.1],
-    "seated": [-0.003, -0.054, -0.18],
-    "shell": [0, 0.012, -0.036],
-    "shellSeated": [0, -0.022, -0.222],
-    "handTurn": [47, 66, -43],
     "press": 8,
     "push": 40,
     "lever": 0.16,
-    "shells": 3
+    "sag": [0.012, 1.4],
+    "shellSeated": [0, -0.022, -0.222],
+    "shells": 3,
+    "pouch": [-0.1, -0.34, -0.39],
+    "paths": {
+      "about": "Where the wrist goes, beside its grip, the pouch (from the eyes) and where it pushes: off is clear of the wood from the grip, under is below the port on the way up from the pouch, away is below it on the way down, each from where the thumb pushes, and seated is how far the wrist goes on with the shell. roll is how many degrees the hand is still to turn when it is under the port, about the forearm. lead is how far the elbow is drawn ahead, and vary how far one shell's path differs from another's, in metres and degrees.",
+      "off": [-0.012, -0.05, 0.045],
+      "under": [-0.035, -0.075, 0.045],
+      "away": [-0.035, -0.045, 0.02],
+      "seated": [0, 0.004, -0.05],
+      "roll": 35,
+      "lead": 3,
+      "vary": [0.012, 7]
+    }
   },
   "carry": {
     "about": "How the gun moves when nothing is done with it. Breathing takes breath seconds. A pace is two steps and stride metres long, and the bob is as given at walkSpeed. lag is how many degrees it trails for each degree a second of turning, and roll how far it leans, neither past most. Faster than sprintSpeed it is carried as sprint.",
@@ -115,7 +117,7 @@
       "bend": 55,
       "aside": 34
     },
-    "left": { "shoulder": [-0.26, -0.42, -0.15], "out": [-1, -0.6, 0.2], "gives": 0.35 },
+    "left": { "shoulder": [-0.26, -0.46, -0.12], "out": [-1, -0.9, 0.2], "gives": 0.35 },
     "right": { "shoulder": [0.435, -0.19, 0.35], "out": [0.7, -0.66, -0.28], "gives": 0.8 }
   },
   "moves": {

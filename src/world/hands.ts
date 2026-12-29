@@ -83,6 +83,14 @@ export function gripOf(side: Side): { at: Vector3; turn: Quaternion } {
   return { at: vector(at), turn: new Quaternion(turn[0], turn[1], turn[2], turn[3]).normalize() };
 }
 
+const placed = ({ at, turn }: { at: number[]; turn: number[] }) => ({ at: vector(at), turn: new Quaternion(turn[0], turn[1], turn[2], turn[3]).normalize() });
+
+/** Where the left wrist is on the gun, and how turned, as its thumb starts a shell up the tube. */
+export const pushOf = () => placed(data.poses.push.hand);
+
+/** Where a shell lies in the left hand: held in the fingers, or with the thumb behind it. */
+export const shellIn = (how: 'shell' | 'push') => placed(data.poses[how].shell);
+
 /** The way the forearm runs from a straight wrist, in the hand's own directions. */
 export const forearmOf = (side: Side) => vector(rig[side].forearm).normalize();
 

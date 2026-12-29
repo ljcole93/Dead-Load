@@ -20,7 +20,7 @@ function joints(side: Side, of: Pose) {
 }
 
 function bones(frame: Frame) {
-  const left = arm('left', frame.hand, frame.handTurn, frame.back);
+  const left = arm('left', frame.hand, frame.handTurn, frame.back, frame.lead);
   const right = arm('right', frame.rightWrist, frame.rightTurn, frame.back);
   return {
     move: frame.move,
@@ -65,7 +65,7 @@ function posed() {
       shell: new Vector3(...(shell.at as [number, number, number])).applyQuaternion(handTurn).add(hand),
       shellTurn: handTurn.clone().multiply(new Quaternion(...(shell.turn as [number, number, number, number]))),
     };
-    const made = { ...frame, fingers: { left: of, right: POSES.grip.right }, hand, handTurn, shellSeen: false, ...shown };
+    const made = { ...frame, lead: new Vector3(), fingers: { left: of, right: POSES.grip.right }, hand, handTurn, shellSeen: false, ...shown };
     return { ...bones(made), ...(shell ? { shell: pose(made.shell, made.shellTurn) } : {}) };
   };
   const moved = (from: { at: Vector3; turn: Quaternion }, x: number, y: number, z: number) => ({ at: from.at.clone().add(new Vector3(x, y, z)), turn: from.turn });

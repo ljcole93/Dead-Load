@@ -153,7 +153,7 @@ const arms = (frame: Frame) =>
       ['left', frame.hand, frame.handTurn],
       ['right', frame.rightWrist, frame.rightTurn],
     ] as const
-  ).map(([side, wrist, turned]) => ({ side, wrist, turned, ...arm(side, wrist, turned, frame.back) }));
+  ).map(([side, wrist, turned]) => ({ side, wrist, turned, ...arm(side, wrist, turned, frame.back, side === 'left' ? frame.lead : undefined) }));
 
 test('the left hand is fixed to the fore-end whenever it holds it: the same place and the same turn', () => {
   for (const frames of everything()) {
