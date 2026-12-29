@@ -447,9 +447,9 @@ def arm(part, side):
         return loft([ring(start, long, t, r, n, c) for t, r, c in shape])
 
     # From inside the hand, out into the flare of the gauntlet.
-    part.add(loft([ring(away, FORE, t, r, 10) for t, r in ((-0.035, 0.0270), (0.005, 0.0330), (0.060, 0.0350), (0.100, 0.0335))]), CUFF, 'fore' + side, worth=1.3)
+    part.add(loft([ring(away, FORE, t, r, 10) for t, r in ((-0.035, 0.0270), (0.005, 0.0295), (0.060, 0.0310), (0.100, 0.0305))]), CUFF, 'fore' + side, worth=1.3)
     # The cuff: a band that is stitched and buttoned, stood off the glove.
-    part.add(sleeve(away, FORE, ((0.060, 0.0320, 0), (0.080, 0.0385, 0), (0.230, 0.0405, 0), (0.250, 0.0375, 0))), BAND, 'fore' + side, worth=1.1)
+    part.add(sleeve(away, FORE, ((0.060, 0.0300, 0), (0.080, 0.0345, 0), (0.230, 0.0375, 0), (0.250, 0.0360, 0))), BAND, 'fore' + side, worth=1.1)
     # The forearm, round at the elbow so that the two halves stay shut however they bend.
     part.add(sleeve(away, FORE, ((0.23, 0.0380, 0), (0.33, 0.0455, 0.03), (0.55, 0.0455, 0.04), (0.72, 0.0525, 0.045), (0.92, 0.0550, 0.035), (1.04, 0.0520, 0.02), (1.14, 0.0330, 0))), JACKET, 'fore' + side, worth=0.7)
     part.add(sleeve(elbow, UPPER, ((-0.12, 0.0330, 0), (-0.04, 0.0535, 0.02), (0.12, 0.0580, 0.04), (0.40, 0.0600, 0.045), (0.72, 0.0660, 0.035), (1.0, 0.0700, 0.02)), 10), JACKET, 'upper' + side, worth=0.45)

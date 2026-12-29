@@ -110,7 +110,7 @@
   },
   "arms": {
     "about": "Each arm bends at an elbow between a forearm and an upper arm, this long. The shoulders are from the eyes, and the elbows are pushed towards out. gives is how much of the gun's way back each shoulder goes. The wrists are where each glove starts, from the gun, thumb where the left thumb leaves the palm and tip where it ends.",
-    "fore": 0.29,
+    "fore": 0.35,
     "upper": 0.33,
     "wristLeft": [-0.044, -0.052, -0.314],
     "wristRight": [0.04, -0.046, 0.106],
@@ -119,12 +119,12 @@
       "bend": 55,
       "aside": 26,
       "left": { "along": [-0.47, -0.05, 0.88], "back": [-0.35, -0.94, 0] },
-      "right": { "along": [0.65, -0.45, 0.62], "back": [1, 0, 0] }
+      "right": { "along": [0.72, -0.45, 0.53], "back": [1, 0, 0] }
     },
     "thumb": [-0.0331, -0.045, -0.338],
     "tip": [-0.029, 0.0087, -0.408],
-    "left": { "shoulder": [-0.13, -0.29, -0.18], "out": [-0.2, -1, 0.3], "gives": 0.35 },
-    "right": { "shoulder": [0.38, -0.3, 0.12], "out": [1, -0.7, 0.5], "gives": 0.8 }
+    "left": { "shoulder": [-0.26, -0.42, -0.15], "out": [-1, -0.6, 0.2], "gives": 0.35 },
+    "right": { "shoulder": [0.4, -0.32, 0.12], "out": [1, -0.7, 0.5], "gives": 0.8 }
   },
   "moves": {
     "about": "How long raising, a rest and a shot with its pump last, in the order ?weapon plays them.",
