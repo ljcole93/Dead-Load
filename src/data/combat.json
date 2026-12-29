@@ -1,0 +1,15 @@
+{
+  "about": "The siege. Lengths are in metres.",
+  "way": {
+    "about": "Finding the way. A grid of spots this far apart over every floor, with ground this far outside the fence. margin is the room a way tries to leave beyond the body, and tight is how much dearer a metre is where there is less. A shut door or a standing section costs as much as walking this far round. spotsPerTick is how much of a working-out is done in one tick.",
+    "spacing": 0.5,
+    "outside": 6,
+    "radius": 0.35,
+    "margin": 0.2,
+    "tight": 1,
+    "doorMetres": 25,
+    "sectionMetres": 40,
+    "fenceThickness": 0.1,
+    "spotsPerTick": 3000
+  }
+}

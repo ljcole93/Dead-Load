@@ -99,7 +99,7 @@ may change `src/data/map.json`.
 
 ## Part 1: a fight
 
-### 1. Finding the way
+### 1. Finding the way (done)
 - Siege. Check: tests alone.
 - The dead find their way over the station's floors, stairs and doorways, from
   anywhere outside to anywhere the player can stand. A shut door or a standing
