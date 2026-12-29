@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { SkinnedMesh } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { expect, test } from 'vitest';
 import combat from '../../src/data/combat.json' with { type: 'json' };
 import dead from '../../src/data/zombies.json' with { type: 'json' };
@@ -8,7 +10,7 @@ import { GAPS, MOST, barriersFor, gather, inTheDoorway, inWalls, withCount } fro
 import { SHUT } from '../../src/world/doors.ts';
 import { fenceSections } from '../../src/world/fence-sections.ts';
 import { STATION } from '../../src/world/layout.ts';
-import { DISTANT, FULL, LIGHT, NONE, type Tier, pick } from '../../src/world/detail.ts';
+import { DISTANT, FULL, LIGHT, NONE, type Tier, fewer, pick, shapeOf } from '../../src/world/detail.ts';
 
 interface Gltf {
   nodes: { name: string }[];
@@ -92,8 +94,28 @@ test('the far body is much lighter and fits the same bones', () => {
   expect(weighs('models/zombie-far.glb')).toBeLessThanOrEqual(35_000);
 });
 
-// The distant body is made in code: ten boxes.
-const cost = [0, 120, triangles('zombie-far.glb'), triangles('zombie.glb')] as const;
+const lightBody = async () => {
+  const bytes = readFileSync(new URL('../../src/assets/models/zombie-far.glb', import.meta.url));
+  const model = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  return shapeOf((model.scene.getObjectsByProperty('isSkinnedMesh', true)[0] as SkinnedMesh).geometry);
+};
+const light = await lightBody();
+const distant = fewer(light);
+
+test('the distant body has far fewer triangles, and the height and reach of the light one', () => {
+  expect(distant.index.length / 3).toBeLessThan(light.index.length / 3 / 2);
+  for (const axis of [0, 1]) {
+    const span = (of: typeof light) => {
+      const all = of.position.filter((_, i) => i % 3 === axis);
+      return Math.max(...all) - Math.min(...all);
+    };
+    expect(span(distant)).toBeGreaterThan(span(light) * 0.9);
+  }
+  // Every one of its points still hangs on the bones.
+  expect(distant.bone.length).toBe((distant.position.length / 3) * 4);
+});
+
+const cost = [0, distant.index.length / 3, triangles('zombie-far.glb'), triangles('zombie.glb')] as const;
 const rules = { cost, ...dead.detail };
 const spent = (tiers: readonly Tier[]) => tiers.reduce<number>((sum, t) => sum + cost[t], 0);
 

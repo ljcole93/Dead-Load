@@ -3,6 +3,7 @@
 // this later (milestone 4 task 10).
 import data from '../data/combat.json' with { type: 'json' };
 import { type Door, type Doorway, inDoorway } from '../world/doors.ts';
+import { STATION } from '../world/layout.ts';
 import { type Dead, type Siege, type Walker, addWalker, sunk } from './dead.ts';
 import { type Barriers, solidsFor } from './ground.ts';
 import type { Spot } from './grid.ts';
@@ -65,6 +66,8 @@ export function gather(siege: Siege, dead: Dead, eye: Spot, turn: number, barrie
       return { spot, far: Math.hypot(dx, dz), along: (dx * ahead.x + dz * ahead.z) / (Math.hypot(dx, dz) || 1) };
     })
     .filter(({ spot, far, along }) => far > 1.5 && far < 25 && along > 0.82 && Math.abs(spot.y - eye.y) <= 4 && siege.sight(eye, spot, barriers.doors))
+    // Nor in a doorway, so that the door can still be shut.
+    .filter(({ spot }) => !STATION.DOORS.some((door) => inDoorway({ ...spot, yaw: 0 }, door)))
     .sort((a, b) => a.far - b.far);
   const chosen: Spot[] = [];
   const free = (at: Spot) => chosen.every((o) => Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z) >= 2 * data.way.radius);

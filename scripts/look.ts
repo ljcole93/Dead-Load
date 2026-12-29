@@ -6,7 +6,7 @@
 // side by side in that movement (seen from pose-row), and far gives them the
 // light body:
 //   npm run look -- control-room lit dark weapon=fire:0.04 pictures
-//   npm run look -- pose-row zombies pose=Hit far pictures
+//   npm run look -- pose-row pose=Hit far pictures
 // Without spots it does them all, and without looks only the lit one. The station
 // is loaded once for each look, and the player is moved from spot to spot.
 import { mkdirSync } from 'node:fs';
@@ -27,12 +27,6 @@ const SPOTS: Record<string, string> = {
   'drum-valves': '6.9,14.2,8,12,4',
   'drum-gauges': '6.3,15.2,8,55,-14',
   'drum-steam': '7.3,4.8,8,118,-4',
-  'boiler-zombies': '11.6,17.2,0,152,2',
-  'zombie-crowd': '10.4,30,0,4,-8',
-  'zombie-stoker': '9.95,9.2,0,-160,-12',
-  'zombie-fitter': '11.1,19.4,0,157,-10',
-  'zombie-ashman': '7,11.3,0,-150,-12',
-  'zombie-yardman': '3.3,19.1,0,57,-11',
   'control-room': '24.5,23.5,4,-90,-6',
   'safe-room': '20,29,4,30,10',
   'pump-room': '17.2,2.6,0,-125,6',
@@ -107,10 +101,10 @@ const SPOTS: Record<string, string> = {
   'door-close': '46.6,15,0,90,0',
 };
 const steamy = (spot: string) => spot.startsWith('steam-');
-// No zombies can be seen from these.
-const EMPTY = /^(control|safe|pump|electrical|turbine|steam|gate|strip)-/;
-// In the last two the station has no power, and in the very last its batteries are flat too.
-const LOOKS: Record<string, string> = { lit: '', zombies: '&zombies', crowd: '&crowd', dark: '&dark', flat: '&dark=0' };
+// In dark and flat the station has no power, and in flat its batteries are flat too.
+// dead stands all twenty of them in front of the player, near and far, which is
+// the most they can cost, and dead-dark does it with the power off.
+const LOOKS: Record<string, string> = { lit: '', dark: '&dark', flat: '&dark=0', dead: '&dead=20', 'dead-dark': '&dead=20&dark' };
 const LIMITS = { calls: 100, triangles: 100_000 };
 
 // Counting needs no detail, only the shape of the screen, so it is done small.
@@ -141,7 +135,6 @@ const looks = looksAsked.length > 0 ? looksAsked : ['lit'];
 
 /** Why a spot can't be done in a look, if it can't. */
 function pointless(spot: string, look: string): string | undefined {
-  if ((look === 'zombies' || look === 'crowd') && EMPTY.test(spot)) return 'no zombies can be seen from there';
   return steamy(spot) && look !== 'lit' ? 'steam is only counted in the lit look' : undefined;
 }
 
@@ -179,6 +172,7 @@ interface Game {
   deadLoad: () => Count & { station: string };
   standAt: (place: string) => void;
   stir: () => void;
+  gatherDead: () => void;
   /** Not the game's own: go() adds it. */
   hold: (on: boolean) => void;
 }
@@ -268,6 +262,11 @@ async function go({ look, spots: stops }: Round): Promise<void> {
       // The button is there once a picture has been drawn from the new place.
       await drawn(page, 2);
       await pressButton(page, 'Open door');
+    }
+    if (look.startsWith('dead')) {
+      // Far enough into the opening for those beyond it to be stood there.
+      await drawn(page, at.endsWith('-open') ? SETTLE : 2);
+      await page.evaluate(() => (window as unknown as Game).gatherDead());
     }
     await drawn(page, SETTLE);
     counted.set(`${at} ${look}`, await most(page));

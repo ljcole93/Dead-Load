@@ -735,7 +735,150 @@ async function plans(): Promise<void> {
   await upright.close();
 }
 
-/** Three taps on the frame counter open the test menu, which can bring in the zombies. */
+/** One of the dead, as main.ts reports it for scripts. */
+interface Walker {
+  x: number;
+  y: number;
+  z: number;
+  doing: string;
+  seen: number;
+  /** How far it is into anything solid. */
+  sunk: number;
+}
+const theDead = (page: Page): Promise<Walker[]> => page.evaluate(() => (window as unknown as { deadWalkers(): Walker[] }).deadWalkers());
+const howMany = async (page: Page): Promise<number> => (await theDead(page)).length;
+
+/** What is watched for all the time the dead are followed. */
+interface Watch {
+  trails: [number, number, number][][];
+  stuck: string[];
+  sunk: string[];
+}
+
+/**
+ * Looks at them every tenth of a second of the game. One that is after the
+ * player, far from them and not beating on anything, must get somewhere.
+ */
+const watch = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const game = window as unknown as Game & { deadWalkers(): Walker[]; watch: Watch };
+    const seen: Watch = (game.watch = { trails: [], stuck: [], sunk: [] });
+    /** Where each was when it last got somewhere, and how many looks ago that was. */
+    const since: { x: number; y: number; z: number; looks: number }[] = [];
+    let looks = 0;
+    const look = (): void => {
+      const player = game.deadLoad();
+      game.deadWalkers().forEach((w, i) => {
+        const at = `${i} at ${w.x.toFixed(2)}, ${w.y.toFixed(2)}, ${w.z.toFixed(2)}`;
+        if (w.sunk > 1e-6 && seen.sunk.length < 20) seen.sunk.push(`${at}, ${w.sunk.toFixed(3)} m in`);
+        if (looks % 5 === 0) (seen.trails[i] ??= []).push([w.x, w.y, w.z]);
+        const was = (since[i] ??= { x: w.x, y: w.y, z: w.z, looks: 0 });
+        // Those near the player wait behind each other, and that is not being stuck.
+        const held = w.doing !== 'beat' && w.doing !== 'reach' && Math.hypot(w.x - player.x, w.y - player.y, w.z - player.z) > 6;
+        if (!held || Math.hypot(w.x - was.x, w.y - was.y, w.z - was.z) > 1) since[i] = { x: w.x, y: w.y, z: w.z, looks: 0 };
+        else if (++was.looks === 80 && seen.stuck.length < 20) seen.stuck.push(`${at} (${w.doing})`);
+      });
+      looks++;
+      window.setTimeout(look, 100);
+    };
+    look();
+  });
+
+/** Draws the ways they took over the plan of the station from above. */
+async function ways(open_: typeof open, trails: Watch['trails']): Promise<void> {
+  const above = await open_('?sharp&running&overhead&level=0');
+  await above.page.evaluate(
+    ([paths, bounds]) => {
+      // As the plan's camera frames it: see floor-plan.ts.
+      const [width, depth] = [bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ];
+      const half = Math.max((depth + 3) / 2, ((width + 3) / 2) * (innerHeight / innerWidth));
+      const scale = innerHeight / 2 / half;
+      const x = (at: number) => innerWidth / 2 + (at - (bounds.minX + bounds.maxX) / 2) * scale;
+      const z = (at: number) => innerHeight / 2 + (at - (bounds.minZ + bounds.maxZ) / 2) * scale;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('style', 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none');
+      // Each floor in its own color.
+      const colors = ['#ff6a3d', '#ffd23d', '#4de0ff'];
+      for (const path of paths) {
+        for (let i = 1; i < path.length; i++) {
+          const [a, b] = [path[i - 1]!, path[i]!];
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          for (const [key, value] of Object.entries({ x1: x(a[0]), y1: z(a[2]), x2: x(b[0]), y2: z(b[2]), stroke: colors[Math.min(2, Math.round(b[1] / 4))]!, 'stroke-width': 1, 'stroke-opacity': 0.7 })) line.setAttribute(key, String(value));
+          svg.append(line);
+        }
+      }
+      document.body.append(svg);
+    },
+    [trails, BOUNDS] as const,
+  );
+  await above.picture('overhead-dead');
+  await above.close();
+}
+
+/**
+ * The dead come in from outside and follow the player through the turbine hall,
+ * the pump room and the boiler house, up to the drum and round to the control
+ * room. None may stand in a wall or get stuck, and all have to get there.
+ */
+async function chased(say: Say): Promise<void> {
+  const stage = await open(`${RUNNING}&dead=20&hunt&at=62,13,0,-90,-4`, { step: 0.1 });
+  const { page } = stage;
+  const { goTo, face, visit, picture } = walkerOn(stage, say);
+  await watch(page);
+  const walk = async (...path: (readonly [number, number])[]): Promise<void> => {
+    for (const [x, z] of path) await goTo(x, z);
+  };
+  /** Waits until this many of them have come within so far of the player, on the same floor. */
+  const gathered = async (count: number, far: number, seconds: number, where: string): Promise<void> => {
+    const near = async (): Promise<number> => {
+      const player = await stage.state();
+      return (await theDead(page)).filter((w) => Math.abs(w.y - player.y) < 1 && Math.hypot(w.x - player.x, w.z - player.z) < far).length;
+    };
+    if (!(await stage.until(async () => (await near()) >= count, seconds))) errors.push(`Only ${await near()} of the dead got to the ${where}: ${JSON.stringify(await theDead(page))}`);
+  };
+  await stage.play(1.5);
+  await picture('dead-fence', 72, 11);
+  await walk([48, 15], [43, 15]);
+  await face(47, 15);
+  await stage.play(2.5);
+  await stage.picture('dead-doorway');
+  await walk([43, 4], [30, 4], [26, 4], [18, 3], [14, 3], [10.5, 3], [10.5, 12.5], [5, 12.5], [5, 15], [1, 15]);
+  // The door to the fuel yard: those from the west have been beating on it.
+  await face(-3, 15);
+  await stage.play(0.5);
+  if (await page.getByRole('button', { name: 'Open door', exact: true }).isVisible()) await tap(stage, 'Open door');
+  await stage.play(0.5);
+  if (!(await page.getByRole('button', { name: 'Shut door', exact: true }).isVisible())) errors.push('The fuel yard door did not open');
+  await walk([5, 15]);
+  await gathered(14, 9, 60, 'boiler house');
+  await walk([14, 15], [14, 21]);
+  await visit('drum platform, followed', 8, [6, 21]);
+  await face(12, 21);
+  await stage.play(2);
+  await stage.picture('dead-stair');
+  await visit('drum platform, further on', 8, [6, 8]);
+  await visit('control room, followed', 4, [14, 8], [14, 7], [17, 7], [21, 7], [21, 12], [21, 17], [24.5, 23.5]);
+  await gathered(20, 12, 120, 'control room');
+  // Down again to the turbine hall, and the lights out.
+  await walk([27, 19], [30, 19], [30, 16], [30, 8]);
+  await toggleTestMenu(stage);
+  await tap(stage, 'Black out');
+  await toggleTestMenu(stage);
+  await walk([33, 8]);
+  await face(31, 24);
+  await stage.play(4);
+  await stage.picture('dead-dark-hall');
+  await gathered(20, 8, 90, 'turbine hall');
+  const { trails, stuck, sunk } = await page.evaluate(() => (window as unknown as { watch: Watch }).watch);
+  for (const one of stuck) errors.push(`One of the dead was stuck: ${one}`);
+  for (const one of sunk) errors.push(`One of the dead stood in something: ${one}`);
+  if (trails.length !== 20) errors.push(`${trails.length} of the dead were watched, not 20`);
+  await stage.close();
+  await ways(open, trails);
+  say('Twenty of the dead came in through the fence and followed the player through the station, up to the drum, to the control room and into a dark turbine hall.');
+}
+
+/** Three taps on the frame counter open the test menu, which can bring in the dead. */
 async function menu(say: Say): Promise<void> {
   const stage = await open('?running');
   const { page } = stage;
@@ -755,16 +898,22 @@ async function menu(say: Say): Promise<void> {
   await stage.play(3);
   await stage.picture('test-menu');
   say(`Test menu: ${await page.locator('#stats').textContent()}`);
-  // The zombies can be brought in while playing.
-  if (await page.locator('#zombies').isChecked()) errors.push('The zombies were on without being asked for');
-  await page.locator('#zombies').check();
+  // The dead can be brought in while playing.
+  if ((await howMany(page)) !== 0) errors.push('There were dead without being asked for');
+  await page.locator('#dead').fill('20');
+  await page.locator('#dead').dispatchEvent('change');
   await stage.play(2);
+  if ((await howMany(page)) !== 20) errors.push(`Asking for 20 of the dead brought ${await howMany(page)}`);
   await stage.picture('test-menu-new');
-  say(`With zombies: ${await page.locator('#stats').textContent()}`);
+  say(`With the dead: ${await page.locator('#stats').textContent()}`);
+  await page.locator('#dead').fill('0');
+  await page.locator('#dead').dispatchEvent('change');
+  await stage.play(1);
+  if ((await howMany(page)) !== 0) errors.push('Asking for none of the dead did not send them away');
   await stage.close();
 }
 
-/** The game starts without its zombies, behind a loading screen. The night waits until that is gone. */
+/** The game starts without the dead, behind a loading screen. The night waits until that is gone. */
 async function start(say: Say): Promise<void> {
   const stage = await open('', { ready: false });
   const { page } = stage;
@@ -776,7 +925,7 @@ async function start(say: Say): Promise<void> {
   await stage.fine(false);
   await cover.waitFor({ state: 'hidden', timeout: 90000 });
   if ((await stage.state()).station !== 'ready') errors.push('The loading screen went before the station was ready');
-  if (await page.locator('#zombies').isChecked()) errors.push('The zombies were on at the start');
+  if ((await howMany(page)) !== 0) errors.push('There were dead at the start');
   await stage.play(1);
   await stage.picture('start');
   say('Started behind the loading screen, then in the station.');
@@ -811,7 +960,7 @@ async function broken(say: Say): Promise<void> {
  * door opens or steam starts would stop the game for a moment.
  */
 async function doors(say: Say): Promise<void> {
-  const stage = await open('?running&zombies');
+  const stage = await open('?running&dead=20');
   const { page } = stage;
   const goStand = async (place: string): Promise<void> => {
     await page.evaluate((at) => (window as unknown as Game).standAt(at), place);
@@ -872,10 +1021,10 @@ async function cold(say: Say): Promise<void> {
 }
 
 // The longest first, so that none is left running alone at the end.
-const PARTS = { doors, indoors, breakers, jobs, worst, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
+const PARTS = { doors, chased, indoors, breakers, jobs, worst, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
 type Part = keyof typeof PARTS;
 /** The order to report them in. */
-const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'breakers', 'worst', 'casualty', 'outdoors', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
+const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'breakers', 'worst', 'casualty', 'outdoors', 'chased', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
 const TOGETHER = 4;
 
 const asked = process.argv.slice(2);

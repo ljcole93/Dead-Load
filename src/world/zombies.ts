@@ -3,12 +3,11 @@
 //
 // All of them are one mesh, drawn in one go: every body's points are there, each
 // hung on its own copy of the bones, and only the triangles of those in view are
-// listed. Each is drawn with the full body, the light one or a distant one of a
-// few boxes, the nearest the best.
+// listed. Each is drawn with the full body, the light one or a distant one of far
+// fewer triangles, the nearest the best.
 import {
   AnimationMixer,
   Bone,
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -44,7 +43,7 @@ import night from '../data/night.json' with { type: 'json' };
 import data from '../data/zombies.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
 import type { Doing } from '../combat/dead.ts';
-import { FULL, LIGHT, NONE, type Tier, pick } from './detail.ts';
+import { FULL, LIGHT, NONE, type Shape, type Tier, fewer, pick, shapeOf } from './detail.ts';
 import { type Lamps, skipUnlit } from './lamps.ts';
 import type { Point } from './light.ts';
 import { STATION } from './layout.ts';
@@ -118,95 +117,6 @@ function skinned(model: Object3D): SkinnedMesh {
   const found = model.getObjectsByProperty('isSkinnedMesh', true)[0];
   if (!(found instanceof SkinnedMesh)) throw new Error('A zombie has no body');
   return found;
-}
-
-/** One body's points, whatever they came as. */
-interface Shape {
-  position: number[];
-  normal: number[];
-  uv: number[];
-  color: number[];
-  bone: number[];
-  weight: number[];
-  index: number[];
-}
-
-function shapeOf(geometry: BufferGeometry): Shape {
-  const read = (name: string, size: number, or = 0): number[] => {
-    const from = geometry.getAttribute(name);
-    const out: number[] = [];
-    for (let i = 0; i < from.count; i++) for (let k = 0; k < size; k++) out.push(k < from.itemSize ? from.getComponent(i, k) : or);
-    return out;
-  };
-  return {
-    position: read('position', 3),
-    normal: read('normal', 3),
-    uv: read('uv', 2),
-    color: read('color', 4, 1),
-    bone: read('skinIndex', 4),
-    weight: read('skinWeight', 4),
-    index: Array.from(geometry.index!.array),
-  };
-}
-
-// The boxes of the distant body: from one bone to another, or so far past one, and
-// how wide and deep. All in metres of the model.
-const BOXES: [from: string, to: string | number, wide: number, deep: number][] = [
-  ['hips', 'neck', 0.34, 0.2],
-  ['head', 0.24, 0.17, 0.19],
-  ['armL', 'forearmL', 0.11, 0.11],
-  ['forearmL', 'handL', 0.08, 0.08],
-  ['thighL', 'shinL', 0.15, 0.15],
-  ['shinL', 'footL', 0.11, 0.12],
-  ['armR', 'forearmR', 0.11, 0.11],
-  ['forearmR', 'handR', 0.08, 0.08],
-  ['thighR', 'shinR', 0.15, 0.15],
-  ['shinR', 'footR', 0.11, 0.12],
-];
-
-/**
- * A body of a few boxes on the model's own bones, each painted as the full body
- * is nearest its middle. For those too far off to tell the difference.
- */
-function boxes(full: Shape, skeleton: Skeleton, bind: Matrix4): Shape {
-  const unbind = bind.clone().invert();
-  const bone = (name: string) => {
-    const i = skeleton.bones.findIndex((b) => b.name === name);
-    if (i < 0) throw new Error(`The zombies have no ${name}`);
-    // Where the bone stands in the pose the body was bound in, and back in the body's own space.
-    return { i, at: new Vector3().setFromMatrixPosition(skeleton.boneInverses[i]!.clone().invert()) };
-  };
-  const out: Shape = { position: [], normal: [], uv: [], color: [], bone: [], weight: [], index: [] };
-  const up = new Vector3(0, 1, 0);
-  for (const [from, to, wide, deep] of BOXES) {
-    const start = bone(from);
-    const end = typeof to === 'string' ? bone(to).at : start.at.clone().addScaledVector(up, to);
-    const along = end.clone().sub(start.at);
-    const middle = start.at.clone().addScaledVector(along, 0.5);
-    const place = new Matrix4().lookAt(along, new Vector3(), new Vector3(0, 0, 1)).setPosition(middle);
-    // lookAt makes z the box's length.
-    const box = new BoxGeometry(wide, deep, along.length()).applyMatrix4(place).applyMatrix4(unbind);
-    const inside = middle.clone().applyMatrix4(unbind);
-    let nearest = 0;
-    let least = Infinity;
-    for (let i = 0; i < full.position.length / 3; i++) {
-      const away = Math.hypot(full.position[i * 3]! - inside.x, full.position[i * 3 + 1]! - inside.y, full.position[i * 3 + 2]! - inside.z);
-      if (away < least) [least, nearest] = [away, i];
-    }
-    const first = out.position.length / 3;
-    const at = box.getAttribute('position');
-    const normal = box.getAttribute('normal');
-    for (let i = 0; i < at.count; i++) {
-      out.position.push(at.getX(i), at.getY(i), at.getZ(i));
-      out.normal.push(normal.getX(i), normal.getY(i), normal.getZ(i));
-      out.uv.push(full.uv[nearest * 2]!, full.uv[nearest * 2 + 1]!);
-      out.color.push(...full.color.slice(nearest * 4, nearest * 4 + 4));
-      out.bone.push(start.i, 0, 0, 0);
-      out.weight.push(1, 0, 0, 0);
-    }
-    out.index.push(...Array.from(box.index!.array, (i) => i + first));
-  }
-  return out;
 }
 
 interface Many {
@@ -386,7 +296,7 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
   const top = whole.boundingBox!.max.y;
   const full = shapeOf(whole.geometry);
   const lighter = shapeOf(skinned(light.scene).geometry);
-  const distant = boxes(full, whole.skeleton, whole.bindMatrix);
+  const distant = fewer(lighter);
   // In the order of the tiers.
   const shapes = [distant, lighter, full];
   const cost = [0, ...shapes.map((s) => s.index.length / 3)] as [number, number, number, number];
