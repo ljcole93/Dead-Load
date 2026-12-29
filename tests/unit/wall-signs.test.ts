@@ -1,0 +1,145 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import doors from '../../src/data/doors.json' with { type: 'json' };
+import electrical from '../../src/data/electrical-room.json' with { type: 'json' };
+import pump from '../../src/data/pump-room.json' with { type: 'json' };
+import turbine from '../../src/data/turbine-hall.json' with { type: 'json' };
+import { STATION } from '../../src/world/layout.ts';
+import { TURN } from '../../src/world/models.ts';
+import { signTall } from '../../src/world/signs-paint.ts';
+
+// The rules of src/data/doors.json, for the signs painted straight on a wall:
+// next to doors, switches, pipes and whatever else hangs or stands there.
+const { gap, edge, signToLamp } = doors.rules;
+const { CELL, DOORS, EMERGENCY_LAMPS, EQUIPMENT, LAMPS, PIPES, SIGNS, SOLIDS } = STATION;
+/** How far in front of a sign nothing may stand, so that it can be read. */
+const CLEAR = 0.3;
+const rounding = 1e-4;
+
+interface Box {
+  min: number[];
+  max: number[];
+}
+type WallSign = (typeof electrical.wallSigns)[number];
+
+/** True if two boxes are nearer than this every way. */
+const near = (a: Box, b: Box, by: number) => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! + by - rounding && b.min[i]! < a.max[i]! + by - rounding);
+
+/** The space a sign takes, out from its wall as far as given. */
+function box(s: WallSign, out: number): Box {
+  const [wide, tall] = [s.wide, s.wide * signTall(s.sign)];
+  const turn = TURN[s.faces]!;
+  const [x, z] = [s.x * CELL, s.z * CELL];
+  const along = [Math.abs(Math.cos(turn)) * (wide / 2), Math.abs(Math.sin(turn)) * (wide / 2)];
+  const [dx, dz] = [Math.round(Math.sin(turn)) * out, Math.round(Math.cos(turn)) * out];
+  return {
+    min: [x - along[0]! + Math.min(0, dx), s.height - tall / 2, z - along[1]! + Math.min(0, dz)],
+    max: [x + along[0]! + Math.max(0, dx), s.height + tall / 2, z + along[1]! + Math.max(0, dz)],
+  };
+}
+
+interface Gltf {
+  nodes: { name: string; mesh: number }[];
+  meshes: { primitives: { attributes: { POSITION: number } }[] }[];
+  accessors: { min: number[]; max: number[] }[];
+}
+
+/** What hangs on a room's walls, where it hangs. */
+function fixtures(plan: typeof electrical | typeof pump | typeof turbine, file: string): Box[] {
+  const bytes = readFileSync(new URL(`../../src/assets/models/${file}`, import.meta.url));
+  const models = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as Gltf;
+  return ('fixtures' in plan ? plan.fixtures : []).map((f) => {
+    const node = models.nodes.find((n) => n.name === f.model)!;
+    const parts = models.meshes[node.mesh]!.primitives.map((p) => models.accessors[p.attributes.POSITION]!);
+    const turn = TURN[f.faces]!;
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    const corners = parts.flatMap((p) =>
+      [p.min, p.max].flatMap((a) => [p.min, p.max].map((b) => [f.x * CELL + a[0]! * cos + b[2]! * sin, f.z * CELL - a[0]! * sin + b[2]! * cos] as const)),
+    );
+    return {
+      min: [Math.min(...corners.map((c) => c[0])), f.height + Math.min(...parts.map((p) => p.min[1]!)), Math.min(...corners.map((c) => c[1]))],
+      max: [Math.max(...corners.map((c) => c[0])), f.height + Math.max(...parts.map((p) => p.max[1]!)), Math.max(...corners.map((c) => c[1]))],
+    };
+  });
+}
+
+const rooms = [
+  { name: 'electrical room', plan: electrical, models: 'electrical-room.glb' },
+  { name: 'pump room', plan: pump, models: 'pump-room.glb' },
+  { name: 'turbine hall', plan: turbine, models: 'turbine-hall.glb' },
+] as const;
+const all = rooms.flatMap(({ plan }) => plan.wallSigns);
+
+/** Everything a sign could be too near, and how near that is. */
+function faults(s: WallSign, hung: readonly Box[]): string[] {
+  const found: string[] = [];
+  const flat = box(s, 0);
+  const front = box(s, CLEAR);
+  const turn = TURN[s.faces]!;
+  const [sin, cos] = [Math.round(Math.sin(turn)), Math.round(Math.cos(turn))];
+
+  // All of it, and the edge round it, is on bare wall.
+  const onWall = SOLIDS.some((w) => {
+    if (w.kind !== 'wall') return false;
+    const [bottom, top] = [w.bottom ?? 0, w.top ?? STATION.WALL_HEIGHT];
+    const face = sin > 0 ? w.maxX : sin < 0 ? w.minX : cos > 0 ? w.maxZ : w.minZ;
+    const [at, from, to, lo, hi] = sin ? [s.x * CELL, w.minZ, w.maxZ, flat.min[2]!, flat.max[2]!] : [s.z * CELL, w.minX, w.maxX, flat.min[0]!, flat.max[0]!];
+    return Math.abs(face - at) < rounding && lo - edge >= from - rounding && hi + edge <= to + rounding && flat.min[1]! - edge >= bottom && flat.max[1]! + edge <= top;
+  });
+  if (!onWall) found.push('is not on a wall');
+
+  for (const d of DOORS) {
+    const doorway = { min: [d.minX, d.bottom, d.minZ], max: [d.maxX, d.top ?? d.bottom + 2.3, d.maxZ] };
+    // The leaf is in the middle of the wall, so the doorway reaches to both faces of it.
+    const along = d.maxX - d.minX > d.maxZ - d.minZ ? 2 : 0;
+    doorway.min[along]! -= CELL / 2;
+    doorway.max[along]! += CELL / 2;
+    if (near(flat, doorway, edge)) found.push('is by a doorway');
+  }
+  for (const other of all) if (other !== s && near(flat, box(other, 0), gap)) found.push(`is too near the ${other.sign} sign`);
+  if (hung.some((f) => near(front, f, gap))) found.push('is too near something on the wall');
+  for (const e of EQUIPMENT) {
+    if (near(front, { min: [e.minX, e.bottom, e.minZ], max: [e.maxX, e.top, e.maxZ] }, gap)) found.push(`is behind the ${e.name}`);
+  }
+  for (const pipe of PIPES) {
+    pipe.points.slice(1).forEach((b, i) => {
+      const a = pipe.points[i]!;
+      const run = {
+        min: [Math.min(a.x, b.x) - pipe.radius, Math.min(a.y, b.y) - pipe.radius, Math.min(a.z, b.z) - pipe.radius],
+        max: [Math.max(a.x, b.x) + pipe.radius, Math.max(a.y, b.y) + pipe.radius, Math.max(a.z, b.z) + pipe.radius],
+      };
+      if (near(front, run, gap)) found.push('is behind a pipe');
+    });
+  }
+  // The boards with a room's name, 0.45 m tall, are wider than any door.
+  for (const board of SIGNS) {
+    const there = { min: [board.x - 1.2, board.y - 0.225, board.z - 1.2], max: [board.x + 1.2, board.y + 0.225, board.z + 1.2] };
+    if (near(flat, there, gap)) found.push(`is too near the ${board.text} board`);
+  }
+  for (const lamp of [...LAMPS, ...EMERGENCY_LAMPS]) {
+    const at = { min: [lamp.x, lamp.y, lamp.z], max: [lamp.x, lamp.y, lamp.z] };
+    // A quarter of a metre for the lamp itself.
+    if (near(flat, at, signToLamp + 0.25)) found.push('is too near a lamp');
+  }
+  return found;
+}
+
+test.each(rooms)('the wall signs of the $name keep clear of everything', ({ plan, models }) => {
+  const hung = fixtures(plan, models);
+  for (const s of plan.wallSigns) {
+    expect(plan.plates.signs, s.sign).toContain(s.sign);
+    expect(faults(s, hung), `${s.sign} at ${s.x}, ${s.z}`).toEqual([]);
+  }
+});
+
+test('the wall sign rules find a clash', () => {
+  const at = (x: number, z: number, height: number): WallSign => ({ sign: 'Battery acid', x, z, height, wide: 0.3, faces: 'north' });
+  expect(faults(at(21, 30, 3.1), [])).toContain('is behind a pipe');
+  expect(faults(at(23.1, 14, 1.6), [])).toContain('is by a doorway');
+  expect(faults(at(20, 29.5, 1.6), [])).toContain('is not on a wall');
+});
+
+test('each electrical room door has its two signs outside it', () => {
+  // The north door from the pump room, and the east one from the turbine hall.
+  for (const plan of [pump, turbine]) expect(plan.wallSigns.map((s) => s.sign)).toEqual(['High voltage', 'Authorized only']);
+});

@@ -13,8 +13,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from boiler_house import safety_valve
-from parts import DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, controller, dial, flange, make_room
+from parts import DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOUTH, STEEL, UP, WEST, WORN, controller, Plates, flange, make_room
 from shapes import Model
+
+# The gauge face and the signs, which the game draws.
+PLATES = Plates('pump-room.json')
 
 def feed_pump(name, w, h, d, bottom):
     """A pump in stages bolted end to end, with its motor on the same shaft. Water comes in from the east."""
@@ -142,7 +145,7 @@ def deaerator(name, w, h, d, bottom):
     m.box((-0.905, 0.59, 1.53), (-0.9, 0.85, 1.57), (0.42, 0.55, 0.56))
     m.box((-0.905, 0.85, 1.53), (-0.9, 1.13, 1.57), (0.75, 0.78, 0.76))
     m.tube([(-0.7, 0.62, 2.0), (-0.84, 0.62, 2.0)], 0.02, STEEL, sides=6)
-    dial(m, (-0.87, 0.62, 2.0), WEST, 0.12)
+    PLATES.dial(m, (-0.87, 0.62, 2.0), WEST, 0.12, '%')
     return m
 
 
