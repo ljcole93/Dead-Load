@@ -268,7 +268,10 @@ export function patches(end: 'L' | 'R', side: Side) {
   return {
     web: of((bone, at) => (bone === `hand${end}` || bone === `thumb${end}1`) && at.distanceTo(web) < 0.02),
     'base of the thumb': of((bone) => bone === `thumb${end}1`),
-    ...Object.fromEntries(fingers.map((name) => [`${name} finger's middle`, of((bone) => bone === `${name}${end}2`)])),
+    // A finger round a stock presses with its end pad: its middle or its end,
+    // whichever is nearer. The index round the fore-end still lies by its middle.
+    ...Object.fromEntries(fingers.map((name) => [`${name} finger`, of((bone) => bone === `${name}${end}2` || (side === 'right' && bone === `${name}${end}3`))])),
+    ...(side === 'right' ? { "thumb's end": of((bone) => bone === `thumb${end}3`) } : {}),
   };
 }
 
