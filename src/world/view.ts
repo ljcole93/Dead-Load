@@ -249,7 +249,12 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
         const doorsNow = doors.map((d) => d.amount).join();
         built!.turnWheels(angle, turn(moving.isolationValve));
         built!.turnDrain(turn(moving.boilerDrain));
-        built!.update(walker, seconds, doors, stirred || doorsNow !== doorsBefore);
+        const jolt = built!.update(walker, seconds, doors, stirred || doorsNow !== doorsBefore);
+        // A shot jolts what is seen, never where the player aims.
+        if (jolt) {
+          eye.rotation.set(walker.pitch + jolt.pitch, walker.yaw + jolt.yaw, jolt.roll);
+          eye.translateX(jolt.x).translateY(jolt.y).translateZ(jolt.z);
+        }
         doorsBefore = doorsNow;
         stirred = false;
         leaves.forEach((leaf, i) => leaf && (leaf.visible = built!.doorSeen(i)));
