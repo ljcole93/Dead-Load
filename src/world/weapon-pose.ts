@@ -11,9 +11,12 @@ export interface Held {
   hand: number[];
   spent: number[];
   shell: number[];
+  /** The forearms, turned about the wrists. */
+  armL: number[];
+  armR: number[];
   /** How far back the pump is. */
   pump: number;
-  show: { shell: boolean; spent: boolean; flash: boolean };
+  show: { shell: boolean; spent: boolean };
 }
 
 interface Key {
@@ -22,8 +25,12 @@ interface Key {
   hand?: number[];
   spent?: number[];
   shell?: number[];
+  armL?: number[];
+  armR?: number[];
   pump?: number;
   show?: string[];
+  /** How it goes from here to the next key. */
+  ease?: 'in' | 'out' | 'linear';
 }
 
 const moves = data.moves as unknown as Record<Move, { seconds: number; keys: Key[] }>;
@@ -38,7 +45,8 @@ export function held(move: Move, share: number): Held {
   while (i < keys.length - 2 && keys[i + 1]!.at <= at) i++;
   const [a, b] = [keys[i]!, keys[i + 1]!];
   const part = Math.min(1, (at - a.at) / (b.at - a.at));
-  const t = part * part * (3 - 2 * part);
+  // Gently away and gently there, unless the key says it snaps off or runs into a stop.
+  const t = a.ease === 'out' ? 1 - (1 - part) ** 3 : a.ease === 'in' ? part * part : a.ease === 'linear' ? part : part * part * (3 - 2 * part);
   const between = (x: number[] | undefined, y: number[] | undefined, n: number) =>
     Array.from({ length: n }, (_, k) => (x?.[k] ?? 0) + ((y?.[k] ?? 0) - (x?.[k] ?? 0)) * t);
   const now = part >= 1 ? b : a;
@@ -48,8 +56,10 @@ export function held(move: Move, share: number): Held {
     hand: between(a.hand, b.hand, 6),
     spent: between(a.spent, b.spent, 6),
     shell: between(a.shell, b.shell, 3),
+    armL: between(a.armL, b.armL, 3),
+    armR: between(a.armR, b.armR, 3),
     pump: (a.pump ?? 0) + ((b.pump ?? 0) - (a.pump ?? 0)) * t,
-    show: { shell: shows('shell'), spent: shows('spent'), flash: shows('flash') },
+    show: { shell: shows('shell'), spent: shows('spent') },
   };
 }
 

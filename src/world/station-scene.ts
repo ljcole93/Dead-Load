@@ -92,7 +92,7 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
   // Only what asks for the weapon loads any of it.
   const asked = query.get('weapon');
   const weapon = asked === null ? undefined : await (await import('./weapon.ts')).buildWeapon(lamps, around, asked);
-  if (weapon) scene.add(...weapon.meshes);
+  if (weapon) scene.add(...weapon.meshes, weapon.light);
   const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside]), yards.group, yards.tall];
   scene.add(lamps.group, ...parts, dead.group);
   const steam = createSteam(lamps);

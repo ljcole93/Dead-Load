@@ -5,16 +5,15 @@
 // squeezed up close to the eyes, so that a wall or a door never covers it. It is
 // lit as the place the player stands in is lit.
 import {
-  AdditiveBlending,
   Bone,
-  CanvasTexture,
   Color,
   Euler,
   Matrix4,
-  Mesh,
-  MeshBasicMaterial,
+  type Mesh,
+  type Object3D,
+  PointLight,
+  ShaderChunk,
   MeshStandardMaterial,
-  PlaneGeometry,
   SRGBColorSpace,
   SkinnedMesh,
   type Texture,
@@ -23,7 +22,6 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import colorPicture from '../assets/textures/weapon.webp?url';
 import bumpPicture from '../assets/textures/weapon-bumps.webp?url';
 import surfacePicture from '../assets/textures/weapon-surface.webp?url';
@@ -33,17 +31,22 @@ import data from '../data/weapon.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import type { Lamps } from './lamps.ts';
 import type { Walker } from './walker.ts';
-import { held, playing } from './weapon-pose.ts';
+import { held, playing, seconds as lasts } from './weapon-pose.ts';
+import { buildShot, lightAt } from './weapon-shot.ts';
 
 export interface Weapon {
   meshes: Mesh[];
+  /** The light a shot throws on whatever is near. It is dark between shots. */
+  light: Object3D;
   update(walker: Walker, seconds: number): void;
 }
 
 const RADIANS = Math.PI / 180;
 // How much of the depth the eyes can see it is squeezed into.
 const DEPTH = 0.06;
-const MUZZLE = new Matrix4().makeTranslation(0, 0.02, -0.77);
+/** The end of the barrel, from where the gun is held. */
+const MUZZLE = new Vector3(0, 0.02, -0.72);
+const FLASH_COLOR = new Color(1, 0.66, 0.36);
 
 /** Draws a shape as the eyes would with the weapon's own field of view, in front of all else. */
 function upClose(shader: WebGLProgramParametersWithUniforms): void {
@@ -54,27 +57,6 @@ function upClose(shader: WebGLProgramParametersWithUniforms): void {
     gl_Position.xy *= ${focal} / projectionMatrix[1][1];
     gl_Position.z = mix(-gl_Position.w, gl_Position.z, ${DEPTH});`,
   );
-}
-
-function flashPicture(): CanvasTexture {
-  const board = document.createElement('canvas');
-  board.width = board.height = 128;
-  const pen = board.getContext('2d')!;
-  const fade = pen.createRadialGradient(64, 64, 2, 64, 64, 62);
-  fade.addColorStop(0, 'rgba(255,248,225,1)');
-  fade.addColorStop(0.3, 'rgba(255,196,110,0.85)');
-  fade.addColorStop(1, 'rgba(200,90,30,0)');
-  pen.fillStyle = fade;
-  pen.beginPath();
-  // A ragged star.
-  for (let i = 0; i < 14; i++) {
-    const [a, r] = [(i / 14) * Math.PI * 2, i % 2 ? 20 : 40 + ((i * 37) % 23)];
-    pen.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
-  }
-  pen.fill();
-  const texture = new CanvasTexture(board);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
 }
 
 export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: string): Promise<Weapon> {
@@ -96,11 +78,16 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
   const around = Array.from({ length: 6 }, () => new Color());
   const live = { value: 0 };
   const paint = new MeshStandardMaterial({ map, normalMap, roughnessMap: surface, metalnessMap: surface, envMap: surroundings });
+  // Where a shot's light comes from, as seen, and how bright it is.
+  const shotAt = { value: new Vector3() };
+  const shotLight = { value: 0 };
   paint.onBeforeCompile = (shader) => {
     upClose(shader);
-    Object.assign(shader.uniforms, { around: { value: around }, live });
+    Object.assign(shader.uniforms, { around: { value: around }, live, shotAt, shotLight });
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 around[6];\nuniform float live;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 around[6];\nuniform float live;\nuniform vec3 shotAt;\nuniform float shotLight;')
+      // The light that a shot throws round about starts further back than the muzzle, so it is left out here.
+      .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace('( NUM_POINT_LIGHTS > 0 )', '( NUM_POINT_LIGHTS < 0 )'))
       .replace('#include <lights_fragment_maps>', 'vec3 noFill = irradiance;\n#include <lights_fragment_maps>\nirradiance = noFill;')
       .replace(
         '#include <lights_fragment_end>',
@@ -110,7 +97,15 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
         vec3 facing = inverseTransformDirection(normal, viewMatrix);
         vec3 weigh = facing * facing;
         vec3 fill = weigh.x * around[facing.x > 0.0 ? 0 : 1] + weigh.y * around[facing.y > 0.0 ? 2 : 3] + weigh.z * around[facing.z > 0.0 ? 4 : 5];
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * fill;`,
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * fill;
+        if (shotLight > 0.0) {
+          vec3 toShot = shotAt - geometryPosition;
+          IncidentLight fired;
+          fired.direction = normalize(toShot);
+          fired.color = vec3(1.0, 0.66, 0.36) * shotLight / (dot(toShot, toShot) + 0.08);
+          fired.visible = true;
+          RE_Direct(fired, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+        }`,
       );
   };
   paint.customProgramCacheKey = () => 'weapon';
@@ -125,20 +120,13 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
     if (!found) throw new Error(`The weapon has no ${name}`);
     return found;
   };
-  const bones = { gun: bone('gun'), pump: bone('pump'), hand: bone('hand'), shell: bone('shell'), spent: bone('spent') };
+  const bones = { gun: bone('gun'), pump: bone('pump'), hand: bone('hand'), shell: bone('shell'), spent: bone('spent'), armL: bone('armL'), armR: bone('armR') };
   const rest = new Map<Bone, Vector3>(Object.values(bones).map((b) => [b, b.position.clone()]));
 
-  // The flash at the muzzle: two crossed sheets and one facing the player.
-  const sheet = new PlaneGeometry(0.19, 0.19);
-  const flashShape = mergeGeometries([sheet.clone(), sheet.clone().rotateY(Math.PI / 2), sheet.clone().rotateX(Math.PI / 2)]);
-  const flashPaint = new MeshBasicMaterial({ map: flashPicture(), blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, side: 2 });
-  flashPaint.onBeforeCompile = upClose;
-  flashPaint.customProgramCacheKey = () => 'weapon flash';
-  const flash = new Mesh(flashShape, flashPaint);
-  flash.frustumCulled = false;
-  flash.matrixAutoUpdate = false;
-  flash.matrixWorldAutoUpdate = false;
-  flash.renderOrder = 2;
+  const blast = buildShot(upClose);
+  const light = new PointLight(FLASH_COLOR, 0, 9, 1);
+  const [muzzle, along] = [new Vector3(), new Vector3()];
+  const toEyes = new Matrix4();
 
   const turned = new Euler(0, 0, 0, 'YXZ');
   const set = (which: Bone, moved: number[], shown = true) => {
@@ -150,9 +138,13 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
   const eyes = new Bone();
   eyes.rotation.order = 'YXZ';
   let time = 0;
+  /** Which shot this is, so that no two look the same, and how long ago the one before was. */
+  let shot = 0;
+  let before: number | undefined;
 
   return {
-    meshes: [mesh, flash],
+    meshes: [mesh, blast.mesh],
+    light,
     update(walker, seconds) {
       time += seconds;
       const { move, share } = show(time);
@@ -162,6 +154,10 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
       set(bones.hand, now.hand);
       set(bones.shell, now.shell, now.show.shell);
       set(bones.spent, now.spent, now.show.spent);
+      for (const arm of ['armL', 'armR'] as const) bones[arm].rotation.copy(turned.set(now[arm][0]! * RADIANS, now[arm][1]! * RADIANS, now[arm][2]! * RADIANS));
+      const age = move === 'fire' ? share * lasts('fire') : undefined;
+      if (age !== undefined && (before === undefined || age < before)) shot++;
+      before = age;
       eyes.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
       eyes.rotation.set(walker.pitch, walker.yaw, 0);
       eyes.updateMatrix();
@@ -171,13 +167,23 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
       bones.gun.parent!.matrix.copy(eyes.matrix);
       bones.gun.parent!.updateMatrixWorld(true);
       mesh.bindMatrixInverse.copy(mesh.matrixWorld).invert();
-      // At the muzzle, turned as the gun is.
-      flash.visible = now.show.flash;
-      flash.matrixWorld.copy(bones.gun.matrixWorld).multiply(MUZZLE);
+      // The muzzle and the barrel's line, from the eyes.
+      toEyes.copy(eyes.matrix).invert().multiply(bones.gun.matrixWorld);
+      muzzle.copy(MUZZLE).applyMatrix4(toEyes);
+      along.set(0, 0, -1).transformDirection(toEyes);
+      const bright = age === undefined ? 0 : lightAt(age);
+      // Held close behind the muzzle, so that a wall at arm's length is in front of it.
+      light.position.set(muzzle.x * 0.5, muzzle.y * 0.5, -0.15).applyMatrix4(eyes.matrix);
+      light.intensity = data.shot.light * bright;
+      shotLight.value = data.shot.lightOnHands * bright;
+      // Seen with the weapon's own field of view, but lit in the eyes' own space.
+      shotAt.value.copy(muzzle).addScaledVector(along, 0.05);
+      shotAt.value.y += 0.05;
       live.value = lamps.probe(eyes.position, around);
       // Its shine comes from the place too, so there is none in the dark.
-      const bright = around.reduce((sum, c) => sum + c.r + c.g + c.b, 0) / 18 + live.value * lamps.power.value;
-      paint.envMapIntensity = look.reflections * Math.min(1.5, bright * 1.4);
+      const place = around.reduce((sum, c) => sum + c.r + c.g + c.b, 0) / 18 + live.value * lamps.power.value;
+      paint.envMapIntensity = look.reflections * Math.min(1.5, place * 1.4);
+      blast.update(age, shot, muzzle, along, place, eyes.matrix);
     },
   };
 }

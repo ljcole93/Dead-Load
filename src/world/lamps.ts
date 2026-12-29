@@ -234,7 +234,7 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
             '#include <common>\nvarying vec4 vStored;\nvarying vec4 vToward;\nuniform float liveA;\nuniform float liveB;\nuniform float lampPower;\nuniform vec3 lampColor;\nuniform float sparePower;\nuniform vec3 spareColor;\nuniform vec3 ambientColor;\nuniform vec3 muteTo;\nuniform float muteKeep;',
           )
           .replace('#include <map_fragment>', `#include <map_fragment>\n${mute ? 'diffuseColor.rgb = mix(muteTo, diffuseColor.rgb, muteKeep);' : ''}`)
-          .replace('#include <lights_fragment_begin>', skipUnlit(ShaderChunk.lights_fragment_begin))
+          .replace('#include <lights_fragment_begin>', skipUnlit(ShaderChunk.lights_fragment_begin).replace('( NUM_POINT_LIGHTS > 0 )', '( NUM_POINT_LIGHTS < 0 )'))
           .replace(
             '#include <lights_fragment_maps>',
             `#if defined( USE_ENVMAP ) && defined( STANDARD )
@@ -264,6 +264,14 @@ export function createLamps(occluders: readonly Rect[], surroundings?: Texture, 
               float real = max(liveA, liveB) * mix(1.0, shut, ${look.contactOnDirect.toFixed(2)});
               reflectedLight.directDiffuse *= real;
               reflectedLight.directSpecular *= real;
+              // Any other light, such as a shot's, is added here, as it is none of the room's lamps'.
+              #if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )
+                IncidentLight other;
+                for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+                  getPointLightInfo(pointLights[i], geometryPosition, other);
+                  RE_Direct(other, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+                }
+              #endif
               float lamps = vStored.y + vStored.z * (1.0 - liveA) + vStored.w * (1.0 - liveB);
               #ifdef USE_NORMALMAP
                 // Stored light still comes from somewhere, so bumps can show in it.

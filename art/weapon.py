@@ -1,11 +1,12 @@
 # Builds what the player holds: an invented pump shotgun, the gloved hands on it
 # and the cuffs of a work jacket, with the one picture that paints all of it.
 #
-#   python art/weapon.py
+#   python art/weapon.py <MakeHuman's data folder>
 #
 # Needs Blender's own Python package (pip install bpy==5.3.1), numpy and pillow.
 # It takes about a minute. The game never runs this. The design is invented: no
-# real maker's shape, name or marks.
+# real maker's shape, name or marks. The hands are MakeHuman's (art/hands.py);
+# docs/ASSETS.md says where they come from.
 #
 # Everything is in the game's own directions, in metres, as the player sees it:
 # x to the right, y up, -z out past the muzzle. Nought is just above the trigger.
@@ -15,6 +16,7 @@ import math
 import os
 import random
 import struct
+import sys
 
 import bpy
 import bmesh
@@ -24,10 +26,14 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hands import FINGERS, Body, hand  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL = os.path.join(ROOT, 'src/assets/models/weapon.glb')
 PICTURES = os.path.join(ROOT, 'src/assets/textures')
 SIZE = 1024
+HAND_TRIANGLES = 660
 
 # Each bone: its parent and the point it turns about.
 BORE, TUBE = 0.020, -0.012
@@ -38,6 +44,9 @@ BONES = {
     'hand': ('pump', GRIP),
     'shell': ('hand', (-0.008, TUBE + 0.030, -0.415)),
     'spent': ('gun', (0.022, 0.012, -0.135)),
+    # The forearms turn about the wrists, so that the elbows can give.
+    'armL': ('hand', (-0.050, TUBE - 0.052, -0.325)),
+    'armR': ('gun', (0.040, -0.046, 0.106)),
 }
 NAMES = list(BONES)
 
@@ -47,7 +56,9 @@ STEEL, DARK, WOOD, TAPE, LEATHER, CANVAS, JACKET, BAND, BRASS, HULL = range(10)
 
 class Part:
     def __init__(self):
-        self.pieces = []  # (bmesh, material, bone, how much of the picture it is worth)
+        # (bmesh, material, bone, how much of the picture it is worth). A corner
+        # can also say how near it is to a glove's seam or to a crease.
+        self.pieces = []
 
     def add(self, bm, material, bone='gun', worth=1.0):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -105,20 +116,27 @@ def slab(outline, half, chamfer=0.004):
 
 def gun(part):
     # The receiver: flat sides, a long chamfered back and a rounded top.
-    part.add(slab([(-0.005, -0.024), (-0.015, 0.024), (-0.050, 0.036), (-0.205, 0.038), (-0.222, 0.030), (-0.222, -0.028), (-0.200, -0.036), (-0.030, -0.036)], 0.0195, 0.006), STEEL)
-    # A raised side plate with two pins through it, and the port the spent shells leave by.
+    part.add(rounded(slab([(-0.005, -0.024), (-0.012, 0.018), (-0.028, 0.032), (-0.060, 0.038), (-0.205, 0.039), (-0.222, 0.030), (-0.222, -0.028), (-0.200, -0.036), (-0.030, -0.036)], 0.0195, 0.0045), 0.0042), STEEL, worth=1.25)
+    # A raised plate low on each side, held by pins.
     part.add(slab([(-0.040, -0.022), (-0.052, 0.002), (-0.195, 0.002), (-0.205, -0.022)], 0.0215, 0.0015), STEEL)
-    part.add(slab([(-0.085, 0.008), (-0.090, 0.028), (-0.175, 0.028), (-0.180, 0.008)], 0.0207, 0.001), DARK)
-    for z, y in ((-0.052, -0.016), (-0.180, -0.016)):
-        part.add(loft([[Vector((x, y + math.cos(a) * 0.0055, z + math.sin(a) * 0.0055)) for a in (i * math.pi / 4 for i in range(8))] for x in (-0.0235, 0.0235)]), DARK)
+    for z, y, r in ((-0.052, -0.012, 0.0052), (-0.180, -0.012, 0.0052), (-0.044, 0.014, 0.0034)):
+        part.add(across(z, y, r, -0.0235, 0.0235), DARK)
+        part.add(across(z, y, r * 0.45, -0.0243, 0.0243), STEEL)
+    # On the right, the port the spent shells leave by, with the bolt behind it.
+    part.add(box((0.0185, 0.004, -0.182), (0.0203, 0.031, -0.082)), DARK)
+    part.add(tube(-0.168, -0.096, 0.0085, 0.017, 8, x=0.0150), STEEL, worth=1.4)
+    part.add(box((0.0222, 0.014, -0.112), (0.0238, 0.020, -0.100)), STEEL)
+    # On the left, the catch that lets the pump go, and the step the top is milled to.
+    part.add(box((-0.0238, -0.018, -0.096), (-0.0205, -0.008, -0.070)), STEEL)
+    part.add(box((-0.0207, 0.016, -0.200), (-0.0190, 0.022, -0.060)), DARK)
     # The loading port's lips, underneath.
     for x in (-0.011, 0.011):
         part.add(box((x - 0.003, -0.040, -0.195), (x + 0.003, -0.035, -0.095)), DARK)
     # Barrel, with a crown at the muzzle and a flat rib along the top to sight by.
     part.add(turned([(-0.215, 0.0165), (-0.255, 0.0165), (-0.262, 0.0128), (-0.690, 0.0118), (-0.692, 0.0138), (-0.712, 0.0138), (-0.715, 0.0100), (-0.690, 0.0095)], BORE), STEEL)
     part.add(box((-0.0045, BORE + 0.0115, -0.700), (0.0045, BORE + 0.0165, -0.222)), DARK)
-    for i in range(9):
-        z = -0.27 - i * 0.048
+    for i in range(7):
+        z = -0.28 - i * 0.064
         part.add(box((-0.0052, BORE + 0.0150, z - 0.006), (0.0052, BORE + 0.0178, z)), DARK)
     # The bead: a pale stud on a little block.
     part.add(box((-0.004, BORE + 0.012, -0.704), (0.004, BORE + 0.022, -0.688)), DARK)
@@ -131,9 +149,19 @@ def gun(part):
     part.add(box((-0.007, TUBE + 0.006, -0.590), (0.007, BORE - 0.006, -0.566)), DARK)
     # A sling loop under the band.
     part.add(loop((0, TUBE - 0.022, -0.578), 0.010, 0.0022), STEEL)
-    # Trigger guard and trigger.
-    path = [(-0.040, -0.035), (-0.042, -0.055), (-0.052, -0.068), (-0.085, -0.070), (-0.102, -0.062), (-0.112, -0.036)]
-    part.add(loft([[Vector((x, y + dy, z)) for x, dy in ((-0.0055, -0.0022), (0.0055, -0.0022), (0.0055, 0.0022), (-0.0055, 0.0022))] for z, y in path]), DARK)
+    # Trigger guard, one round bow, and the trigger.
+    bow = [(-0.034, -0.032), (-0.038, -0.052), (-0.050, -0.067), (-0.070, -0.072), (-0.092, -0.068), (-0.106, -0.055), (-0.114, -0.032)]
+    fine = []
+    for i in range(len(bow) - 1):
+        a, b, c, d = (Vector(bow[max(0, min(len(bow) - 1, k))]) for k in (i - 1, i, i + 1, i + 2))
+        fine += [0.5 * (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) for t in (0, 0.5)]
+    fine.append(Vector(bow[-1]))
+    rings = []
+    for i, p in enumerate(fine):
+        way = (fine[min(i + 1, len(fine) - 1)] - fine[max(i - 1, 0)]).normalized()
+        side = Vector((-way.y, way.x))
+        rings.append([Vector((math.cos(a) * 0.0055, p.y + side.y * math.sin(a) * 0.0024, p.x + side.x * math.sin(a) * 0.0024)) for a in (j * math.pi / 3 for j in range(6))])
+    part.add(loft(rings), DARK)
     part.add(loft([[Vector((x, y, z + dz)) for x, dz in ((-0.0028, -0.003), (0.0028, -0.003), (0.0028, 0.003), (-0.0028, 0.003))] for z, y in ((-0.072, -0.036), (-0.068, -0.048), (-0.072, -0.058))]), STEEL)
     # The stock: narrow at the wrist, where the hand is, then deeper to the butt.
     stock = [(-0.012, -0.004, 0.0185, 0.0290, 2.6), (0.020, -0.012, 0.0170, 0.0235, 2.2), (0.060, -0.025, 0.0160, 0.0215, 2.0), (0.100, -0.040, 0.0172, 0.0240, 2.1), (0.160, -0.055, 0.0190, 0.0360, 2.4), (0.240, -0.068, 0.0205, 0.0480, 2.8), (0.330, -0.078, 0.0210, 0.0560, 2.8)]
@@ -146,14 +174,19 @@ def gun(part):
 def forend(part):
     # A deep wooden grip with grooves turned in it, on two thin bars that work the action.
     profile = [(-0.322, 0.0185), (-0.326, 0.0238), (-0.334, 0.0252)]
-    for i in range(6):
-        z = -0.346 - i * 0.018
-        profile += [(z + 0.005, 0.0262), (z, 0.0228), (z - 0.005, 0.0262)]
+    for i in range(5):
+        z = -0.350 - i * 0.022
+        profile += [(z + 0.006, 0.0262), (z, 0.0228), (z - 0.006, 0.0262)]
     profile += [(-0.458, 0.0256), (-0.468, 0.0238), (-0.472, 0.0180)]
-    part.add(loft([oval((0, TUBE - 0.001, z), r * 1.02, r * 0.98, 18, square=2.3) for z, r in profile]), WOOD, 'pump')
-    part.add(loft([oval((0, TUBE, z), 0.0182, 0.0182, 14) for z in (-0.470, -0.482)]), DARK, 'pump')
+    part.add(loft([oval((0, TUBE - 0.001, z), r * 1.02, r * 0.98, 14, square=2.3) for z, r in profile]), WOOD, 'pump')
+    part.add(loft([oval((0, TUBE, z), 0.0182, 0.0182, 10) for z in (-0.470, -0.482)]), DARK, 'pump')
     for x in (-0.0135, 0.0135):
         part.add(box((x - 0.0022, TUBE - 0.004, -0.330), (x + 0.0022, TUBE + 0.008, -0.205)), DARK, 'pump')
+
+
+def across(z, y, radius, x_from, x_to):
+    """A pin through the gun from side to side."""
+    return loft([[Vector((x, y + math.cos(a) * radius, z + math.sin(a) * radius)) for a in (i * math.pi / 4 for i in range(8))] for x in (x_from, x_to)])
 
 
 def box(low, high):
@@ -175,42 +208,22 @@ def loop(at, radius, thick):
     return loft(rings, caps=False)
 
 
-def blob(chains, triangles):
-    """One soft solid from chains of (point, radius), as a gloved hand is."""
-    bm = bmesh.new()
+def rounded(bm, by):
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=by, segments=2, profile=0.6, affect='EDGES', clamp_overlap=True)
+    return bm
 
-    def ball(at, radius):
-        made = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=radius)
-        bmesh.ops.translate(bm, vec=at, verts=made['verts'])
 
-    for chain in chains:
-        for (a, r), (b, s) in zip(chain, chain[1:]):
-            a, b = Vector(a), Vector(b)
-            steps = max(2, int((b - a).length / (min(r, s) * 0.45)) + 1)
-            for i in range(steps + 1):
-                t = i / steps
-                ball(a.lerp(b, t), r + (s - r) * t)
-    mesh = bpy.data.meshes.new('blob')
-    bm.to_mesh(mesh)
-    bm.free()
-    thing = bpy.data.objects.new('blob', mesh)
-    bpy.context.collection.objects.link(thing)
-    bpy.context.view_layer.objects.active = thing
-
-    def apply(kind, **settings):
-        m = thing.modifiers.new(kind, kind)
-        for k, v in settings.items():
-            setattr(m, k, v)
-        bpy.ops.object.modifier_apply(modifier=m.name)
-
-    apply('REMESH', mode='VOXEL', voxel_size=0.0022)
-    apply('SMOOTH', factor=0.6, iterations=4)
-    now = sum(len(p.vertices) - 2 for p in thing.data.polygons)
-    apply('DECIMATE', ratio=triangles / now, use_collapse_triangulate=True)
-    out = bmesh.new()
-    out.from_mesh(thing.data)
-    bpy.data.objects.remove(thing)
-    return out
+def marked(bm, seams=(), creases=()):
+    seam = bm.verts.layers.float.new('seam')
+    crease = bm.verts.layers.float.new('crease')
+    # By number, as adding a layer moves every corner.
+    bm.verts.ensure_lookup_table()
+    for i in seams:
+        bm.verts[i][seam] = 1
+    for i in creases:
+        bm.verts[i][crease] = 1
+    return bm
 
 
 def around(axis, degrees, out, z):
@@ -219,52 +232,53 @@ def around(axis, degrees, out, z):
     return (axis[0] + math.cos(a) * out, axis[1] + math.sin(a) * out, z)
 
 
-def left_hand(part):
+def left_hand(part, body):
     """Cups the forend from below: the palm to the left, four fingers up the far side, the thumb up the near one."""
     axis = (0.0, TUBE - 0.001)
     wrist = (-0.050, TUBE - 0.052, -0.325)
-    chains = [
-        # The heel and palm.
-        [(wrist, 0.026), (around(axis, 228, 0.040, -0.368), 0.021), (around(axis, 252, 0.038, -0.392), 0.017)],
-        [(wrist, 0.024), (around(axis, 232, 0.040, -0.420), 0.015)],
-    ]
-    for i, (z, far, thick) in enumerate(((-0.372, 36, 0.0105), (-0.394, 44, 0.0108), (-0.416, 38, 0.0104), (-0.437, 22, 0.0092))):
-        start = around(axis, 222, 0.040, z + 0.012)
-        chains.append([(start, thick * 1.35), (around(axis, 268, 0.0355, z), thick * 1.12), (around(axis, 318, 0.0352, z - 0.001), thick), (around(axis, far - 25, 0.0350, z - 0.002), thick * 0.96), (around(axis, far, 0.0330, z - 0.003), thick * 0.86)])
-    chains.append([(wrist, 0.022), (around(axis, 196, 0.042, -0.372), 0.0155), (around(axis, 166, 0.0360, -0.398), 0.0122), (around(axis, 146, 0.0335, -0.428), 0.0100)])
-    part.add(blob(chains, 680), LEATHER, 'hand', worth=1.5)
-    arm(part, wrist, (-0.135, -0.150, -0.200), (-0.290, -0.330, -0.020), 'hand')
+    paths, radii = {}, {}
+    # The forefinger is the furthest forward.
+    for k, z, far, thick in ((5, -0.372, 36, 0.0093), (4, -0.394, 46, 0.0105), (3, -0.416, 40, 0.0108), (2, -0.437, 24, 0.0104)):
+        paths[k] = [around(axis, 234, 0.0405, z + 0.004), around(axis, 280, 0.0365, z), around(axis, 332, 0.0355, z - 0.002), around(axis, far, 0.0340, z - 0.003)]
+        radii[k] = [thick * 1.18, thick * 1.05, thick * 0.96, thick * 0.86]
+    paths[1] = [(-0.046, TUBE - 0.038, -0.345), around(axis, 196, 0.043, -0.374), around(axis, 164, 0.0355, -0.400), around(axis, 146, 0.0335, -0.430)]
+    radii[1] = [0.0170, 0.0140, 0.0118, 0.0100]
+    made = hand(body, 'L', wrist, paths, radii, {k: axis for k in FINGERS}, HAND_TRIANGLES)
+    part.add(made, LEATHER, 'hand', worth=1.5)
+    arm(part, wrist, (-0.135, -0.150, -0.200), (-0.290, -0.330, -0.020), 'armL', 'hand')
 
 
-def right_hand(part):
+def right_hand(part, body):
     """Round the wrist of the stock: the palm on its right, three fingers under it, one on the trigger."""
     axis = (0.0, -0.022)
     wrist = (0.040, -0.046, 0.106)
-    chains = [
-        [(wrist, 0.026), ((0.028, -0.018, 0.062), 0.020), ((0.025, -0.024, 0.026), 0.018)],
-        [(wrist, 0.024), ((0.022, -0.052, 0.050), 0.018)],
-    ]
-    for z, y, thick in ((0.022, -0.000, 0.0102), (0.042, -0.008, 0.0103), (0.062, -0.017, 0.0094)):
+    paths, radii, axes = {}, {}, {1: axis, 2: axis}
+    for k, z, y, thick in ((3, 0.022, -0.000, 0.0104), (4, 0.042, -0.008, 0.0103), (5, 0.062, -0.017, 0.0092)):
         low = (axis[0], y - 0.020)
-        chains.append([((0.028, y - 0.010, z + 0.010), thick * 1.3), (around(low, 312, 0.031, z), thick * 1.1), (around(low, 262, 0.0285, z - 0.003), thick), (around(low, 205, 0.0285, z - 0.006), thick * 0.92), (around(low, 170, 0.0280, z - 0.006), thick * 0.82)])
-    # The trigger finger, along the side of the guard and in at the front of it.
-    chains.append([((0.026, -0.012, 0.028), 0.0125), ((0.026, -0.030, -0.012), 0.0108), ((0.019, -0.046, -0.050), 0.0096), ((0.006, -0.049, -0.064), 0.0086)])
+        paths[k] = [(0.027, y - 0.014, z + 0.006), around(low, 305, 0.0315, z), around(low, 250, 0.0290, z - 0.004), around(low, 188, 0.0285, z - 0.007)]
+        radii[k] = [thick * 1.18, thick * 1.07, thick * 0.97, thick * 0.86]
+        axes[k] = low
+    # The forefinger, along the side of the guard and in at the front of it.
+    paths[2] = [(0.026, -0.012, 0.030), (0.027, -0.030, -0.012), (0.020, -0.046, -0.048), (0.006, -0.050, -0.064)]
+    radii[2] = [0.0122, 0.0106, 0.0095, 0.0086]
     # The thumb, over the top and down the near side.
-    chains.append([(wrist, 0.022), ((0.014, 0.006, 0.060), 0.0150), ((-0.008, 0.012, 0.034), 0.0120), ((-0.022, 0.004, 0.008), 0.0100)])
-    part.add(blob(chains, 680), LEATHER, 'gun', worth=1.5)
-    arm(part, wrist, (0.100, -0.110, 0.210), (0.190, -0.215, 0.360), 'gun')
+    paths[1] = [(0.034, -0.022, 0.082), (0.014, 0.006, 0.058), (-0.009, 0.012, 0.033), (-0.022, 0.003, 0.006)]
+    radii[1] = [0.0170, 0.0142, 0.0118, 0.0100]
+    made = hand(body, 'R', wrist, paths, radii, axes, HAND_TRIANGLES)
+    part.add(made, LEATHER, 'gun', worth=1.5)
+    arm(part, wrist, (0.100, -0.110, 0.210), (0.190, -0.215, 0.360), 'armR', 'gun')
 
 
-def arm(part, wrist, mid, elbow, bone):
+def arm(part, wrist, mid, elbow, bone, hand):
     """The glove's short gauntlet, then the jacket's cuff and sleeve, creased."""
-    random.seed(7 if bone == 'gun' else 11)
+    random.seed(7 if bone == 'armR' else 11)
     points = [Vector(wrist), Vector(mid), Vector(elbow)]
 
     def along(t):
         a, b, c = points
         return a * (1 - t) ** 2 + (b * 2 - (a + c) / 2) * 2 * t * (1 - t) + c * t * t
 
-    def ring(t, radius, n=16, crease=0.0):
+    def ring(t, radius, n=12, crease=0.0):
         at = along(t)
         way = (along(min(1, t + 0.02)) - along(max(0, t - 0.02))).normalized()
         side = way.cross(Vector((0, 1, 0))).normalized()
@@ -277,10 +291,10 @@ def arm(part, wrist, mid, elbow, bone):
         return out
 
     # From inside the hand, out into the flare of the gauntlet.
-    part.add(loft([ring(t, r, 14) for t, r in ((-0.02, 0.0235), (0.05, 0.0270), (0.11, 0.0305), (0.14, 0.0325))]), CANVAS, bone)
+    part.add(loft([ring(t, r, 10) for t, r in ((-0.045, 0.0285), (0.01, 0.0345), (0.08, 0.0345), (0.14, 0.0335))]), CANVAS, hand)
     # The cuff: a band that is stitched and buttoned, stood off the glove.
     part.add(loft([ring(t, r) for t, r in ((0.115, 0.0320), (0.125, 0.0380), (0.215, 0.0405), (0.225, 0.0375))]), BAND, bone, worth=1.1)
-    part.add(loft([ring(t, r, crease=c) for t, r, c in ((0.215, 0.0380, 0), (0.27, 0.0470, 0.07), (0.33, 0.0455, 0.09), (0.40, 0.0530, 0.10), (0.48, 0.0500, 0.10), (0.58, 0.0570, 0.09), (0.70, 0.0560, 0.09), (0.84, 0.0620, 0.07), (1.0, 0.0640, 0.04))]), JACKET, bone, worth=0.7)
+    part.add(loft([ring(t, r, crease=c) for t, r, c in ((0.215, 0.0380, 0), (0.27, 0.0470, 0.07), (0.33, 0.0455, 0.09), (0.40, 0.0530, 0.10), (0.58, 0.0570, 0.09), (0.84, 0.0620, 0.07), (1.0, 0.0640, 0.04))]), JACKET, bone, worth=0.7)
 
 
 def shell(part, bone, at):
@@ -288,7 +302,7 @@ def shell(part, bone, at):
     x, y, z = at
 
     def along(profile):
-        return loft([oval((x, y, z + dz), r, r, 10) for dz, r in profile])
+        return loft([oval((x, y, z + dz), r, r, 8) for dz, r in profile])
 
     part.add(along([(0.034, 0.0106), (0.031, 0.0106), (0.031, 0.0098), (0.012, 0.0098)]), BRASS, bone, worth=1.4)
     part.add(along([(0.012, 0.0095), (-0.028, 0.0095), (-0.034, 0.0062)]), HULL, bone, worth=1.4)
@@ -300,10 +314,16 @@ def joined(part):
     material = bm.faces.layers.int.new('material')
     bone = bm.faces.layers.int.new('bone')
     worth = bm.faces.layers.float.new('worth')
+    seam = bm.verts.layers.float.new('seam')
+    crease = bm.verts.layers.float.new('crease')
     for piece, what, on, value in part.pieces:
         to = {}
+        marks = [piece.verts.layers.float.get(name) for name in ('seam', 'crease')]
         for v in piece.verts:
             to[v] = bm.verts.new(v.co)
+            for mine, theirs in zip((seam, crease), marks):
+                if theirs is not None:
+                    to[v][mine] = v[theirs]
         for f in piece.faces:
             made = bm.faces.new([to[v] for v in f.verts])
             made[material], made[bone], made[worth] = what, NAMES.index(on), value
@@ -451,6 +471,8 @@ def paint(thing):
     open_ = shade(points, faces, flat, 256, uv)
     open_ = np.asarray(Image.fromarray((open_ * 255).astype(np.uint8)).resize((SIZE, SIZE), Image.BICUBIC)) / 255
     worn = edges(points, faces, flat)
+    seams = np.array([d.value for d in thing.data.attributes['seam'].data])
+    creases = np.array([d.value for d in thing.data.attributes['crease'].data])
     color = np.zeros((SIZE, SIZE, 3))
     height = np.zeros((SIZE, SIZE))
     rough = np.ones((SIZE, SIZE))
@@ -461,6 +483,9 @@ def paint(thing):
 
     def cloud(p, scale, seed=0.0):
         return n(p, (scale,) * 3, seed) * 0.6 + n(p, (scale * 2.7,) * 3, seed + 5) * 0.3 + n(p, (scale * 7,) * 3, seed + 9) * 0.2
+
+    def edge_free(p):
+        return p[0] * 0.3 + p[1] * 0.5 + p[2] + n(p, (90, 90, 90), 7) * 0.004
 
     def mix(a, b, t):
         t = min(1, max(0, t))
@@ -474,28 +499,38 @@ def paint(thing):
         rub = max(0.0, 1 - edge / 0.0028)
         speck = n(p, (900, 900, 900))
         if m in (STEEL, DARK):
-            base = (62, 65, 69) if m == STEEL else (38, 40, 43)
-            # Bluing gone patchy and brown, scratched along the gun, bright on the corners.
-            c = mix(base, (78, 62, 48), (cloud(p, 26, 3) - 0.18) * 2.2)
-            c = mix(c, (30, 32, 35), (cloud(p, 60, 8) - 0.1) * 1.5)
-            scratch = max(0.0, n(p, (700, 700, 35), 2) - 0.42) * 2.5 * max(0.0, cloud(p, 14, 4) + 0.35)
-            c = mix(c, (150, 152, 155), scratch + rub * (0.55 + cloud(p, 90, 1)))
-            c = [v * (1 + speck * 0.10) for v in c]
-            h = speck * 0.00002 - scratch * 0.00012 + cloud(p, 180, 6) * 0.00004
-            r = 0.42 + cloud(p, 40, 2) * 0.25 - rub * 0.12
-            me = 0.85 - max(0.0, cloud(p, 26, 3) - 0.18)
+            base = (58, 62, 70) if m == STEEL else (34, 36, 41)
+            # Old bluing: clouded blue and grey, browned in patches, thinned to
+            # bare metal where hands and holsters rub, scratched along and across.
+            c = mix(base, (102, 106, 112), (cloud(p, 17, 11) - 0.02) * 1.7)
+            c = mix(c, (82, 63, 47), (cloud(p, 30, 3) - 0.20) * 2.4)
+            c = mix(c, (24, 26, 31), (cloud(p, 48, 8) - 0.06) * 1.6)
+            streak = max(0.0, n(p, (420, 420, 16), 12) - 0.12) * max(0.0, cloud(p, 11, 13) + 0.25)
+            fine = max(0.0, n(p, (800, 800, 45), 2) - 0.38) * 2.6 * max(0.0, cloud(p, 14, 4) + 0.4)
+            cross = max(0.0, n(p, (90, 700, 520), 17) - 0.50) * 2.6 * max(0.0, cloud(p, 20, 18) + 0.2)
+            bare = max(rub * (0.75 + cloud(p, 80, 1) * 1.2), max(0.0, 1 - edge / 0.008) * max(0.0, cloud(p, 45, 15)) * 1.3)
+            c = mix(c, (128, 131, 136), streak * 1.5)
+            c = mix(c, (176, 176, 178), fine + cross + bare)
+            pit = max(0.0, n(p, (650, 650, 650), 19) - 0.45) * max(0.0, cloud(p, 25, 20) + 0.1) * 3
+            c = [v * (1 + speck * 0.09 - pit * 0.45) for v in c]
+            h = speck * 0.00002 - (fine + cross) * 0.00014 - pit * 0.0003 + cloud(p, 180, 6) * 0.00004
+            r = 0.44 + cloud(p, 30, 2) * 0.30 - min(1.0, bare) * 0.16 + pit * 0.3
+            me = 0.85 - max(0.0, cloud(p, 30, 3) - 0.20)
         elif m == WOOD:
-            # Dark walnut: long grain that wanders, pores, and pale wear where hands go.
-            warp = n(p, (22, 22, 7), 4) * 0.009
-            ring = math.sin((p[0] * 0.55 + p[1] + warp) * 900 + n(p, (60, 60, 12), 1) * 3)
-            streak = n(p, (330, 330, 22), 6)
-            c = mix((58, 36, 22), (96, 63, 38), 0.5 + ring * 0.28 + streak * 0.55)
-            c = mix(c, (34, 22, 15), (cloud(p, 30, 7) - 0.15) * 1.6)
-            c = mix(c, (132, 100, 68), rub * (0.3 + cloud(p, 70, 2)) * 0.8)
-            pore = max(0.0, n(p, (1100, 1100, 160), 3) - 0.3)
-            c = [v * (1 - pore * 0.45) for v in c]
-            h = -pore * 0.00025 + ring * 0.00003
-            r = 0.52 + cloud(p, 45, 5) * 0.2 + pore * 0.3
+            # Dark walnut: long grain in bands that wander, open pores, dents, and
+            # the finish rubbed off the edges.
+            warp = n(p, (20, 20, 6), 4) * 0.011
+            band = math.sin((p[0] * 0.6 + p[1] + warp) * 620 + n(p, (45, 45, 9), 1) * 4)
+            line = max(0.0, 1 - abs(math.sin((p[0] * 0.6 + p[1] + warp * 1.4) * 1500)) * 2.6)
+            streak = n(p, (420, 420, 18), 6)
+            c = mix((52, 27, 17), (108, 62, 35), 0.45 + band * 0.30 + streak * 0.65)
+            c = mix(c, (30, 17, 12), line * (0.45 + cloud(p, 25, 9)) + (cloud(p, 28, 7) - 0.14) * 1.7)
+            c = mix(c, (156, 116, 78), rub * (0.45 + cloud(p, 70, 2)) + max(0.0, cloud(p, 55, 14) - 0.3))
+            dent = max(0.0, n(p, (210, 210, 120), 23) - 0.45) * 2.4
+            pore = max(0.0, n(p, (1100, 1100, 150), 3) - 0.28)
+            c = [v * (1 - pore * 0.5 - dent * 0.35) for v in c]
+            h = -pore * 0.00028 - line * 0.00007 - dent * 0.0006 + band * 0.00002
+            r = 0.46 + cloud(p, 45, 5) * 0.22 + pore * 0.35 + rub * 0.2
             me = 0.0
         elif m == TAPE:
             wind = (p[2] * 150 + math.atan2(p[1] + 0.028, p[0]) * 0.32) % 1
@@ -538,6 +573,21 @@ def paint(thing):
             rib = math.sin(math.atan2(p[1], p[0]) * 40)
             c = mix((62, 74, 52), (44, 52, 38), cloud(p, 90, 4) + 0.4)
             h, r, me = rib * 0.00004, 0.55, 0.0
+        if m == LEATHER:
+            stitched = float(share[y, x] @ seams[faces[f]])
+            folded = float(share[y, x] @ creases[faces[f]])
+            if folded > 0.35:
+                wrinkle = math.sin(edge_free(p) * 1500) * min(1.0, (folded - 0.35) * 2)
+                c = [v * (1 - 0.22 * max(0.0, wrinkle) - 0.10 * folded) for v in c]
+                h -= 0.0004 * max(0.0, wrinkle)
+            if stitched < -0.05:
+                pass  # the palm, plain hide
+            elif stitched > 0.12:
+                c = [v * 0.86 for v in c]  # the back, a darker piece
+            else:
+                # A raised welt between them, with thread along it.
+                h += 0.0005
+                c = (136, 124, 98) if 0.0 < stitched < 0.07 and math.sin((p[0] + p[1] + p[2]) * 1400) > -0.2 else [v * 0.62 for v in c]
         color[y, x] = c
         height[y, x] = h
         rough[y, x] = r
@@ -680,8 +730,9 @@ def main():
     part = Part()
     gun(part)
     forend(part)
-    left_hand(part)
-    right_hand(part)
+    body = Body(sys.argv[1])
+    left_hand(part, body)
+    right_hand(part, body)
     shell(part, 'shell', BONES['shell'][1])
     shell(part, 'spent', BONES['spent'][1])
     thing = joined(part)
