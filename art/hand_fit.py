@@ -222,6 +222,47 @@ def wrist_share(side, forearm, gun, turn, at):
     return float(np.degrees(np.arccos(np.clip(np.dot(along, way), -1, 1))) / most)
 
 
+def forearm_way(side, forearm, gun, turn, at):
+    """Which way the forearm runs from the wrist, as the game's arm() has it."""
+    arms = WEAPON['arms']
+    fore, upper = arms['fore'], arms['upper']
+    hand = gun[1] @ turn
+    wrist = gun[1] @ at + gun[0]
+    to = wrist - np.array(arms[side]['shoulder'])
+    far = np.clip(np.linalg.norm(to), abs(upper - fore) + 0.001, upper + fore - 0.001)
+    to = unit(to)
+    reach = (upper**2 - fore**2 + far**2) / (2 * far)
+    out = np.array(arms[side]['out'])
+    elbow = np.array(arms[side]['shoulder']) + to * reach + unit(out - to * np.dot(out, to)) * np.sqrt(max(0.0, upper**2 - reach**2))
+    way = unit(elbow - wrist)
+    share = wrist_share(side, forearm, gun, turn, at)
+    if share <= 1:
+        return way
+    along = hand @ forearm
+    most = np.degrees(np.arccos(np.clip(np.dot(along, way), -1, 1))) / share
+    return hand_rig.about(unit(np.cross(along, way)), most) @ along
+
+
+def wrist_angles(side, forearm, gun, turn, at):
+    """How far the arm as it stands bends a wrist forward or back, and to the side, in degrees."""
+    arms = WEAPON['arms']
+    fore, upper = arms['fore'], arms['upper']
+    wrist = gun[1] @ at + gun[0]
+    to = wrist - np.array(arms[side]['shoulder'])
+    far = np.clip(np.linalg.norm(to), abs(upper - fore) + 0.001, upper + fore - 0.001)
+    to = unit(to)
+    reach = (upper**2 - fore**2 + far**2) / (2 * far)
+    out = np.array(arms[side]['out'])
+    elbow = np.array(arms[side]['shoulder']) + to * reach + unit(out - to * np.dot(out, to)) * np.sqrt(max(0.0, upper**2 - reach**2))
+    way = (gun[1] @ turn).T @ unit(elbow - wrist)
+    back = np.array((0.0, 1.0, 0.0))
+    back = unit(back - forearm * np.dot(back, forearm))
+    across = way - forearm * np.dot(way, forearm)
+    angle = np.degrees(np.arccos(np.clip(np.dot(way, forearm), -1, 1)))
+    across = across / max(np.linalg.norm(across), 1e-9)
+    return float(angle * np.dot(across, back)), float(angle * np.dot(across, np.cross(forearm, back)))
+
+
 class Grip:
     """One hand's search: what it is after, and how good a placement is."""
 
@@ -327,17 +368,26 @@ class Left(Grip):
 
 
 class Right(Grip):
-    """Round the wrist of the stock: the palm on its right, three fingers under
-    it, the thumb over the top, the forefinger in the guard on the trigger."""
+    """A shooter's hand on the wrist of the stock: it lies on a slant, the wrist
+    behind, right and low, the web on the top rear, three fingers under on a
+    slant, the thumb over the top and the forefinger reaching on to the trigger."""
 
-    start_at = (0.040, -0.030, 0.085)
-    along = (-0.6, -0.3, -0.75)
-    palm = (-0.75, 0.0, 0.65)
+    start_at = (0.062, -0.040, 0.085)
+    along = (-0.67, 0.02, -0.74)
+    # Left and somewhat up, so that the fingers curl in under the stock.
+    palm = (-0.65, 0.5, 0.58)
     # The front of the trigger, where the end of the forefinger rests.
     trigger = np.array((0.002, -0.050, -0.0735))
+    # Where the two knuckles either side of the web lie, at the top rear of the stock's wrist.
+    web = np.array((0.012, 0.006, 0.050))
+    # As far as this wrist is let bend and go to the side.
+    most_bend, most_aside = 30.0, 20.0
 
     def place(self, x):
-        turn = rolled(x[3:6]) @ frame(np.array(self.along), np.array(self.palm))
+        # Rolled about the line of the hand as the hold asks, and hardly off its slant.
+        lies = frame(np.array(self.along), np.array(self.palm))
+        roll = hand_rig.about(unit(np.array(self.along)), float(np.clip(x[3], -40, 40)))
+        turn = roll @ rolled(np.clip((0.0, x[4], x[5]), -10, 10)) @ lies
         return turn, np.array(self.start_at) + x[:3]
 
     def pose(self, x, step):
@@ -371,7 +421,8 @@ class Right(Grip):
                 if name == 'thumb' and j == 1:
                     continue
                 far = self.gun(placed(self.glove.parts[name, j]))
-                mark += sunk(far) + gap(far) * (1.2 if j == 3 else 0.7)
+                # A finger through the wood is no grip at all.
+                mark += sunk(far) * 2.5 + gap(far) * (1.2 if j == 3 else 0.7)
             if name != 'thumb':
                 angles = pose[name]
                 mark += max(0, 30 - angles[0]) * 0.06 + max(0, 40 - angles[1]) * 0.06
@@ -380,26 +431,25 @@ class Right(Grip):
                 mark += max(0, angles[2] - min(angles[1], 50)) * 0.2
                 tip = hand_rig.joints(self.glove.rig, pose, name)[3] @ turn.T + at
                 # Under and round to the far side, behind the guard.
-                mark += max(0.0, tip[0] - 0.004) * 200 + max(0.0, -0.030 - tip[2]) * 300
+                mark += max(0.0, tip[0] - 0.004) * 200 + max(0.0, -0.045 - tip[2]) * 300
         for j in (1, 2, 3):
             mark += sunk(self.gun(placed(self.glove.parts['index', j])), 0.0012) * 1.5
         mark += float(np.linalg.norm(self.pad(turn, at, pose) - self.trigger)) * 1000 * 0.8
-        # The wrist no higher than the hand needs: the arm comes from behind.
-        mark += max(0.0, at[1] - 0.012) * 250
         # The thumb over the top and down the near side.
         tip = hand_rig.joints(self.glove.rig, pose, 'thumb')[3] @ turn.T + at
         mark += max(0.0, tip[0] + 0.006) * 400 + max(0.0, -0.022 - tip[1]) * 400
-        # The back of the hand out to the right: this is the hand that fires.
-        out = turn @ np.array((0.0, 1.0, 0.0))
-        mark += max(0.0, np.degrees(np.arccos(np.clip(out @ unit(np.array((0.85, 0.25, -0.4))), -1, 1))) - 35) * 0.3
-        # Far more than a mark: a hand it cannot be held in is no grip.
-        mark += self.strained(turn, at) * 3
+        web = (hand_rig.joints(self.glove.rig, pose, 'thumb')[1] + hand_rig.joints(self.glove.rig, pose, 'index')[0]) / 2
+        mark += float(np.linalg.norm(web @ turn.T + at - self.web)) * 450
+        mark += (max(0.0, pose['thumb'][0] - 35) + max(0.0, pose['thumb'][1] - 30)) * 0.5
+        # A hand whose wrist the arm cannot meet is no grip.
+        bend, aside = wrist_angles(self.side, self.forearm, self.held, turn, at)
+        mark += max(0.0, abs(bend) - self.most_bend + 2) * 1.5 + max(0.0, abs(aside) - self.most_aside + 2) * 1.5
         return mark
 
     # The stock can be taken hold of in many ways, so many are tried first.
     starts, wide = 300, 2.5
     start = (0, 0, 0, 0, 0, 0, 10, 5, 20, 45, 20, 0, 0, 0, 0)
-    spread = (0.012, 0.012, 0.018, 14, 14, 14, 14, 12, 18, 20, 15, 6, 6, 6, 6)
+    spread = (0.012, 0.012, 0.016, 20, 6, 6, 14, 12, 18, 20, 15, 6, 6, 6, 6)
 
 
 def searched(grip, seed):
@@ -433,6 +483,7 @@ def fit(side, body, part, work):
         data[side]['pull'] = {**data[side]['grip']['pose'], 'index': [knuckle + 6, middle + 18, end + 10, aside]}
     keep(data)
     print(json.dumps(data[side]['grip']))
+    print('wrist bend and aside:', [round(v, 1) for v in wrist_angles(side, grip.forearm, grip.held, turn, at)])
 
 
 # --- Holding and pushing a shell --------------------------------------------
@@ -470,12 +521,14 @@ class Holding:
         limits = self.limits
         clip = lambda v, r: float(np.clip(v, *r))
         pose = {'thumb': [clip(v, r) for v, r in zip(x[5:9], limits['thumb'])]}
-        for i, name in enumerate(('index', 'middle')):
-            knuckle, middle = x[9 + i * 2], x[10 + i * 2]
-            pose[name] = [clip(knuckle, (20, 70)), clip(middle, (25, 85)), clip(middle * 0.55, (5, 60)), 0.0]
-        # The other two curl after them, as they do.
-        for name, more in (('ring', 1.2), ('little', 1.35)):
-            pose[name] = [clip(v * more, r) for v, r in zip(pose['middle'][:3], limits['finger'])] + [0.0]
+        # The fore and middle fingers lie side by side, bent nearly alike.
+        for name, knuckle, middle in (('index', x[9], x[10]), ('middle', x[9] + clip(x[11], (-6, 10)), x[10] + clip(x[12], (-8, 12)))):
+            knuckle, middle = clip(knuckle, (25, 48)), clip(middle, (25, 70))
+            pose[name] = [knuckle, middle, clip(middle * 0.55, (5, 50)), 0.0]
+        # The other two curl loosely after them, each a little more.
+        for name, after in (('ring', 'middle'), ('little', 'ring')):
+            knuckle, middle = pose[after][0] + 12, pose[after][1] + 8
+            pose[name] = [knuckle, min(middle, 85), min(middle * 0.55, 50), 0.0]
         turn = hand_rig.about((0, 1, 0), x[3]) @ hand_rig.about((1, 0, 0), x[4])
         return pose, x[:3], turn
 
@@ -486,21 +539,19 @@ class Holding:
         mark += sunk(shell_far(points, at, turn), 0.001)
         near = lambda name, j: shell_far(points[self.glove.parts[name, j]], at, turn)
         # Held by the thumb's end against the fore and middle fingers.
-        for name, j in (('thumb', 3), ('index', 3), ('middle', 2)):
-            mark += gap(near(name, j)) * 1.5
-        mark += gap(near('index', 2)) * 0.4 + gap(near('middle', 3)) * 0.4
+        for name, j, much in (('thumb', 3, 2.0), ('index', 2, 1.2), ('index', 3, 1.2), ('middle', 2, 1.2), ('middle', 3, 1.2)):
+            mark += gap(near(name, j)) * much
         pad, _ = pads(self.glove, pose, 'thumb')
         mark += max(0.0, float(shell_far(pad[None], at, turn)[0]) - 0.004) * 800
         # The nose forward, a little past the fingers' second joints.
         mark += abs(at[2] + 0.125) * 150 + abs(x[3]) * 0.05 + abs(x[4]) * 0.05
-        mark += abs(pose['index'][0] - pose['middle'][0]) * 0.06 + abs(pose['index'][1] - pose['middle'][1]) * 0.06
         # A thumb at ease, not at the end of what it can do.
         for v, (low, high) in zip(pose['thumb'], self.limits['thumb']):
             mark += max(0.0, low + 6 - v) * 0.1 + max(0.0, v - high + 8) * 0.1
         return mark
 
-    start = (0.015, -0.03, -0.12, 0, 0, 20, 20, 15, 20, 35, 45, 45, 55)
-    spread = (0.012, 0.010, 0.014, 12, 10, 14, 12, 14, 18, 15, 18, 15, 18)
+    start = (0.015, -0.03, -0.12, 0, 0, 20, 20, 15, 20, 35, 45, 0, 0)
+    spread = (0.012, 0.010, 0.014, 12, 10, 14, 12, 14, 18, 12, 18, 6, 8)
 
 
 class Pushing(Grip):
@@ -522,6 +573,14 @@ class Pushing(Grip):
         turn = rolled(x[3:6]) @ frame(np.array(self.along), np.array(self.palm))
         return turn, np.array(self.start_at) + x[:3], pose
 
+    def below(self, turn, at, gun):
+        """How steeply the forearm runs down the player's view, in degrees under level."""
+        wrist = gun[1] @ at + gun[0]
+        way = forearm_way(self.side, self.forearm, gun, turn, at)
+        seen = lambda p: p[:2] / max(0.05, -p[2])
+        down = seen(wrist + way * 0.1) - seen(wrist)
+        return float(np.degrees(np.arctan2(-down[1], abs(down[0])))) if down[0] < 0 else 0.0
+
     def evaluate(self, x, step=0):
         turn, at, pose = self.read(x)
         points = self.glove.posed(slice(None), pose) @ turn.T + at
@@ -531,7 +590,11 @@ class Pushing(Grip):
         way = self.way / np.linalg.norm(self.way)
         mark += float(np.linalg.norm(pad - self.pad_at)) * 1000 * 0.8
         mark += float(np.degrees(np.arccos(np.clip(along @ way, -1, 1)))) * 0.15
-        mark += self.strained(turn, at, held_at(WEAPON['load']['pose']))
+        loading = held_at(WEAPON['load']['pose'])
+        mark += self.strained(turn, at, loading)
+        # From the player's eyes the forearm leaves downwards, to the bottom left.
+        for moved in ((0, 0, 0), (-0.02, -0.06, 0.02)):
+            mark += max(0.0, 45 - self.below(turn, at + np.array(moved), loading)) * 0.5
         out = turn @ np.array((0.0, 1.0, 0.0))
         mark += max(0.0, np.degrees(np.arccos(np.clip(out @ np.array((-0.8, -0.6, 0.0)), -1, 1))) - 30) * 0.1
         mark += abs(x[10] - 45) * 0.08

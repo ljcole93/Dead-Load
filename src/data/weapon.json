@@ -116,7 +116,7 @@
       "aside": 34
     },
     "left": { "shoulder": [-0.26, -0.42, -0.15], "out": [-1, -0.6, 0.2], "gives": 0.35 },
-    "right": { "shoulder": [0.38, -0.3, 0.16], "out": [1, 0.45, 0.4], "gives": 0.8 }
+    "right": { "shoulder": [0.435, -0.19, 0.35], "out": [0.7, -0.66, -0.28], "gives": 0.8 }
   },
   "moves": {
     "about": "How long raising, a rest and a shot with its pump last, in the order ?weapon plays them.",

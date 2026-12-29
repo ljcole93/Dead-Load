@@ -330,7 +330,7 @@ def gloved(part, body, side):
 
 # The end of the knit cuff: how far up the forearm from the wrist, how wide, and of
 # how many corners. It lies inside the sleeve's band at any bend of the wrist.
-CUFF_END, CUFF_RADIUS, CUFF_CORNERS = 0.046, 0.029, 10
+CUFF_END, CUFF_RADIUS, CUFF_CORNERS = 0.045, 0.031, 10
 
 
 def rim(bm):
@@ -417,7 +417,7 @@ def arm(part, side):
         return loft([ring(start, long, t, r, n, c) for t, r, c in shape])
 
     # The cuff: a band that is stitched and buttoned, stood off the glove.
-    part.add(sleeve(away, FORE, ((0.060, 0.0300, 0), (0.080, 0.0345, 0), (0.230, 0.0375, 0), (0.250, 0.0360, 0))), BAND, 'fore' + side, worth=1.1)
+    part.add(sleeve(away, FORE, ((0.150, 0.0270, 0), (0.120, 0.0340, 0), (0.230, 0.0375, 0), (0.250, 0.0360, 0))), BAND, 'fore' + side, worth=1.1)
     # The forearm, round at the elbow so that the two halves stay shut however they bend.
     part.add(sleeve(away, FORE, ((0.23, 0.0380, 0), (0.33, 0.0455, 0.03), (0.55, 0.0455, 0.04), (0.72, 0.0525, 0.045), (0.92, 0.0550, 0.035), (1.04, 0.0520, 0.02), (1.14, 0.0330, 0))), JACKET, 'fore' + side, worth=0.7)
     part.add(sleeve(elbow, UPPER, ((-0.12, 0.0330, 0), (-0.04, 0.0535, 0.02), (0.12, 0.0580, 0.04), (0.40, 0.0600, 0.045), (0.72, 0.0660, 0.035), (1.0, 0.0700, 0.02)), 10), JACKET, 'upper' + side, worth=0.45)
