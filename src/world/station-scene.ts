@@ -27,6 +27,7 @@ import { createSigns } from './show-signs.ts';
 import { createSteam } from './steam.ts';
 import type { Readings } from '../sim/plant.ts';
 import type { Walker } from './walker.ts';
+import type { Jolt } from './weapon.ts';
 import { buildYards } from './yards.ts';
 import { type Shown, buildZombies } from './zombies.ts';
 
@@ -37,8 +38,11 @@ export interface StationScene {
   show(on: boolean): void;
   /** Takes where the dead are. gaps are the fence sections down, which lie flat while there are any of them. */
   dead(now: readonly Shown[], gaps: readonly number[]): void;
-  /** stirred is true while something that casts a shadow, such as a door, is moving. */
-  update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): void;
+  /**
+   * stirred is true while something that casts a shadow, such as a door, is
+   * moving. Returns how far a shot jolts the view, if the gun is out.
+   */
+  update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): Jolt | undefined;
   /** Turns the wheels of the hand valve and the steam isolation valve to these angles. */
   turnWheels(feedwater: number, isolation: number): void;
   /** Turns the boiler drain's wheel to this angle. */
@@ -146,7 +150,7 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
       steam.update(seconds, seen);
       signs.update(seconds, seen, eye);
       lamps.follow({ x: walker.x, y: walker.y, z: walker.z }, seconds, dead.spots, stirred || recast);
-      weapon?.update(walker, seconds);
+      return weapon?.update(walker, seconds);
     },
     turnWheels(feedwater, isolation) {
       if (wheel) wheel.rotation.z = feedwater;
