@@ -146,13 +146,16 @@ export function buildShot(upClose: (shader: WebGLProgramParametersWithUniforms) 
       middle.copy(muzzle).addScaledVector(along, -0.4);
       const onward = Math.atan2(muzzle.y / -muzzle.z - middle.y / -middle.z, muzzle.x / -muzzle.z - middle.x / -middle.z);
       const grown = 1 + SHOT.darkGrowth * dark;
+      // As it dies it draws back into the muzzle, or its bright middle would be
+      // left hanging in the air.
+      const drawnIn = 0.3 + 0.7 * flash;
       for (let i = 0; i < SHEETS - 1; i++) {
-        const reach = grown * SHOT.flashLength * (0.75 + next() * 0.5) * [0.45, 1, 0.75, 0.6][i]!;
+        const reach = drawnIn * grown * SHOT.flashLength * (0.75 + next() * 0.5) * [0.45, 1, 0.75, 0.6][i]!;
         const broad = grown * SHOT.flashWidth * (0.75 + next() * 0.5) * [0.6, 1, 0.65, 0.55][i]!;
         const turned = onward + (next() - 0.5) * (i > 1 ? 0.5 : 0.12);
         long.set(Math.cos(turned), Math.sin(turned), 0);
         wide.set(-long.y, long.x, 0).multiplyScalar(broad / 2);
-        middle.copy(muzzle).addScaledVector(long, reach * 0.38);
+        middle.copy(muzzle).addScaledVector(long, reach * 0.24);
         long.multiplyScalar(reach / 2);
         // In the dark the heart burns white, and the tongues pale.
         const [red, green, blue] = i === 0 ? [1.7 + 1.6 * dark, 1.55 + 1.6 * dark, 1.3 + 1.5 * dark] : [1.05 + 0.5 * dark, 0.6 + 0.45 * dark, 0.22 + 0.3 * dark];
