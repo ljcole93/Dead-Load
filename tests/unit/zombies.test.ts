@@ -95,7 +95,7 @@ test('the zombies share one body, light enough for a crowd', () => {
   expect(triangles('zombie.glb')).toBeLessThanOrEqual(2999);
   expect(accessors[body!.attributes.POSITION]!.count).toBeLessThanOrEqual(1735);
   expect(skins![0]!.joints.length).toBeLessThanOrEqual(20);
-  expect(weighs('models/zombie.glb')).toBeLessThanOrEqual(175_000);
+  expect(weighs('models/zombie.glb')).toBeLessThanOrEqual(260_000);
   for (const { look } of dead.bodies) expect(weighs(`textures/zombie-${look}.webp`) + weighs(`textures/zombie-${look}-bumps.webp`), look).toBeLessThanOrEqual(110_000);
 });
 

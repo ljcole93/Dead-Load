@@ -2,7 +2,7 @@
 //   npm run look -- pump-room pump-valve lit
 //   npm run look -- pump-room dark pictures
 // Words for the address can follow, and go with every look: weapon puts the
-// shotgun out, weapon=fire:0.5 holds it at one moment, pose=Fall stands the dead
+// shotgun out, weapon=fire:0.5 holds it at one moment, pose=FallChest stands the dead
 // side by side in that movement (seen from pose-row), and far gives them the
 // light body:
 //   npm run look -- control-room lit dark weapon=fire:0.04 pictures

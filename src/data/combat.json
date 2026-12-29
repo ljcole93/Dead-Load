@@ -18,7 +18,7 @@
     "chaseSpeed": 1.6,
     "paceSpread": 0.1,
     "health": 2,
-    "hitSeconds": 0.6,
+    "hitSeconds": 0.9,
     "fallSeconds": 1.4,
     "apart": 0.6,
     "shove": 0.05,
