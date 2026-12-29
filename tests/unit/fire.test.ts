@@ -52,7 +52,7 @@ test('smoke clears once the air catches up', () => {
 });
 
 test('it takes both fans to move air', () => {
-  for (const fan of ['airFan', 'exhaustFan'] as const) {
+  for (const fan of ['primaryAirFan', 'idFan'] as const) {
     const stopped = run(stopMachine(runningPlant(0.6), fan), 10);
     expect(readPlant(stopped).airFlow).toBe(0);
     expect(readPlant(run(startMachine(stopped, fan), 10)).airFlow).toBeCloseTo(readPlant(stopped).airDemand);
@@ -80,9 +80,9 @@ test('the bin empties without the conveyor, and the fire goes out', () => {
 });
 
 test('the fire dies without air, and the feeders stop with it', () => {
-  const now = readPlant(run(stopMachine(runningPlant(0.6), 'airFan'), 60));
+  const now = readPlant(run(stopMachine(runningPlant(0.6), 'primaryAirFan'), 60));
   expect(now).toMatchObject({ fireLit: false, fuelFlow: 0, smoke: 0 });
-  expect(now.running).toMatchObject({ feederA: false, feederB: false, exhaustFan: true });
+  expect(now.running).toMatchObject({ feederA: false, feederB: false, idFan: true });
 });
 
 test("a feeder won't start without a fire", () => {
@@ -105,7 +105,7 @@ test('a purge needs strong air and no fire, and pressing it again changes nothin
 
 test('a finished purge lasts until the air stops', () => {
   expect(readPlant(run(purged, 300)).purgeProgress).toBe(1);
-  const airless = run(stopMachine(purged, 'exhaustFan'), 10);
+  const airless = run(stopMachine(purged, 'idFan'), 10);
   expect(readPlant(airless).purgeProgress).toBe(0);
   expect(readPlant(lightFire(airless)).fireLit).toBe(false);
 });

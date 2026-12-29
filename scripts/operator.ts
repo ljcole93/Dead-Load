@@ -40,8 +40,8 @@ const WARMING_AIR = 0.6;
 
 const inSteps = (value: number): number => Math.min(1, Math.max(0, Math.round(value / STEP) * STEP));
 
-const MOTORS: Motor[] = ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'];
-const START_UP: Machine[] = ['backupGenerator', 'airFan', 'exhaustFan', 'conveyor'];
+const MOTORS: Motor[] = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'];
+const START_UP: Machine[] = ['backupGenerator', 'primaryAirFan', 'idFan', 'conveyor'];
 
 /** What to press before walking out to a casualty, or no change if nothing is that urgent. */
 function pressFirst(p: Plant): Plant {

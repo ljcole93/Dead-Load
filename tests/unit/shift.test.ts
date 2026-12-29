@@ -108,8 +108,8 @@ function shift() {
   function coldStart(): void {
     job('Backup generator', 'Start generator');
     job('Steam isolation valve', 'Open valve');
-    button(SWITCHES.airFan);
-    button(SWITCHES.exhaustFan);
+    button(SWITCHES.primaryAirFan);
+    button(SWITCHES.idFan);
     button(SWITCHES.feedPumpA);
     button(SWITCHES.conveyor);
     set('Feedwater', 0);
@@ -136,7 +136,7 @@ function shift() {
       job(`Fuel feeder ${side}`, `Clear chute ${side}`);
       job(`Fuel feeder ${side}`, `Start feeder ${side}`);
     } else {
-      const fan = what === 'airFan' ? 'Air fan' : 'Exhaust fan';
+      const fan = what === 'primaryAirFan' ? 'Primary air fan' : 'ID fan';
       expect(now()).toMatchObject({ boilerTripped: true, fireLit: false });
       // Nothing to feed the turbine or the drum with until the fire is back.
       set('Load', 0.2);
@@ -181,7 +181,7 @@ test('a whole shift: from cold, run, all four casualties fixed by hand, tripped 
   expect(s.now().townPower).toBeGreaterThan(0.4);
   expect(s.trips).toEqual([]);
 
-  const kind = (e: Equipment): string => e.replace(/[AB]$/, '').replace(/^(air|exhaust)Fan$/, 'fan');
+  const kind = (e: Equipment): string => e.replace(/[AB]$/, '').replace(/^(primaryAir|id)Fan$/, 'fan');
   const seen = new Set<string>();
   s.startBreakdowns(1);
   for (let count = 0; seen.size < 4; count++) {

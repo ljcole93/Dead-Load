@@ -23,7 +23,7 @@ const VALVE = 'Feedwater valve';
 const GENERATOR = 'Backup generator';
 const ISOLATION = 'Steam isolation valve';
 const BREAKER = 'Generator breaker';
-const BOILER_HOUSE = ['Fuel feeder A', 'Fuel feeder B', 'Exhaust fan controller', 'Exhaust fan breaker', 'Exhaust fan', 'Air fan controller', 'Air fan breaker', 'Air fan', 'Boiler drain', 'Sight glass', 'Level gauge'];
+const BOILER_HOUSE = ['Fuel feeder A', 'Fuel feeder B', 'ID fan controller', 'ID fan breaker', 'ID fan', 'Primary air fan controller', 'Primary air fan breaker', 'Primary air fan', 'Boiler drain', 'Sight glass', 'Level gauge'];
 
 const job = (id: string): Job => JOBS.find((j) => j.id === id)!;
 const labels = (place: string, p: Plant): string[] => jobsAt(place, p).map((j) => j.label);

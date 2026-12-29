@@ -118,7 +118,7 @@ function stopping(machine: Machine): Task {
   };
 }
 
-const MOTORS: readonly string[] = ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'] satisfies Motor[];
+const MOTORS: readonly string[] = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'] satisfies Motor[];
 const isMotor = (name: string): name is Motor => MOTORS.includes(name);
 
 /**

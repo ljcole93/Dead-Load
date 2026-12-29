@@ -82,7 +82,7 @@ test('the level controller can be left on through a whole cold start', () => {
   for (const load of [0.3, 0.5]) {
     let p = auto(setAir(coldPlant(), 0.8));
     for (let i = 0; i < 900 * TICKS_PER_SECOND; i++) {
-      for (const machine of ['backupGenerator', 'airFan', 'exhaustFan', 'feedPumpA', 'conveyor', 'feederA', 'feederB'] as const) {
+      for (const machine of ['backupGenerator', 'primaryAirFan', 'idFan', 'feedPumpA', 'conveyor', 'feederA', 'feederB'] as const) {
         p = startMachine(p, machine);
       }
       p = setFuel(lightFire(startPurge(p)), load);

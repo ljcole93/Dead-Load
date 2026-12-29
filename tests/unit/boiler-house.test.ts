@@ -47,10 +47,10 @@ const WEST = Math.PI / 2;
 const STANDING: [string, number, number, number, number][] = [
   ['Fuel feeder A', 10.2, 4, 12, WEST],
   ['Fuel feeder B', 10.2, 4, 17.8, WEST],
-  ['Exhaust fan', 4.8, 0, 2, WEST],
-  ['Exhaust fan controller', 8.05, 0, 1.4, NORTH],
-  ['Air fan', 4.8, 0, 28, WEST],
-  ['Air fan controller', 5.45, 0, 28.6, Math.PI],
+  ['ID fan', 4.8, 0, 2, WEST],
+  ['ID fan controller', 8.05, 0, 1.4, NORTH],
+  ['Primary air fan', 4.8, 0, 28, WEST],
+  ['Primary air fan controller', 5.45, 0, 28.6, Math.PI],
   ['Boiler drain', 9.5, 0, 7.6, WEST],
   ['Sight glass', 4, 8, 21.1, NORTH],
   ['Level gauge', 6.1, 8, 11.25, WEST],
@@ -92,7 +92,7 @@ test('a plugged chute: stop the feeder, clear it and start the feeder again', ()
 });
 
 test('a tripped fan: reset it and start it by hand, then purge and relight', () => {
-  for (const [fan, at] of [['airFan', 'Air fan'], ['exhaustFan', 'Exhaust fan']] as const) {
+  for (const [fan, at] of [['primaryAirFan', 'Primary air fan'], ['idFan', 'ID fan']] as const) {
     let p = pass(breakDown(runningPlant(0.6), fan), 1).plant;
     expect(readPlant(p).boilerTripped).toBe(true);
     expect(lookAt(at, p)).toBe('Stopped');

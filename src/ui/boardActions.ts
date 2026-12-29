@@ -128,8 +128,8 @@ export const SWITCHES = {
   feedPumpA: machine('Feed pump A', 'feedPumpA'),
   feedPumpB: machine('Feed pump B', 'feedPumpB'),
   boiler: trip('boiler', (now) => now.boilerTripped, tripBoiler, { act: resetBoiler, step: 'resetBoiler' }),
-  airFan: machine('Air fan', 'airFan'),
-  exhaustFan: machine('Exhaust fan', 'exhaustFan'),
+  primaryAirFan: machine('Primary air fan', 'primaryAirFan'),
+  idFan: machine('ID fan', 'idFan'),
   purge: {
     label: () => 'Purge',
     state: purgeState,

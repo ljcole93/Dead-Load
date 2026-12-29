@@ -131,7 +131,7 @@ test('Fuel chute plugs: pressure sags, and one feeder turns with no fuel. Stop t
 /** Presses everything on the board that could bring the plant back, every tick. */
 function pressEverything(p: Plant, purge = startPurge): Plant {
   const now = readPlant(p);
-  p = startMachine(startMachine(setAir(p, 0.8), 'airFan'), 'exhaustFan');
+  p = startMachine(startMachine(setAir(p, 0.8), 'primaryAirFan'), 'idFan');
   p = lightFire(purge(resetTurbine(resetBoiler(p))));
   p = setFuel(startMachine(startMachine(p, 'feederA'), 'feederB'), 0.5);
   p = setFeedwater(p, now.steamFlow + 4 * (0.5 - now.drumLevel));
@@ -140,7 +140,7 @@ function pressEverything(p: Plant, purge = startPurge): Plant {
 }
 
 test("Fan trips: the draft noise stops and the boiler trips. Reset the fan, purge, relight. If ignored, there is no power until it's fixed.", () => {
-  for (const fan of ['airFan', 'exhaustFan'] as const) {
+  for (const fan of ['primaryAirFan', 'idFan'] as const) {
     const struck = breakDown(runningPlant(0.6), fan);
     expect(readPlant(after(struck, 1))).toMatchObject({
       running: { [fan]: false },

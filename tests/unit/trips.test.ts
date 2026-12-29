@@ -51,7 +51,7 @@ function operate(p: Plant): Plant {
   if (p.broken.chuteB) p = stopMachine(p, 'feederB');
   for (const equipment of EQUIPMENT) p = fix(p, equipment);
   // The backup generator goes first, or the rest are refused.
-  for (const machine of ['backupGenerator', 'airFan', 'exhaustFan', 'feedPumpA', 'conveyor'] as const) {
+  for (const machine of ['backupGenerator', 'primaryAirFan', 'idFan', 'feedPumpA', 'conveyor'] as const) {
     p = startMachine(p, machine);
   }
   p = lightFire(startPurge(setAir(resetTurbine(resetBoiler(p)), 0.8)));
@@ -64,8 +64,8 @@ function operate(p: Plant): Plant {
 
 /** Every step that can be refused, and what pressing it does. */
 const STEPS: Record<Step, (p: Plant) => Plant> = {
-  airFan: (p) => startMachine(p, 'airFan'),
-  exhaustFan: (p) => startMachine(p, 'exhaustFan'),
+  primaryAirFan: (p) => startMachine(p, 'primaryAirFan'),
+  idFan: (p) => startMachine(p, 'idFan'),
   feedPumpA: (p) => startMachine(p, 'feedPumpA'),
   feedPumpB: (p) => startMachine(p, 'feedPumpB'),
   conveyor: (p) => startMachine(p, 'conveyor'),
@@ -88,7 +88,7 @@ const MISTAKES: ((p: Plant) => Plant)[] = [
   (p) => setLevelControl(p, true),
   (p) => setAir(p, 0),
   (p) => setAir(p, 1),
-  (p) => stopMachine(p, 'airFan'),
+  (p) => stopMachine(p, 'primaryAirFan'),
   (p) => stopMachine(p, 'feedPumpA'),
   (p) => stopMachine(p, 'feederB'),
   (p) => stopMachine(p, 'conveyor'),

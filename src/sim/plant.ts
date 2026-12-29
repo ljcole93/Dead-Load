@@ -8,8 +8,8 @@ import data from '../data/plant.json' with { type: 'json' };
 
 /** The machines the player can start and stop. */
 export type Machine =
-  | 'airFan'
-  | 'exhaustFan'
+  | 'primaryAirFan'
+  | 'idFan'
   | 'feedPumpA'
   | 'feedPumpB'
   | 'conveyor'
@@ -18,10 +18,10 @@ export type Machine =
   | 'backupGenerator';
 
 /** What can go wrong by itself, each in its own way. A chute is above the feeder with its letter. */
-export type Equipment = 'feedPumpA' | 'feedPumpB' | 'feedwaterValve' | 'chuteA' | 'chuteB' | 'airFan' | 'exhaustFan';
+export type Equipment = 'feedPumpA' | 'feedPumpB' | 'feedwaterValve' | 'chuteA' | 'chuteB' | 'primaryAirFan' | 'idFan';
 
 /** The machines driven by a motor with an overload in its controller. */
-export type Motor = 'feedPumpA' | 'feedPumpB' | 'airFan' | 'exhaustFan';
+export type Motor = 'feedPumpA' | 'feedPumpB' | 'primaryAirFan' | 'idFan';
 
 /** The steps the plant can refuse. A machine's name means starting it. */
 export type Step =
@@ -173,15 +173,15 @@ const NOTHING_BROKEN: Plant['broken'] = {
   feedwaterValve: false,
   chuteA: false,
   chuteB: false,
-  airFan: false,
-  exhaustFan: false,
+  primaryAirFan: false,
+  idFan: false,
 };
 
 const NO_BREAKER_TRIPPED: Plant['motorBreakerTripped'] = {
   feedPumpA: false,
   feedPumpB: false,
-  airFan: false,
-  exhaustFan: false,
+  primaryAirFan: false,
+  idFan: false,
 };
 
 /** Stopped by its overload or its breaker, and so not to be started. */
@@ -204,8 +204,8 @@ export function runningPlant(load: number): Plant {
     levelControl: false,
     airDemand: air,
     running: {
-      airFan: true,
-      exhaustFan: true,
+      primaryAirFan: true,
+      idFan: true,
       feedPumpA: true,
       // The standby. One pump carries the whole flow.
       feedPumpB: false,
@@ -241,8 +241,8 @@ export function runningPlant(load: number): Plant {
 }
 
 const NOTHING_RUNNING: Plant['running'] = {
-  airFan: false,
-  exhaustFan: false,
+  primaryAirFan: false,
+  idFan: false,
   feedPumpA: false,
   feedPumpB: false,
   conveyor: false,
@@ -273,12 +273,12 @@ const stationPowered = (p: Plant): boolean =>
 const feedPumpOn = (p: Plant): boolean => p.running.feedPumpA || p.running.feedPumpB;
 
 /** One fan pushes air in and the other pulls it out, so it takes both. */
-const fansOn = (p: Plant): boolean => p.running.airFan && p.running.exhaustFan;
+const fansOn = (p: Plant): boolean => p.running.primaryAirFan && p.running.idFan;
 
 /** Everything here is refused in the dark. The breaker is too, in its own words. */
 const NEEDS_POWER: ReadonlySet<Step> = new Set<Step>([
-  'airFan',
-  'exhaustFan',
+  'primaryAirFan',
+  'idFan',
   'feedPumpA',
   'feedPumpB',
   'conveyor',
@@ -320,8 +320,8 @@ export function whyNot(p: Plant, step: Step): string | undefined {
       return p.boilerTripped ? 'The boiler has tripped. Reset it first.' : undefined;
     case 'setLoad':
       return p.turbineTripped ? 'The turbine has tripped. Reset it first.' : undefined;
-    case 'airFan':
-    case 'exhaustFan':
+    case 'primaryAirFan':
+    case 'idFan':
     case 'feedPumpA':
     case 'feedPumpB':
       // The same words whichever it was: finding out is the player's job.
@@ -504,8 +504,8 @@ function motorSpeeds(p: Plant): Readings['motorSpeed'] {
   return {
     feedPumpA: driveSpeed(p.running.feedPumpA, each),
     feedPumpB: driveSpeed(p.running.feedPumpB, each),
-    airFan: driveSpeed(p.running.airFan, p.airDemand),
-    exhaustFan: driveSpeed(p.running.exhaustFan, p.airDemand),
+    primaryAirFan: driveSpeed(p.running.primaryAirFan, p.airDemand),
+    idFan: driveSpeed(p.running.idFan, p.airDemand),
   };
 }
 
@@ -531,7 +531,7 @@ export function readPlant(p: Plant): Readings {
     safetyValves: safetyValves(p),
     feedwaterFlow: feedwaterFlow(p),
     feedPumpTripped: { feedPumpA: motorTripped(p, 'feedPumpA'), feedPumpB: motorTripped(p, 'feedPumpB') },
-    overloadTripped: { feedPumpA: p.broken.feedPumpA, feedPumpB: p.broken.feedPumpB, airFan: p.broken.airFan, exhaustFan: p.broken.exhaustFan },
+    overloadTripped: { feedPumpA: p.broken.feedPumpA, feedPumpB: p.broken.feedPumpB, primaryAirFan: p.broken.primaryAirFan, idFan: p.broken.idFan },
     motorBreakerTripped: p.motorBreakerTripped,
     isolationValve: p.isolationValve,
     boilerDrain: p.boilerDrain,

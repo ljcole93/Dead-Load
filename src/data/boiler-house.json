@@ -24,7 +24,7 @@
     }
   ],
   "boxCasters": { "Boiler": 0.15 },
-  "conduits": { "Exhaust fan controller": 4.4, "Air fan controller": 4.4 },
+  "conduits": { "ID fan controller": 4.4, "Primary air fan controller": 4.4 },
   "drains": [
     { "x": 8.7, "z": 2.8, "along": "x", "length": 1 },
     { "x": 8.66, "z": 9.95, "along": "z", "length": 0.8 },

@@ -44,7 +44,7 @@ test('a session can be brought from cold to powering the town', () => {
   };
   does('start backupGenerator');
   pass(6);
-  for (const machine of ['airFan', 'exhaustFan', 'feedPumpA', 'conveyor'] as const) p = startMachine(p, machine);
+  for (const machine of ['primaryAirFan', 'idFan', 'feedPumpA', 'conveyor'] as const) p = startMachine(p, machine);
   p = setAir(p, 0.6);
   pass(10);
   p = startPurge(p);

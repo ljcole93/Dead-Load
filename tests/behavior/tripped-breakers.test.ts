@@ -8,7 +8,7 @@ import { press, SWITCHES } from '../../src/ui/boardActions.ts';
 import { blackOut } from '../../src/ui/testPlant.ts';
 import { overloadLit } from '../../src/world/signs.ts';
 
-const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', airFan: 'Air fan', exhaustFan: 'Exhaust fan' };
+const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', primaryAirFan: 'Primary air fan', idFan: 'ID fan' };
 const EACH = Object.keys(MOTORS) as Motor[];
 /** Each kind of trip, and where it is put right. */
 const KINDS = [

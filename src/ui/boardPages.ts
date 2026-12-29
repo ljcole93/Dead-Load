@@ -53,7 +53,7 @@ export function createControls(page: HTMLElement, work: Work): (now: Readings) =
 /** Three across. The pairs are on the left, and what is done once a restart is on the right, in order. */
 const LAYOUT: (Switch | 'breaker')[] = [
   SWITCHES.feedPumpA, SWITCHES.feedPumpB, SWITCHES.boiler,
-  SWITCHES.airFan, SWITCHES.exhaustFan, SWITCHES.purge,
+  SWITCHES.primaryAirFan, SWITCHES.idFan, SWITCHES.purge,
   SWITCHES.feederA, SWITCHES.feederB, SWITCHES.light,
   SWITCHES.conveyor, 'breaker', SWITCHES.turbine,
 ];

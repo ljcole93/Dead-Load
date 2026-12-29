@@ -10,12 +10,12 @@ const CASUALTIES: readonly (readonly Equipment[])[] = [
   ['feedPumpA', 'feedPumpB'],
   ['feedwaterValve'],
   ['chuteA', 'chuteB'],
-  ['airFan', 'exhaustFan'],
+  ['primaryAirFan', 'idFan'],
 ];
 
 export const EQUIPMENT: readonly Equipment[] = CASUALTIES.flat();
 
-const MOTORS: readonly Equipment[] = ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'];
+const MOTORS: readonly Equipment[] = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'];
 const isMotor = (equipment: Equipment): equipment is Motor => MOTORS.includes(equipment);
 
 /** Stops a pump or a fan by its breaker rather than its overload. Again changes nothing. */

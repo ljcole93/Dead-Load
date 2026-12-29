@@ -30,7 +30,7 @@ import { type Rect, apart } from './rects.ts';
 // There is no page here to paint the faces on.
 vi.mock('../../src/world/textures.ts', async (original) => ({ ...(await original<object>()), controllerFace: () => new Texture(), pressureFace: () => new Texture() }));
 
-const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', airFan: 'Air fan', exhaustFan: 'Exhaust fan' };
+const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', primaryAirFan: 'Primary air fan', idFan: 'ID fan' };
 const EACH = Object.keys(MOTORS) as Motor[];
 const PUMPS = ['feedPumpA', 'feedPumpB'] as const;
 const running = runningPlant(0.6);
@@ -47,7 +47,7 @@ test('fans turn with the air demand and pumps with the feedwater demand, and no 
     const up = readPlant(setAir(setFeedwater(allOn, 1.2), 0.9)).motorSpeed[motor];
     expect(up, motor).toBeGreaterThan(readPlant(setAir(setFeedwater(allOn, 0.3), 0.2)).motorSpeed[motor]);
   }
-  expect(readPlant(setFeedwater(allOn, 1.2)).motorSpeed.airFan).toBe(readPlant(allOn).motorSpeed.airFan);
+  expect(readPlant(setFeedwater(allOn, 1.2)).motorSpeed.primaryAirFan).toBe(readPlant(allOn).motorSpeed.primaryAirFan);
   expect(readPlant(setAir(allOn, 1)).motorSpeed.feedPumpA).toBe(readPlant(allOn).motorSpeed.feedPumpA);
 });
 
@@ -108,7 +108,7 @@ test('the screen shows the speed, 0 after an overload, and nothing at all withou
 });
 
 test('what is seen to turn and the pitch of its sound follow the same speed', () => {
-  for (const p of [setAir(setFeedwater(running, 1.4), 0.2), breakDown(running, 'airFan')]) {
+  for (const p of [setAir(setFeedwater(running, 1.4), 0.2), breakDown(running, 'primaryAirFan')]) {
     const now = readPlant(p);
     for (const motor of EACH) {
       expect(speedsNow(now)[motor], motor).toBe(now.motorSpeed[motor]);

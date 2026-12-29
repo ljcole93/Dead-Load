@@ -41,7 +41,7 @@ PLATES = Plates('electrical-room.json')
 
 # The doors whose breakers the player resets, each with a big handle. The game
 # draws the handle itself, as it moves, where src/world/breakers.ts says.
-HANDLED = ('Air fan', 'Feed pump A', 'Feed pump B', 'Exhaust fan')
+HANDLED = ('Primary air fan', 'Feed pump A', 'Feed pump B', 'ID fan')
 # How high the handle's hub is, as src/world/breakers.ts has it.
 HUB = 1.1
 
@@ -49,27 +49,27 @@ HUB = 1.1
 BAYS = (
     ('drawers', ('Turbine hall lights', 'Boiler house lights', 'Pump room lights', 'Lights and receptacles', 'Fence', 'Gate', 'Yard lights')),
     ('drawers', ('Control room', 'Safe room', 'Spare', 'Spare', 'Spare', 'Spare', 'Spare')),
-    ('breaker', 'Air fan'),
+    ('breaker', 'Primary air fan'),
     ('relays', 'Relays'),
     ('breaker', 'Feed pump A'),
     ('supply', 'Station service transformer'),
     ('breaker', 'Feed pump B'),
     ('breaker', 'Motor control center'),
     ('supply', 'Backup generator'),
-    ('breaker', 'Exhaust fan'),
+    ('breaker', 'ID fan'),
 )
 
 
 # What the plate on each of the switchgear's upper doors says: the name, and what the board can't tell.
 CUBICLES = {
-    'Air fan': 'Air fan|F-1',
+    'Primary air fan': 'Primary|air fan|F-1',
     'Relays': 'Relays',
     'Feed pump A': 'Feed pump A|P-1A',
     'Station service transformer': 'Station service transformer|Supply from T2',
     'Feed pump B': 'Feed pump B|P-1B',
     'Motor control center': 'Motor control center|MCC1',
     'Backup generator': 'Backup generator|Supply from DG1',
-    'Exhaust fan': 'Exhaust fan|F-2',
+    'ID fan': 'ID fan|F-2',
 }
 
 
