@@ -51,7 +51,7 @@ BONES = {
 NAMES = list(BONES)
 
 # What each surface is made of.
-STEEL, DARK, WOOD, TAPE, LEATHER, CANVAS, JACKET, BAND, BRASS, HULL = range(10)
+STEEL, DARK, WOOD, TAPE, LEATHER, CUFF, JACKET, BAND, BRASS, HULL = range(10)
 
 
 class Part:
@@ -291,10 +291,10 @@ def arm(part, wrist, mid, elbow, bone, hand):
         return out
 
     # From inside the hand, out into the flare of the gauntlet.
-    part.add(loft([ring(t, r, 10) for t, r in ((-0.045, 0.0285), (0.01, 0.0345), (0.08, 0.0345), (0.14, 0.0335))]), CANVAS, hand)
+    part.add(loft([ring(t, r, 10) for t, r in ((-0.045, 0.0285), (0.01, 0.0345), (0.08, 0.0345), (0.14, 0.0335))]), CUFF, hand, worth=1.3)
     # The cuff: a band that is stitched and buttoned, stood off the glove.
     part.add(loft([ring(t, r) for t, r in ((0.115, 0.0320), (0.125, 0.0380), (0.215, 0.0405), (0.225, 0.0375))]), BAND, bone, worth=1.1)
-    part.add(loft([ring(t, r, crease=c) for t, r, c in ((0.215, 0.0380, 0), (0.27, 0.0470, 0.07), (0.33, 0.0455, 0.09), (0.40, 0.0530, 0.10), (0.58, 0.0570, 0.09), (0.84, 0.0620, 0.07), (1.0, 0.0640, 0.04))]), JACKET, bone, worth=0.7)
+    part.add(loft([ring(t, r, crease=c) for t, r, c in ((0.215, 0.0380, 0), (0.27, 0.0470, 0.03), (0.33, 0.0455, 0.04), (0.40, 0.0530, 0.045), (0.58, 0.0570, 0.04), (0.84, 0.0620, 0.03), (1.0, 0.0640, 0.02))]), JACKET, bone, worth=0.7)
 
 
 def shell(part, bone, at):
@@ -376,7 +376,8 @@ def corners(thing):
     normals = np.zeros((len(faces), 3, 3))
     for f, face in enumerate(faces):
         for c, i in enumerate(face):
-            near = [g for g in touching[i] if flat[g] @ flat[f] > math.cos(math.radians(48))]
+            soft = what[f] in (LEATHER, CUFF, JACKET, BAND)
+            near = [g for g in touching[i] if flat[g] @ flat[f] > math.cos(math.radians(80 if soft else 48))]
             n = flat[near].sum(0)
             normals[f, c] = n / np.linalg.norm(n)
     return points, faces, uv, flat, normals, what, bone
@@ -500,22 +501,18 @@ def paint(thing):
         speck = n(p, (900, 900, 900))
         if m in (STEEL, DARK):
             base = (58, 62, 70) if m == STEEL else (34, 36, 41)
-            # Old bluing: clouded blue and grey, browned in patches, thinned to
-            # bare metal where hands and holsters rub, scratched along and across.
-            c = mix(base, (102, 106, 112), (cloud(p, 17, 11) - 0.02) * 1.7)
-            c = mix(c, (82, 63, 47), (cloud(p, 30, 3) - 0.20) * 2.4)
-            c = mix(c, (24, 26, 31), (cloud(p, 48, 8) - 0.06) * 1.6)
-            streak = max(0.0, n(p, (420, 420, 16), 12) - 0.12) * max(0.0, cloud(p, 11, 13) + 0.25)
-            fine = max(0.0, n(p, (800, 800, 45), 2) - 0.38) * 2.6 * max(0.0, cloud(p, 14, 4) + 0.4)
-            cross = max(0.0, n(p, (90, 700, 520), 17) - 0.50) * 2.6 * max(0.0, cloud(p, 20, 18) + 0.2)
-            bare = max(rub * (0.75 + cloud(p, 80, 1) * 1.2), max(0.0, 1 - edge / 0.008) * max(0.0, cloud(p, 45, 15)) * 1.3)
-            c = mix(c, (128, 131, 136), streak * 1.5)
-            c = mix(c, (176, 176, 178), fine + cross + bare)
-            pit = max(0.0, n(p, (650, 650, 650), 19) - 0.45) * max(0.0, cloud(p, 25, 20) + 0.1) * 3
-            c = [v * (1 + speck * 0.09 - pit * 0.45) for v in c]
-            h = speck * 0.00002 - (fine + cross) * 0.00014 - pit * 0.0003 + cloud(p, 180, 6) * 0.00004
-            r = 0.44 + cloud(p, 30, 2) * 0.30 - min(1.0, bare) * 0.16 + pit * 0.3
-            me = 0.85 - max(0.0, cloud(p, 30, 3) - 0.20)
+            # Old bluing: one even dark steel, thinned to bare metal on edges and
+            # corners only, with fine scratches along the length.
+            c = mix(base, (74, 78, 86), cloud(p, 12, 11) * 0.35)
+            streak = max(0.0, n(p, (420, 420, 16), 12) - 0.2)
+            fine = max(0.0, n(p, (800, 800, 45), 2) - 0.46) * 2.2
+            bare = rub * (0.95 + cloud(p, 80, 1) * 0.9)
+            c = mix(c, (92, 96, 102), streak * 0.7)
+            c = mix(c, (150, 152, 156), fine * 0.6 + bare)
+            c = [v * (1 + speck * 0.04) for v in c]
+            h = -fine * 0.00006
+            r = 0.42 + cloud(p, 30, 2) * 0.05 - min(1.0, bare) * 0.1
+            me = 0.85
         elif m == WOOD:
             # Dark walnut: long grain in bands that wander, open pores, dents, and
             # the finish rubbed off the edges.
@@ -539,7 +536,7 @@ def paint(thing):
             c = [v * (1 + weave * 0.07 - (0.3 if wind < 0.09 else 0)) for v in c]
             h = weave * 0.00006 + (0.00035 if wind > 0.09 else -0.0001) + wind * 0.0002
             r, me = 0.9, 0.0
-        elif m in (LEATHER, CANVAS):
+        elif m in (LEATHER, CUFF):
             # Work gloves: hide where they grip, with darker cloth and stitched seams.
             grain = n(p, (650, 650, 650), 2)
             crease = max(0.0, 1 - abs(n(p, (120, 120, 200), 5)) * 7)
@@ -550,11 +547,12 @@ def paint(thing):
                 h = grain * 0.00010 - crease * 0.00035
                 r = 0.72 + grain * 0.1
             else:
-                weave = math.sin(p[0] * 2900 + p[1] * 900) * math.sin(p[2] * 2900 - p[1] * 900)
-                c = mix((66, 66, 60), (46, 45, 40), cloud(p, 30, 6) + 0.4)
-                c = [v * (1 + weave * 0.12) for v in c]
-                h = weave * 0.00008
-                r = 0.95
+                # The glove's own cuff: the same hide, ribbed round, a shade paler.
+                rib = math.sin(p[2] * 1100 + p[1] * 700)
+                c = mix((128, 108, 80), (98, 80, 58), cloud(p, 34, 2) * 1.4 + 0.45)
+                c = [v * (1 + grain * 0.10 + rib * 0.10) for v in c]
+                h = rib * 0.0001
+                r = 0.85
             me = 0.0
         elif m in (JACKET, BAND):
             weave = math.sin((p[0] + p[2]) * 2300) * math.sin((p[1] - p[2]) * 2300)
@@ -565,7 +563,7 @@ def paint(thing):
             if m == BAND:
                 c = [v * 0.86 for v in c]
             h = weave * 0.00012 + cloud(p, 55, 4) * 0.0006
-            r, me = 0.95, 0.0
+            r, me = 1.0, 0.0
         elif m == BRASS:
             c = mix((150, 122, 70), (98, 80, 50), cloud(p, 120, 1) * 1.5 + 0.4)
             h, r, me = speck * 0.00002, 0.38, 0.9
@@ -595,7 +593,8 @@ def paint(thing):
 
     # Stitching: a row of short pale threads round each cuff and down each glove's fingers.
     stitch(points, faces, uv, what, which, share, color, height)
-    soft = (0.30 + 0.70 * open_.clip(0, 1) ** 1.4)[:, :, None]
+    steel = (which >= 0) & np.isin(what[which], (STEEL, DARK))
+    soft = np.where(steel, 0.70 + 0.30 * open_.clip(0, 1), 0.30 + 0.70 * open_.clip(0, 1) ** 1.4)[:, :, None]
     color = (color * soft).clip(0, 255).astype(np.uint8)
 
     # The bumps, from how the height changes across the picture, measured in metres.

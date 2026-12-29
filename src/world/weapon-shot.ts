@@ -166,7 +166,7 @@ export function buildShot(upClose: (shader: WebGLProgramParametersWithUniforms) 
         long.crossVectors(middle, across).normalize().multiplyScalar(size * 1.5);
         wide.copy(across).multiplyScalar(size * 0.7);
         // Gray as the place lights it, and warm while the flash still does.
-        const gray = 0.12 + 0.4 * Math.min(1, place);
+        const gray = 0.2 + 0.35 * Math.min(1, place);
         const warm = lightAt(t) * 0.5;
         sheet(SHEETS + i, spin + gone * aside * 2, (gray + warm) * solid, (gray + warm * 0.6) * solid, (gray + warm * 0.3) * solid, solid);
       }
