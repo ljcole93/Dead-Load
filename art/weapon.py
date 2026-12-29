@@ -11,6 +11,8 @@
 # Everything is in the game's own directions, in metres, as the player sees it:
 # x to the right, y up, -z out past the muzzle. Nought is just above the trigger.
 # Each part hangs on one bone, which the game moves (src/world/weapon-motion.ts).
+# The hands are not bent round anything here: each is built open, away from the
+# gun, with its own finger bones, which the game turns (src/data/hands.json).
 import json
 import math
 import os
@@ -27,13 +29,14 @@ from mathutils.kdtree import KDTree
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from hands import FINGERS, Body, hand  # noqa: E402
+import hand_rig  # noqa: E402
+from hands import Body, glove, write_rig  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL = os.path.join(ROOT, 'src/assets/models/weapon.glb')
 PICTURES = os.path.join(ROOT, 'src/assets/textures')
 SIZE = 1024
-HAND_TRIANGLES = 659
+HAND_TRIANGLES = 720
 
 # Each bone: its parent and the point it turns about. Those without a parent are
 # put where they belong by the game, each picture, from where the eyes are.
@@ -42,101 +45,6 @@ GRIP = (0.0, TUBE, -0.395)  # the middle of the forend, where the left hand is
 with open(os.path.join(ROOT, 'src/data/weapon.json')) as f:
     ARMS = json.load(f)['arms']
 FORE, UPPER = ARMS['fore'], ARMS['upper']
-WRIST_L, WRIST_R = tuple(ARMS['wristLeft']), tuple(ARMS['wristRight'])
-
-
-# The left hand lies on the forend's own surface. Angles are round its middle
-# line, seen from behind: 0 degrees to its right, 90 above, 270 below.
-AXIS = (0.0, TUBE - 0.001)
-RIDGE = 0.0262
-GLOVE = 0.0014  # how far art/hands.py stands a glove off the skin
-
-
-def wood(degrees):
-    """How far the forend's ridges are from its middle line, this way."""
-    a = math.radians(degrees)
-    return (abs(math.cos(a) / (RIDGE * 1.02)) ** 2.3 + abs(math.sin(a) / (RIDGE * 0.98)) ** 2.3) ** (-1 / 2.3)
-
-
-def about(degrees, out, z):
-    a = math.radians(degrees)
-    return (AXIS[0] + math.cos(a) * out, AXIS[1] + math.sin(a) * out, z)
-
-
-def lain(last, over, lengths, radii, z, slant=0.008):
-    """
-    A finger's four joints: three round the wood, walked back from where the
-    last of them lies, and the tip from there up beside the barrel, towards over.
-    """
-    angle, angles = last, [last]
-    for long, r in reversed(list(zip(lengths[:2], radii[:2]))):
-        out = wood(angle) + r + GLOVE
-        angle -= math.degrees(2 * math.asin(long / (2 * out)))
-        angles.insert(0, angle)
-    joints = [about(a, wood(a) + r + GLOVE - 0.0006, z + slant * (1 - i / 3)) for i, (a, r) in enumerate(zip(angles, radii))]
-    at = Vector(joints[-1])
-    way = Vector((over[0], over[1], z)) - at
-    return joints + [tuple(at + way.normalized() * lengths[2])]
-
-
-# Fingers from the forefinger (2) to the little one (5): how far round the third
-# joint lies and where the tip goes from it, the length of each part, how thick
-# at each joint, and where along the wood.
-LEFT = {
-    2: (384, (0.017, 0.034), (0.0275, 0.0245, 0.0262), (0.0103, 0.0093, 0.0086, 0.0078), -0.437),
-    3: (388, (0.016, 0.040), (0.0335, 0.0265, 0.0285), (0.0106, 0.0096, 0.0088, 0.0079), -0.416),
-    4: (384, (0.017, 0.038), (0.0300, 0.0255, 0.0278), (0.0100, 0.0092, 0.0085, 0.0077), -0.395),
-    5: (372, (0.022, 0.028), (0.0250, 0.0190, 0.0220), (0.0088, 0.0080, 0.0074, 0.0068), -0.375),
-}
-# The thumb, from its root by the wrist up the near side.
-THUMB = tuple(ARMS['thumb'])
-PATHS_L = {k: lain(*v) for k, v in LEFT.items()}
-PATHS_L[1] = [THUMB, about(198, wood(198) + 0.0168, -0.362), about(167, wood(167) + 0.0112, -0.389), about(143, wood(143) + 0.0090, -0.408)]
-RADII_L = {k: list(v[3]) for k, v in LEFT.items()}
-RADII_L[1] = [0.0155, 0.0128, 0.0106, 0.0090]
-KNUCKLES = [PATHS_L[k][0] for k in (2, 3, 4, 5)]
-
-
-def meaned(points):
-    return tuple(sum(p[i] for p in points) / len(points) for i in range(3))
-
-
-# Where the fingers turn to open: about lines along the wood, at the knuckles and the joint past them.
-CURL = meaned(KNUCKLES)
-TIPS = meaned([PATHS_L[k][1] for k in (2, 3, 4, 5)])
-
-# Round the wrist of the stock and on the trigger.
-STOCK = (0.0, -0.022)
-PATHS_R = {}
-RADII_R = {}
-AXES_R = {1: STOCK, 2: STOCK}
-
-
-def _right():
-    for k, z, y, thick in ((3, 0.022, -0.000, 0.0100), (4, 0.042, -0.008, 0.0098), (5, 0.062, -0.017, 0.0088)):
-        low = (STOCK[0], y - 0.020)
-        PATHS_R[k] = [(0.027, y - 0.014, z + 0.006), around(low, 305, 0.0300, z), around(low, 250, 0.0278, z - 0.004), around(low, 188, 0.0274, z - 0.007)]
-        RADII_R[k] = [thick * 1.14, thick * 1.05, thick * 0.96, thick * 0.86]
-        AXES_R[k] = low
-    # The forefinger, along the side of the guard and in at the front of it.
-    PATHS_R[2] = [(0.026, -0.012, 0.030), (0.0245, -0.029, -0.010), (0.018, -0.044, -0.046), (0.005, -0.049, -0.061)]
-    RADII_R[2] = [0.0112, 0.0098, 0.0088, 0.0080]
-    # The thumb, over the top and down the near side.
-    PATHS_R[1] = [(0.034, -0.022, 0.082), (0.015, 0.005, 0.058), (-0.008, 0.011, 0.033), (-0.021, 0.001, 0.008)]
-    RADII_R[1] = [0.0155, 0.0130, 0.0108, 0.0092]
-
-
-def around(axis, degrees, out, z):
-    """A point beside a bar that runs along z: 0 degrees to its right, 90 above."""
-    a = math.radians(degrees)
-    return (axis[0] + math.cos(a) * out, axis[1] + math.sin(a) * out, z)
-
-
-_right()
-CONTACT = {
-    'left': {'thumb': PATHS_L[1][1:], 'forefinger': PATHS_L[2], 'middle': PATHS_L[3], 'ring': PATHS_L[4], 'little': PATHS_L[5], 'palm': [WRIST_L, CURL]},
-    'right': {'thumb': PATHS_R[1][1:], 'trigger': PATHS_R[2][2:], 'middle': PATHS_R[3], 'ring': PATHS_R[4], 'little': PATHS_R[5], 'palm': [WRIST_R, meaned([PATHS_R[k][0] for k in (2, 3, 4, 5)])]},
-}
 
 
 def moved(point, x=0.0, y=0.0, z=0.0):
@@ -144,27 +52,40 @@ def moved(point, x=0.0, y=0.0, z=0.0):
 
 
 # What the game places whole is built well away from the rest, so that it casts no
-# painted shadow on it. Each arm is built straight, and the game bends it.
-AWAY_L, AWAY_R = moved(WRIST_L, y=-0.3), moved(WRIST_R, y=-0.3)
+# painted shadow on it: a hand, with its fingers straight out as it was made, and
+# each arm built straight, which the game bends.
+HAND_AT = {'L': (-0.3, -1.2, 0.0), 'R': (0.3, -1.2, 0.0)}
+AWAY_L, AWAY_R = (-0.044, -0.352, -0.314), (0.04, -0.346, 0.106)
 BONES = {
     'gun': (None, (0.0, 0.0, 0.0)),
     'pump': ('gun', GRIP),
-    'hand': (None, WRIST_L),
-    'thumb': ('hand', THUMB),
-    'curl': ('hand', CURL),
-    'tips': ('curl', TIPS),
     'shell': (None, (0.0, -0.9, 0.0)),
     'spent': (None, (0.0, -0.9, -0.2)),
     'foreL': (None, AWAY_L),
-    'upperL': (None, moved(AWAY_L, z=FORE)),
+    'upperL': (None, (AWAY_L[0], AWAY_L[1], AWAY_L[2] + FORE)),
     'foreR': (None, AWAY_R),
-    'upperR': (None, moved(AWAY_R, z=FORE)),
+    'upperR': (None, (AWAY_R[0], AWAY_R[1], AWAY_R[2] + FORE)),
     # The end of each glove's knit cuff, up inside the sleeve: it turns about
     # the wrist with the forearm, but never twists against the glove.
-    'cuffL': (None, WRIST_L),
-    'cuffR': (None, WRIST_R),
+    'cuffL': (None, HAND_AT['L']),
+    'cuffR': (None, HAND_AT['R']),
 }
-NAMES = list(BONES)
+
+
+def hand_bones(body):
+    """Adds each hand's bones to the rest: the hand itself, and three to a finger."""
+    write_rig(body)
+    rig = hand_rig.rig()
+    for side, key in (('L', 'left'), ('R', 'right')):
+        at = HAND_AT[side]
+        BONES['hand' + side] = (None, at)
+        for name in hand_rig.FINGERS:
+            parent = 'hand' + side
+            for j in range(3):
+                joint = rig[key]['fingers'][name]['joints'][j]
+                BONES[f'{name}{side}{j + 1}'] = (parent, tuple(a + b for a, b in zip(at, joint)))
+                parent = f'{name}{side}{j + 1}'
+
 
 # What each surface is made of.
 STEEL, DARK, WOOD, TAPE, LEATHER, CUFF, JACKET, BAND, BRASS, HULL = range(10)
@@ -172,8 +93,9 @@ STEEL, DARK, WOOD, TAPE, LEATHER, CUFF, JACKET, BAND, BRASS, HULL = range(10)
 
 class Part:
     def __init__(self):
-        # (bmesh, material, bone, how much of the picture it is worth). A corner
-        # can also say how near it is to a glove's seam or to a crease.
+        # (bmesh, material, bone, how much of the picture it is worth, and for
+        # what bends the bones of each corner by number). A corner can also say
+        # how near it is to a glove's seam or to a crease.
         self.pieces = []
 
     def add(self, bm, material, bone='gun', worth=1.0):
@@ -386,52 +308,24 @@ def buried(trees, point):
     return worst
 
 
-def settle(bm, trees, clear=0.0004, reach=0.0035):
-    """
-    Lays a glove on what it holds: corners just off it are drawn on to it, any
-    inside are put back out, and so is a face that sags into a rounded part.
-    """
+def gloved(part, body, side):
+    """One hand as it was made, open, each corner on its own bones."""
+    made = glove(body, side, HAND_TRIANGLES)
+    at = Vector(HAND_AT[side])
+    bm = bmesh.new()
+    seam = bm.verts.layers.float.new('seam')
+    crease = bm.verts.layers.float.new('crease')
+    corners_ = [bm.verts.new(at + Vector(p)) for p in made['points']]
+    for v, s, c in zip(corners_, made['seam'], made['crease']):
+        v[seam], v[crease] = float(s), float(c)
+    for face in made['faces']:
+        bm.faces.new([corners_[i] for i in face])
     bm.normal_update()
-    for v in bm.verts:
-        for tree in trees:
-            hit, normal, _, far = tree.find_nearest(v.co)
-            # Only what faces the part it is near.
-            if far < reach and v.normal.dot(normal) < -0.55 and not within(tree, v.co):
-                v.co = hit + normal * clear
-                break
-    for _ in range(8):
-        for v in bm.verts:
-            found = buried(trees, v.co)
-            if found:
-                v.co = found[1] + found[2] * clear
-        for f in bm.faces:
-            corners_ = [v.co for v in f.verts]
-            a, b, c = corners_[:3]
-            for u, v_, w in ((1 / 3, 1 / 3, 1 / 3), (0.5, 0.5, 0), (0, 0.5, 0.5), (0.5, 0, 0.5)):
-                found = buried(trees, a * u + b * v_ + c * w)
-                if found and found[0] > 0.0012:
-                    for v in f.verts:
-                        v.co += found[2] * (found[0] - 0.001)
-                    break
-    return bm
-
-
-def left_hand(part, body):
-    """Under the forend: the palm cupping it, four fingers up the far side, the thumb up the near one."""
-    made = hand(body, 'L', WRIST_L, PATHS_L, RADII_L, {k: AXIS for k in FINGERS}, HAND_TRIANGLES)
-    settle(made, solids(part, (WOOD, 'pump'), (STEEL, 'gun'), (DARK, 'gun')))
-    part.add(made, LEATHER, 'hand', worth=1.5)
-    cuff(part, made, 'L', 'hand')
-    arm(part, 'L')
-
-
-def right_hand(part, body):
-    """Round the wrist of the stock: the palm on its right, three fingers under it, one on the trigger."""
-    made = hand(body, 'R', WRIST_R, PATHS_R, RADII_R, AXES_R, HAND_TRIANGLES)
-    settle(made, solids(part, (WOOD, 'gun'), (TAPE, 'gun'), (STEEL, 'gun'), (DARK, 'gun')))
-    part.add(made, LEATHER, 'gun', worth=1.5)
-    cuff(part, made, 'R', 'gun')
-    arm(part, 'R')
+    names = ['hand' + side] + [f'{name}{side}{j}' for name in hand_rig.FINGERS for j in (1, 2, 3)]
+    weights = [[(names[k], float(row[k])) for k in np.nonzero(row)[0]] for row in made['weight']]
+    part.pieces.append((bm, LEATHER, 'hand' + side, 1.5, weights))
+    cuff(part, bm, side)
+    arm(part, side)
 
 
 # The end of the knit cuff: how far up the forearm from the wrist, how wide, and of
@@ -454,16 +348,18 @@ def rim(bm):
     return out
 
 
-def cuff(part, glove, side, bone):
+def cuff(part, glove, side):
     """
     The knit cuff: one surface from the glove's open edge, corner for corner, to a
     ring up the forearm, so that no bend of the wrist can part the two.
     """
-    wrist = Vector(WRIST_L if side == 'L' else WRIST_R)
-    along = Vector(ARMS['wrist']['left' if side == 'L' else 'right']['along']).normalized()
+    wrist = Vector(HAND_AT[side])
+    along = Vector(hand_rig.rig()['left' if side == 'L' else 'right']['forearm']).normalized()
     u = along.orthogonal().normalized()
     v = along.cross(u)
+    glove.verts.index_update()
     edge = rim(glove)
+    _, _, hand_bone, _, theirs = part.pieces[-1]
 
     def angle(p):
         return math.atan2((p - wrist).dot(v), (p - wrist).dot(u))
@@ -477,22 +373,15 @@ def cuff(part, glove, side, bone):
         gone.append(gone[-1] + step * way)
 
     bm = bmesh.new()
-    loose = {name: bm.verts.layers.float.new(name) for name in ('curl', 'tips', 'thumb')}
-    far = bm.verts.layers.float.new('far')
-    made = []
+    made, weights = [], []
     for p in edge:
-        q = bm.verts.new(p.co)
-        for name, layer in loose.items():
-            theirs = glove.verts.layers.float.get(name)
-            if theirs is not None:
-                q[layer] = p[theirs]
-        made.append(q)
+        made.append(bm.verts.new(p.co))
+        weights.append(theirs[p.index])
     end = []
     for i in range(CUFF_CORNERS):
         a = turns[0] + way * 2 * math.pi * i / CUFF_CORNERS
-        q = bm.verts.new(wrist + along * CUFF_END + (u * math.cos(a) + v * math.sin(a)) * CUFF_RADIUS)
-        q[far] = NAMES.index('cuff' + side)
-        end.append(q)
+        end.append(bm.verts.new(wrist + along * CUFF_END + (u * math.cos(a) + v * math.sin(a)) * CUFF_RADIUS))
+        weights.append([('cuff' + side, 1.0)])
     # Zip the two round, taking whichever side is behind. The glove's own faces run
     # along its edge one way, so these run along it the other.
     n, m = len(edge), CUFF_CORNERS
@@ -506,7 +395,7 @@ def cuff(part, glove, side, bone):
             j += 1
     # Not by part.add: these must face as the glove does, not as a guess has it.
     bm.normal_update()
-    part.pieces.append((bm, CUFF, bone, 1.3, None))
+    part.pieces.append((bm, CUFF, hand_bone, 1.3, weights))
 
 
 def arm(part, side):
@@ -547,35 +436,27 @@ def shell(part, bone, at):
 
 def joined(part):
     """All the pieces as one mesh, with what each corner is and hangs on."""
+    names = list(BONES)
     bm = bmesh.new()
     material = bm.faces.layers.int.new('material')
-    bone = bm.faces.layers.int.new('bone')
     worth = bm.faces.layers.float.new('worth')
-    loose = [bm.verts.layers.float.new(name) for name in ('curl', 'tips', 'thumb')]
     seam = bm.verts.layers.float.new('seam')
     crease = bm.verts.layers.float.new('crease')
-    # The bone a corner goes with instead of its face's, if any.
-    far = bm.verts.layers.float.new('far')
-    for piece, what, on, value, _ in part.pieces:
+    joint = [bm.verts.layers.int.new(f'j{k}') for k in range(4)]
+    share = [bm.verts.layers.float.new(f'w{k}') for k in range(4)]
+    for piece, what, on, value, weights in part.pieces:
         to = {}
         marks = [piece.verts.layers.float.get(name) for name in ('seam', 'crease')]
-        for v in piece.verts:
+        for n, v in enumerate(piece.verts):
             to[v] = bm.verts.new(v.co)
-            other = piece.verts.layers.float.get('far')
-            if other is not None:
-                to[v][far] = v[other]
-            # Only the left hand has fingers that move.
-            if on in ('hand', 'gun'):
-                for name, mine in zip(('curl', 'tips', 'thumb'), loose):
-                    theirs = piece.verts.layers.float.get(name)
-                    if theirs is not None:
-                        to[v][mine] = v[theirs]
+            for k, (bone, much) in enumerate(weights[n] if weights else [(on, 1.0)]):
+                to[v][joint[k]], to[v][share[k]] = names.index(bone), much
             for mine, theirs in zip((seam, crease), marks):
                 if theirs is not None:
                     to[v][mine] = v[theirs]
         for f in piece.faces:
             made = bm.faces.new([to[v] for v in f.verts])
-            made[material], made[bone], made[worth] = what, NAMES.index(on), value
+            made[material], made[worth] = what, value
     bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.normal_update()
     mesh = bpy.data.meshes.new('weapon')
@@ -616,28 +497,13 @@ def corners(thing):
     uv = np.array([d.uv for d in mesh.uv_layers[0].data]).reshape(-1, 3, 2)
     flat = np.array([p.normal for p in mesh.polygons])
     what = np.array([d.value for d in mesh.attributes['material'].data])
-    bone = np.array([d.value for d in mesh.attributes['bone'].data])
-    # Which bones each corner of each face hangs on, and how much on each: its
-    # face's own, but for what of a hand goes with its fingers.
-    loose = np.array([[d.value for d in mesh.attributes[name].data] for name in ('curl', 'tips', 'thumb')]).T.clip(0, 1)
-    loose /= np.maximum(1, loose.sum(1))[:, None]
-    shares = np.zeros((len(points), 4))
-    shares[:, 1:] = loose
-    shares[:, 0] = 1 - loose.sum(1)
-    shares = np.round(shares * 255).astype(int)
-    shares[:, 0] = 255 - shares[:, 1:].sum(1)
-    fingers = [NAMES.index(name) for name in ('curl', 'tips', 'thumb')]
-    far = np.array([d.value for d in mesh.attributes['far'].data]).astype(int)
-    joints = np.zeros((len(faces), 3, 4), int)
-    weights = np.zeros((len(faces), 3, 4), int)
-    for f, face in enumerate(faces):
-        for c, i in enumerate(face):
-            joints[f, c] = [bone[f], *fingers]
-            weights[f, c] = shares[i] if bone[f] == NAMES.index('hand') else (255, 0, 0, 0)
-            if far[i]:
-                joints[f, c], weights[f, c] = (far[i], 0, 0, 0), (255, 0, 0, 0)
-    joints[weights == 0] = 0
-    bones = np.concatenate([joints, weights], 2)
+    joint = np.array([[d.value for d in mesh.attributes[f'j{k}'].data] for k in range(4)]).T
+    share = np.array([[d.value for d in mesh.attributes[f'w{k}'].data] for k in range(4)]).T
+    bytes_ = np.round(share / share.sum(1)[:, None] * 255).astype(int)
+    biggest = bytes_.argmax(1)
+    bytes_[np.arange(len(bytes_)), biggest] += 255 - bytes_.sum(1)
+    joint[bytes_ == 0] = 0
+    bones = np.concatenate([joint, bytes_], 1)[faces]
     # Round where the surface bends gently, sharp where it turns a corner.
     touching = [[] for _ in points]
     for f, face in enumerate(faces):
@@ -950,6 +816,7 @@ def write(thing, pictures):
     at['JOINTS_0'] = add(joints, 'VEC4', 34962)
     at['WEIGHTS_0'] = add(weights, 'VEC4', 34962, True)
     indices = add(np.array(index, np.uint16), 'SCALAR', 34963)
+    NAMES = list(BONES)
     inverse = np.tile(np.eye(4, dtype='f4'), (len(NAMES), 1, 1))
     for i, name in enumerate(NAMES):
         inverse[i, 3, :3] = [-v for v in BONES[name][1]]
@@ -998,8 +865,9 @@ def main():
     gun(part)
     forend(part)
     body = Body(sys.argv[1])
-    left_hand(part, body)
-    right_hand(part, body)
+    hand_bones(body)
+    gloved(part, body, 'L')
+    gloved(part, body, 'R')
     shell(part, 'shell', BONES['shell'][1])
     shell(part, 'spent', BONES['spent'][1])
     thing = joined(part)

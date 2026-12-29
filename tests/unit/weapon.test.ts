@@ -1,7 +1,8 @@
-import { Quaternion, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import data from '../../src/data/weapon.json' with { type: 'json' };
 import { type Frame, type Moment, arm, createMotion, playing, shoulder, strain } from '../../src/world/weapon-motion.ts';
+import { FINGERS, POSES, gripOf } from '../../src/world/hands.ts';
 import { chances, flashAt, lightAt } from '../../src/world/weapon-shot.ts';
 import type { Walker } from '../../src/world/walker.ts';
 
@@ -131,8 +132,7 @@ test('held for a moment, the gun stops dead and then goes on as if it had not', 
   expect(held.advance(0.1, still).gun.distanceTo(plain.advance(0.1, still).gun)).toBeLessThan(1e-9);
 });
 
-const vector = (v: number[]) => new Vector3(v[0], v[1], v[2]);
-const grip = vector(data.arms.wristLeft);
+const grip = gripOf('left');
 
 /** Every movement, a sixtieth of a second at a time: all of ?weapon, and a shot and the pump called for. */
 function everything(): Frame[][] {
@@ -151,7 +151,7 @@ const arms = (frame: Frame) =>
   (
     [
       ['left', frame.hand, frame.handTurn],
-      ['right', frame.rightWrist, frame.gunTurn],
+      ['right', frame.rightWrist, frame.rightTurn],
     ] as const
   ).map(([side, wrist, turned]) => ({ side, wrist, turned, ...arm(side, wrist, turned, frame.back) }));
 
@@ -160,11 +160,11 @@ test('the left hand is fixed to the fore-end whenever it holds it: the same plac
     frames.forEach((frame, i) => {
       // Loading, it has hold at the very start of the first movement and the very end of the last.
       if (loading(frame)) return;
-      const on = grip.clone().add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);
+      const on = grip.at.clone().add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);
       // A picture part way between two steps is a hair off.
       expect(frame.hand.distanceTo(on), `${frame.move} place at ${i}`).toBeLessThan(0.002);
-      expect(degrees(frame.handTurn.angleTo(frame.gunTurn)), `${frame.move} turn at ${i}`).toBeLessThan(0.1);
-      expect(degrees(frame.fingers.curl.angleTo(new Quaternion())), `${frame.move} fingers at ${i}`).toBeLessThan(0.1);
+      expect(degrees(frame.handTurn.angleTo(frame.gunTurn.clone().multiply(grip.turn))), `${frame.move} turn at ${i}`).toBeLessThan(0.1);
+      expect(frame.fingers.left, `${frame.move} fingers at ${i}`).toEqual(POSES.grip.left);
     });
   }
 });
@@ -196,7 +196,8 @@ test('nothing jumps from one picture to the next, but for the blow of a shot', (
       });
       expect(degrees(a.gunTurn.angleTo(b.gunTurn)) * 60, `turn, ${where}`).toBeLessThan(600);
       expect(degrees(a.handTurn.angleTo(b.handTurn)) * 60, `hand's turn, ${where}`).toBeLessThan(900);
-      for (const name of ['curl', 'tips', 'thumb'] as const) expect(degrees(a.fingers[name].angleTo(b.fingers[name])) * 60, `${name}, ${where}`).toBeLessThan(600);
+      for (const side of ['left', 'right'] as const)
+        for (const name of FINGERS) b.fingers[side][name].forEach((v, n) => expect(Math.abs(v - a.fingers[side][name][n]!) * 60, `${side} ${name} ${n}, ${where}`).toBeLessThan(600));
       expect(Math.abs(a.pump - b.pump) * 60).toBeLessThan(2);
     });
   }

@@ -26,6 +26,7 @@ import surfacePicture from '../assets/textures/weapon-surface.webp?url';
 import model from '../assets/models/weapon.glb?url';
 import look from '../data/look.json' with { type: 'json' };
 import data from '../data/weapon.json' with { type: 'json' };
+import { FINGERS, type Side, turns } from './hands.ts';
 import player from '../data/player.json' with { type: 'json' };
 import type { Lamps } from './lamps.ts';
 import type { Walker } from './walker.ts';
@@ -139,12 +140,15 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
     if (!found) throw new Error(`The weapon has no ${name}`);
     return found;
   };
-  const names = ['gun', 'pump', 'hand', 'thumb', 'curl', 'tips', 'shell', 'spent', 'foreL', 'upperL', 'foreR', 'upperR', 'cuffL', 'cuffR'] as const;
+  const names = ['gun', 'pump', 'handL', 'handR', 'shell', 'spent', 'foreL', 'upperL', 'foreR', 'upperR', 'cuffL', 'cuffR'] as const;
   const bones = Object.fromEntries(names.map((name) => [name, bone(name)])) as Record<(typeof names)[number], Bone>;
   // Those with no parent hang from the file's own root, which is moved with the eyes.
   const root = bones.gun.parent!;
   root.matrixAutoUpdate = false;
   const pumpRest = bones.pump.position.clone();
+  // Each hand's joints, three to a finger from its root.
+  const jointsOf = (side: Side, end: 'L' | 'R') => FINGERS.map((name) => ({ name, side, bones: [1, 2, 3].map((i) => bone(`${name}${end}${i}`)) }));
+  const fingers = [...jointsOf('left', 'L'), ...jointsOf('right', 'R')];
 
   const blast = buildShot(upClose);
   const light = new PointLight(FLASH_COLOR, 0, data.shot.reach, 1);
@@ -178,9 +182,11 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
       bones.gun.quaternion.copy(now.gunTurn);
       bones.pump.position.copy(pumpRest);
       bones.pump.position.z += now.pump;
-      bones.hand.position.copy(now.hand);
-      bones.hand.quaternion.copy(now.handTurn);
-      for (const name of ['curl', 'tips', 'thumb'] as const) bones[name].quaternion.copy(now.fingers[name]);
+      bones.handL.position.copy(now.hand);
+      bones.handL.quaternion.copy(now.handTurn);
+      bones.handR.position.copy(now.rightWrist);
+      bones.handR.quaternion.copy(now.rightTurn);
+      for (const finger of fingers) turns(finger.side, finger.name, now.fingers[finger.side][finger.name]).forEach((turned, i) => finger.bones[i]!.quaternion.copy(turned));
       for (const [part, at, turned, seen] of [
         [bones.shell, now.shell, now.shellTurn, now.shellSeen],
         [bones.spent, now.spent, now.spentTurn, now.spentSeen],
@@ -191,7 +197,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
       }
       for (const [side, wrist, turned, fore, upper, knit] of [
         ['left', now.hand, now.handTurn, bones.foreL, bones.upperL, bones.cuffL],
-        ['right', now.rightWrist, now.gunTurn, bones.foreR, bones.upperR, bones.cuffR],
+        ['right', now.rightWrist, now.rightTurn, bones.foreR, bones.upperR, bones.cuffR],
       ] as const) {
         const { elbow, top } = arm(side, wrist, turned, now.back);
         lay(fore, wrist, elbow);

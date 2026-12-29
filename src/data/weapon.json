@@ -62,7 +62,7 @@
     "seen": 0.55
   },
   "load": {
-    "about": "Loading one shell at a time. The gun is held in pose. Each shell takes seconds, more or less by up to spread. The hand starts at pouch (from the eyes, below the view), takes a shell at grab, has it at below, puts its nose to the port at enter, and by pushed has thumbed it up the tube; click is when the catch takes it. All are shares of its time. off is how the wrist first leaves the fore-end, from where it grips. leave and back are when, as shares of the first and last movement, the fingers open or close, the wrist is off or back, and the hand turns: to how it is held at rest, and from that to how it loads. under, port and seated are where the thumb's end is, from the gun, and shell where the shell lies from it. handTurn is how the hand is turned meanwhile. open is how far, in degrees, the knuckles, the fingers' outer joints and the thumb let go of the wood, thumbTurn how the thumb is held to push, and press how much further it goes. push is the spring the shell is pushed against, in newtons, and lever how far that is from where the gun is held.",
+    "about": "Loading one shell at a time. The gun is held in pose. Each shell takes seconds, more or less by up to spread. The hand starts at pouch (from the eyes, below the view), takes a shell at grab, has it at below, puts its nose to the port at enter, and by pushed has thumbed it up the tube; click is when the catch takes it. All are shares of its time. off is how the wrist first leaves the fore-end, from where it grips. leave and back are when, as shares of the first and last movement, the fingers open or close, the wrist is off or back, and the hand turns: to how it is held at rest, and from that to how it loads. under, port and seated are where the thumb's end is, from the gun, and shell where the shell lies from it. handTurn is how the hand is turned meanwhile. press is how many degrees further the thumb goes in as it pushes. push is the spring the shell is pushed against, in newtons, and lever how far that is from where the gun is held.",
     "pose": [0.035, 0.03, -0.02, 9, 17, -78],
     "startSeconds": 0.38,
     "endSeconds": 0.42,
@@ -83,8 +83,6 @@
     "shell": [0, 0.012, -0.036],
     "shellSeated": [0, -0.022, -0.222],
     "handTurn": [47, 66, -43],
-    "open": { "curl": 45, "tips": 35, "thumb": 30 },
-    "thumbTurn": [-47, -22, 0],
     "press": 8,
     "push": 40,
     "lever": 0.16,
@@ -109,22 +107,16 @@
     "lowered": [0.05, -0.27, 0.07, -38, 18, -22]
   },
   "arms": {
-    "about": "Each arm bends at an elbow between a forearm and an upper arm, this long. The shoulders are from the eyes, and the elbows are pushed towards out. gives is how much of the gun's way back each shoulder goes. The wrists are where each glove starts, from the gun, thumb where the left thumb leaves the palm and tip where it ends.",
+    "about": "Each arm bends at an elbow between a forearm and an upper arm, this long. The shoulders are from the eyes, and the elbows are pushed towards out. gives is how much of the gun's way back each shoulder goes. Where each hand holds the gun is in hands.json.",
     "fore": 0.35,
     "upper": 0.33,
-    "wristLeft": [-0.044, -0.052, -0.314],
-    "wristRight": [0.04, -0.046, 0.106],
     "wrist": {
-      "about": "How far each glove's wrist bends, in degrees: bend forward and back, aside to the sides. For each hand, along is the way its forearm runs with the wrist straight and back the way the back of the hand faces, from the gun.",
+      "about": "How far each glove's wrist bends, in degrees: bend forward and back, aside to the sides.",
       "bend": 55,
-      "aside": 26,
-      "left": { "along": [-0.47, -0.05, 0.88], "back": [-0.35, -0.94, 0] },
-      "right": { "along": [0.72, -0.45, 0.53], "back": [1, 0, 0] }
+      "aside": 34
     },
-    "thumb": [-0.0331, -0.045, -0.338],
-    "tip": [-0.029, 0.0087, -0.408],
     "left": { "shoulder": [-0.26, -0.42, -0.15], "out": [-1, -0.6, 0.2], "gives": 0.35 },
-    "right": { "shoulder": [0.4, -0.32, 0.12], "out": [1, -0.7, 0.5], "gives": 0.8 }
+    "right": { "shoulder": [0.38, -0.3, 0.16], "out": [1, 0.45, 0.4], "gives": 0.8 }
   },
   "moves": {
     "about": "How long raising, a rest and a shot with its pump last, in the order ?weapon plays them.",

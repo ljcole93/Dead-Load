@@ -1,0 +1,97 @@
+{
+  "about": "The hands on the gun, as joint angles in degrees: see art/hand_rig.py. A finger is [knuckle, middle, end, to the side at the knuckle, towards the little finger], each bending towards the palm, and 0 0 0 is straight. The thumb is [across the palm, out from it on the palm side, middle joint, end joint], the first two from where MakeHuman's thumb lies at rest. A grip is where the wrist is on the gun (at, metres) and how the whole hand is turned (turn, a quaternion), found by art/hand_fit.py, which closes each joint until the glove touches.",
+  "limits": {
+    "finger": [
+      [-10, 90],
+      [0, 105],
+      [0, 75],
+      [-15, 15]
+    ],
+    "thumb": [
+      [-30, 45],
+      [-25, 40],
+      [0, 60],
+      [0, 80]
+    ]
+  },
+  "left": {
+    "grip": {
+      "at": [-0.0789, -0.0532, -0.2991],
+      "turn": [0.52822, -0.06505, -0.84477, 0.05585],
+      "pose": {
+        "thumb": [9.4, 9.9, 7.0, 10.0],
+        "index": [19.0, 33.3, 28.7, 6.1],
+        "middle": [35.0, 51.7, 33.6, 7.0],
+        "ring": [40.0, 57.5, 38.5, 7.8],
+        "little": [38.0, 55.2, 35.0, 8.7]
+      }
+    }
+  },
+  "right": {
+    "grip": {
+      "at": [0.0863, -0.0812, 0.0401],
+      "turn": [0.62304, -0.04751, 0.77594, 0.08647],
+      "pose": {
+        "thumb": [-1.7, -25.0, 35.0, 28.8],
+        "index": [8.0, 47.1, 10.0, -15.0],
+        "middle": [38.0, 51.7, 33.6, -15.0],
+        "ring": [35.0, 48.4, 30.8, 15.0],
+        "little": [26.0, 38.5, 28.0, 12.7]
+      }
+    },
+    "pull": {
+      "thumb": [-1.7, -25.0, 35.0, 28.8],
+      "index": [14.0, 65.1, 20.0, -15.0],
+      "middle": [38.0, 51.7, 33.6, -15.0],
+      "ring": [35.0, 48.4, 30.8, 15.0],
+      "little": [26.0, 38.5, 28.0, 12.7]
+    }
+  },
+  "poses": {
+    "about": "open has let go of the wood, relaxed hangs slack, shell holds one to load, and push has the thumb behind it under the port. Each shell says where it lies in the left hand: at, from the wrist, and turn. push.hand is where the wrist then is on the gun.",
+    "open": {
+      "thumb": [-12, 0, 8, 8],
+      "index": [6, 10, 8, -6],
+      "middle": [8, 14, 8, -1],
+      "ring": [11, 17, 10, 5],
+      "little": [14, 20, 12, 10]
+    },
+    "relaxed": {
+      "thumb": [2, 4, 15, 18],
+      "index": [18, 30, 16, 0],
+      "middle": [26, 40, 22, 0],
+      "ring": [32, 46, 26, 0],
+      "little": [38, 52, 28, 1]
+    },
+    "shell": {
+      "pose": {
+        "thumb": [17.0, 40.0, 12.9, 40.9],
+        "index": [20.0, 25.0, 5.0, 0.0],
+        "middle": [70.0, 25.0, 5.0, 0.0],
+        "ring": [84.0, 30.0, 6.0, 0.0],
+        "little": [90.0, 33.8, 6.8, 0.0]
+      },
+      "shell": {
+        "at": [0.0253, -0.0521, -0.1136],
+        "turn": [0.08567, -0.03784, 0.00326, 0.9956]
+      }
+    },
+    "push": {
+      "pose": {
+        "thumb": [5.0, 0.7, 36.7, 34.1],
+        "index": [45.1, 54.1, 27.0, 0.0],
+        "middle": [51.4, 61.6, 30.8, 0.0],
+        "ring": [57.7, 69.2, 34.6, 0.0],
+        "little": [64.0, 76.8, 38.4, 0.0]
+      },
+      "shell": {
+        "at": [0.0344, -0.0519, -0.1343],
+        "turn": [-0.12275, 0.15699, 0.01967, 0.97974]
+      },
+      "hand": {
+        "at": [-0.0804, -0.1231, -0.0728],
+        "turn": [0.46911, -0.20257, 0.19306, 0.83764]
+      }
+    }
+  }
+}

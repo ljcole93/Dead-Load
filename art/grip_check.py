@@ -90,29 +90,18 @@ def model(path=weapon.MODEL):
     return at, index, names, pivot, parent
 
 
-def surface(gun):
-    """Corners of the gun, to tell the right glove from the gun it hangs on."""
-    points = [p for bone, *_, made in gun for p in made]
-    tree = KDTree(len(points))
-    for i, p in enumerate(points):
-        tree.insert(p, i)
-    tree.balance()
-    return tree
-
-
-def sampled(at, index, names, gun):
+def sampled(at, index, names):
     """Points over the gloves and sleeves: each with its group, corners and shares."""
     position = at['POSITION'].astype(float)
-    tree = surface(gun)
     main = at['JOINTS_0'][np.arange(len(position)), at['WEIGHTS_0'].argmax(1)]
     bones = [names[j] for j in main]
     groups = []
     for i, bone in enumerate(bones):
         if bone in SLEEVES:
             groups.append('left sleeve' if bone.endswith('L') else 'right sleeve')
-        elif bone in ('hand', 'thumb', 'curl', 'tips', 'cuffL'):
+        elif 'L' in bone[-2:]:
             groups.append('left glove')
-        elif bone == 'cuffR' or bone == 'gun' and tree.find(Vector(position[i]))[2] > 2e-5:
+        elif 'R' in bone[-2:]:
             groups.append('right glove')
         else:
             groups.append(None)
@@ -186,36 +175,24 @@ def depths(points, gun, pump):
     return deep, where
 
 
-def near(point, path):
-    """How far a point is from a line through others."""
-    least = 1.0
-    for a, b in zip(path, path[1:]):
-        a, b = Vector(a), Vector(b)
-        t = max(0.0, min(1.0, (point - a).dot(b - a) / (b - a).length_squared))
-        least = min(least, (point - a - (b - a) * t).length)
-    return least
-
-
 def touching(rest, at, index, names, pivot, parent, gun):
-    """With the hands at rest: how near each finger and the palm come to what they hold."""
+    """With the hands at rest: how near each finger's end and the palm come to the gun."""
     out, (r, p) = bent(rest, at, names, pivot, parent)
     local = (out - p) @ r  # into the gun's own directions
-    wood = {'left': [g for g in gun if g[4].endswith(':fore-end')], 'right': [g for g in gun if g[4].split(':')[1] in ('stock', 'guard and trigger', 'receiver')]}
+    main = at['JOINTS_0'][np.arange(len(out)), at['WEIGHTS_0'].argmax(1)]
     result = {}
-    for side, fingers in weapon.CONTACT.items():
-        group = f'{side} glove'
-        points = sampled(at, index, names, gun)
-        mine = np.array([sum(w * local[i] for i, w in zip(face, share)) for g, face, share in points if g == group])
-        for finger, path in fingers.items():
-            by = [q for q in mine if near(Vector(q), path) < 0.016]
+    for side in 'LR':
+        ends = {'palm': f'hand{side}', **{n: f'{n}{side}3' for n in ('thumb', 'index', 'middle', 'ring', 'little')}}
+        for finger, bone in ends.items():
+            on = [(face, share) for g, face, share in sampled(at, index, names) if names[main[face[0]]] == bone]
             gap = 1.0
-            for q in by:
-                for bone, tree, *_ in wood[side]:
-                    moved = Vector(q) - Vector((0, 0, rest['pump'])) if bone == 'pump' else Vector(q)
+            for face, share in on:
+                q = Vector(sum(w * local[i] for i, w in zip(face, share)))
+                for b, tree, *_ in gun:
+                    moved = q - Vector((0, 0, rest['pump'])) if b == 'pump' else q
                     gap = min(gap, tree.find_nearest(moved)[3])
             result[f'{side} {finger}'] = gap
     return result
-
 
 
 def main():
@@ -223,7 +200,7 @@ def main():
     at, index, names, pivot, parent = model(*sys.argv[2:])
     with open(sys.argv[1]) as f:
         moves = json.load(f)
-    points = sampled(at, index, names, gun)
+    points = sampled(at, index, names)
     groups = np.array([p[0] for p in points])
     faces = np.array([p[1] for p in points])
     shares = np.array([p[2] for p in points])

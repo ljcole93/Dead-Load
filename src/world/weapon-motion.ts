@@ -6,6 +6,7 @@
 // where the player aims: the head's jump is only added to what is seen.
 import { Euler, Quaternion, Vector3 } from 'three';
 import data from '../data/weapon.json' with { type: 'json' };
+import { POSES, type Pose, between, forearmOf, gripOf, held, joints } from './hands.ts';
 import { chances } from './weapon-shot.ts';
 import type { Walker } from './walker.ts';
 
@@ -57,9 +58,10 @@ export interface Frame {
   handTurn: Quaternion;
   /** How far the thumb presses, from 0 to 1. */
   thumb: number;
-  /** How the knuckles, the fingers' outer joints and the thumb are turned in the hand. */
-  fingers: Fingers;
+  /** The angle of every joint of both hands. */
+  fingers: { left: Pose; right: Pose };
   rightWrist: Vector3;
+  rightTurn: Quaternion;
   shell: Vector3;
   shellTurn: Quaternion;
   shellSeen: boolean;
@@ -86,12 +88,9 @@ const blend = (a: Frame, b: Frame, t: number): Frame => ({
   hand: mix(a.hand, b.hand, t),
   handTurn: a.handTurn.clone().slerp(b.handTurn, t),
   thumb: a.thumb + (b.thumb - a.thumb) * t,
-  fingers: {
-    curl: a.fingers.curl.clone().slerp(b.fingers.curl, t),
-    tips: a.fingers.tips.clone().slerp(b.fingers.tips, t),
-    thumb: a.fingers.thumb.clone().slerp(b.fingers.thumb, t),
-  },
+  fingers: { left: between(a.fingers.left, b.fingers.left, t), right: between(a.fingers.right, b.fingers.right, t) },
   rightWrist: mix(a.rightWrist, b.rightWrist, t),
+  rightTurn: a.rightTurn.clone().slerp(b.rightTurn, t),
   shell: a.shellSeen ? mix(a.shell, b.shell, t) : b.shell,
   shellTurn: a.shellTurn.clone().slerp(b.shellTurn, t),
   spent: a.spentSeen ? mix(a.spent, b.spent, t) : b.spent,
@@ -101,21 +100,18 @@ const blend = (a: Frame, b: Frame, t: number): Frame => ({
   back: a.back + (b.back - a.back) * t,
 });
 
-export interface Fingers {
-  curl: Quaternion;
-  tips: Quaternion;
-  thumb: Quaternion;
+/**
+ * The left hand's joints: open is how far it has let go of the wood, ready how
+ * far it is set to push a shell, and press how hard the thumb does, each from 0
+ * to 1. All nought is the grip.
+ */
+export function fingers(open: number, ready: number, press: number): Pose {
+  const pose = between(between(POSES.grip.left, POSES.open, open), POSES.push, ready);
+  const [swing, lift, mcp, ip] = pose.thumb as [number, number, number, number];
+  return held({ ...pose, thumb: [swing + load.press * press, lift, mcp, ip] });
 }
 
-/**
- * The left hand's fingers: open is how far they have let go of the wood, ready
- * how far the thumb is set to push a shell, and press how hard it does, each
- * from 0 to 1. All nought is the grip, as the hand is made.
- */
-export function fingers(open: number, ready: number, press: number): Fingers {
-  const thumb = turn(0, 0, load.open.thumb * open).slerp(turn(load.thumbTurn[0]!, load.thumbTurn[1]!, load.thumbTurn[2]!), ready);
-  return { curl: turn(0, 0, -load.open.curl * open), tips: turn(0, 0, -load.open.tips * open), thumb: thumb.premultiply(turn(load.press * press, 0, 0)) };
-}
+const [LEFT, RIGHT] = [gripOf('left'), gripOf('right')];
 
 interface Part {
   move: Move;
@@ -347,7 +343,7 @@ export function createMotion(asked = ''): Motion {
     const force = camera.shake.strength * camera.strength;
     const onGun = (p: Vector3) => p.clone().applyQuaternion(gunTurn).add(gun);
     const back_ = part.move === 'fire' ? pumped(t) : 0;
-    const grip = onGun(vector(arms.wristLeft).add(new Vector3(0, 0, back_)));
+    const grip = onGun(LEFT.at.clone().add(new Vector3(0, 0, back_)));
     let hand = grip;
     let handTurn = gunTurn.clone();
     let thumb = 0;
@@ -368,16 +364,13 @@ export function createMotion(asked = ''): Motion {
        * for how the gun is held at rest, and set how far it is turned to load.
        */
       const turnedBy = (rest: number, set: number) => gunTurn.clone().slerp(atRest, rest).multiply(new Quaternion().slerp(loads, set));
-      /** The thumb's end from the wrist, in the hand's own directions. */
-      const tip = (press: number) => {
-        const pivot = vector(arms.thumb);
-        return vector(arms.tip).sub(pivot).applyQuaternion(fingers(1, 1, press).thumb).add(pivot).sub(vector(arms.wristLeft));
-      };
+      /** The thumb's end from the wrist, as the hand holds the gun. */
+      const tip = (press: number) => joints('left', fingers(1, 1, press), 'thumb')[3]!.applyQuaternion(LEFT.turn);
       /** Where the wrist is when the thumb's end is at this place on the gun. */
       const holding = (place: Vector3, press = 0) => onGun(place.clone()).sub(tip(press).applyQuaternion(turnedHand));
       const pouch = vector(load.pouch);
       // Clear of the wood, before the hand goes anywhere.
-      const off = onGun(vector(arms.wristLeft).add(vector(load.off)));
+      const off = onGun(LEFT.at.clone().add(vector(load.off)));
       if (part.move === 'loadStart') {
         const [clear, clearBy, away, rest, restBy, set, setBy] = load.leave as [number, number, number, number, number, number, number];
         open = between(0, clear);
@@ -445,10 +438,12 @@ export function createMotion(asked = ''): Motion {
       gunTurn,
       pump: back_,
       hand,
-      handTurn,
+      // So far it was how the hand is turned from how it grips.
+      handTurn: handTurn.multiply(LEFT.turn),
       thumb,
-      fingers: fingers(open, ready, thumb),
-      rightWrist: onGun(vector(arms.wristRight)),
+      fingers: { left: fingers(open, ready, thumb), right: POSES.grip.right },
+      rightWrist: onGun(RIGHT.at.clone()),
+      rightTurn: gunTurn.clone().multiply(RIGHT.turn),
       shell,
       shellTurn,
       shellSeen,
@@ -528,8 +523,8 @@ const { bend, aside } = arms.wrist;
 
 /** How far a forearm that runs this way bends the wrist of a hand turned so, as a share of as far as it goes. */
 export function strain(side: 'left' | 'right', turned: Quaternion, forearm: Vector3): { share: number; most: number; along: Vector3 } {
-  const along = vector(arms.wrist[side].along).normalize().applyQuaternion(turned);
-  const behind = vector(arms.wrist[side].back).applyQuaternion(turned);
+  const along = forearmOf(side).applyQuaternion(turned);
+  const behind = new Vector3(0, 1, 0).applyQuaternion(turned);
   behind.addScaledVector(along, -behind.dot(along)).normalize();
   // How far it may go towards where the forearm is: more forward and back than sideways.
   const out = forearm.clone().addScaledVector(along, -forearm.dot(along)).normalize();
@@ -543,7 +538,7 @@ export function strain(side: 'left' | 'right', turned: Quaternion, forearm: Vect
  * wrist to run the forearm's way, so that the cuff never twists against the glove.
  */
 export function cuff(side: 'left' | 'right', turned: Quaternion, forearm: Vector3, into = new Quaternion()): Quaternion {
-  const straight = vector(data.arms.wrist[side].along).normalize().applyQuaternion(turned);
+  const straight = forearmOf(side).applyQuaternion(turned);
   return into.setFromUnitVectors(straight, forearm.clone().normalize()).multiply(turned);
 }
 
