@@ -137,6 +137,17 @@ export interface Readings {
   breakerClosed: boolean;
   /** Stays true, with no steam allowed, until the trip is reset. */
   turbineTripped: boolean;
+  /**
+   * How fast each motor's drive turns it, from 0, stopped, to 1, its top speed.
+   * Fans follow the air demand and pumps the feedwater demand. It is only a
+   * reading: the flows go by the controls, as they did before.
+   */
+  motorSpeed: Readonly<Record<Motor, number>>;
+  /**
+   * What each feed pump pushes out, ahead of its own check valve, in the same
+   * units as steam pressure. A stopped pump shows 0, whatever the other does.
+   */
+  dischargePressure: Readonly<Record<'feedPumpA' | 'feedPumpB', number>>;
   /** The station's supply is live, from the backup generator or the plant itself. */
   stationPowered: boolean;
   /** Runs the gauges and emergency lamps in the dark. Nothing needs it to start. */
@@ -484,6 +495,30 @@ const fireSwell = (heat: number): number => (heat - 1) * data.fireSwell;
  */
 const warmSwell = (pressure: number): number => (Math.sqrt(pressure) - 1) * data.warmSwell;
 
+/** A drive never turns a running motor slower than its least. */
+const driveSpeed = (running: boolean, demand: number): number => (running ? data.leastSpeed + (1 - data.leastSpeed) * share(demand) : 0);
+
+/** Both pumps running share the work, and the top speed is for one alone at the most feedwater. */
+function motorSpeeds(p: Plant): Readings['motorSpeed'] {
+  const each = p.feedwaterDemand / data.feedwaterMost / Math.max(1, Number(p.running.feedPumpA) + Number(p.running.feedPumpB));
+  return {
+    feedPumpA: driveSpeed(p.running.feedPumpA, each),
+    feedPumpB: driveSpeed(p.running.feedPumpB, each),
+    airFan: driveSpeed(p.running.airFan, p.airDemand),
+    exhaustFan: driveSpeed(p.running.exhaustFan, p.airDemand),
+  };
+}
+
+/**
+ * A running pump pushes a little above boiler pressure. When far less water gets
+ * away than is asked for, or next to none, it pushes harder.
+ */
+function dischargePressure(p: Plant, pump: 'feedPumpA' | 'feedPumpB'): number {
+  if (!p.running[pump]) return 0;
+  const short = Math.max(p.feedwaterDemand, data.littleFlow) - feedwaterFlow(p);
+  return p.pressure + data.dischargeOver + data.dischargeRise * share(short / data.dischargeShortfall);
+}
+
 export function readPlant(p: Plant): Readings {
   return {
     loadDemand: p.loadDemand,
@@ -515,6 +550,8 @@ export function readPlant(p: Plant): Readings {
     outOfStep: p.outOfStep,
     breakerClosed: p.breakerClosed,
     turbineTripped: p.turbineTripped,
+    motorSpeed: motorSpeeds(p),
+    dischargePressure: { feedPumpA: dischargePressure(p, 'feedPumpA'), feedPumpB: dischargePressure(p, 'feedPumpB') },
     stationPowered: stationPowered(p),
     batteryCharge: p.battery,
     gaugesLive: stationPowered(p) || p.battery > 0,

@@ -349,3 +349,20 @@ Starting numbers, to be tuned:
 - **Done when:** you can find out which of the two it was from the lamp and the
   handle, reset it there and start the motor.
 
+### Drives and discharge gauges (done)
+- Check: phone.
+- The owner asked for this: local pressure gauges to see that a pump works, and
+  the fans and pumps on variable speed drives.
+- The plant reads `motorSpeed` and `dischargePressure`. Both are worked out from
+  its state and change no flow. Their numbers are in `src/data/plant.json`.
+- The four controller cabinets are the drives: a screen, the ammeter, the Overload
+  lamp and the reset. The game draws all but the lamp as one shape for each
+  cabinet (`src/world/controllers.ts`).
+- Each feed pump's two painted dials are gone, and a live outlet gauge stands over
+  it, facing where you start it (`src/world/discharge.ts`, placed by
+  `src/data/signs.json`).
+- The panel naming what is in reach moved from the bottom of the screen to under
+  the top row, where it hides no lamp or breaker handle.
+- **Done when:** you can tell at the pump whether it is pumping, and at its drive
+  how hard.
+
