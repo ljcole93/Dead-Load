@@ -9,6 +9,7 @@ export type Alarm =
   | 'turbineTrip'
   | 'stationPowerLost'
   | 'boilerTrip'
+  | 'feedPumpTripped'
   | 'drumLevelOffNormal'
   | 'steamPressureOffNormal'
   | 'fuelNotReachingFurnace';
@@ -19,7 +20,12 @@ export type Alarm =
  */
 export const RED_ALARMS: readonly Alarm[] = ['drumLevelCritical', 'turbineTrip', 'stationPowerLost', 'boilerTrip'];
 /** Amber means find out why. */
-export const AMBER_ALARMS: readonly Alarm[] = ['drumLevelOffNormal', 'steamPressureOffNormal', 'fuelNotReachingFurnace'];
+export const AMBER_ALARMS: readonly Alarm[] = [
+  'feedPumpTripped',
+  'drumLevelOffNormal',
+  'steamPressureOffNormal',
+  'fuelNotReachingFurnace',
+];
 
 export interface LitAlarm {
   alarm: Alarm;
@@ -27,11 +33,13 @@ export interface LitAlarm {
   sounding: boolean;
   /** The problem is still there. */
   present: boolean;
+  /** How many machines have this problem, for an alarm that more than one can raise. */
+  count?: number;
 }
 
 /** Plain data, so it can be saved. */
 export interface Alarms {
-  /** Oldest first. */
+  /** Oldest first. One whose problem comes back counts as new. */
   lit: readonly LitAlarm[];
   /** The first alarm in a trip. It stays marked until the trip is reset, lit or not. */
   first: Alarm | undefined;
@@ -48,6 +56,11 @@ export function readAlarm(alarms: Alarms, alarm: Alarm): { lit: boolean; soundin
 
 export const newestAlarm = (alarms: Alarms): Alarm | undefined => alarms.lit.at(-1)?.alarm;
 
+/** Each feed pump trips by itself, and the second is news even while the first is still lit. */
+function machinesWith(alarm: Alarm, now: Readings): number | undefined {
+  return alarm === 'feedPumpTripped' ? Object.values(now.feedPumpTripped).filter(Boolean).length : undefined;
+}
+
 function isPresent(alarm: Alarm, now: Readings, before: Alarms): boolean {
   // Once on, it takes a bit more than the limit to clear it, so a reading that
   // hovers there doesn't set it off over and over.
@@ -63,6 +76,8 @@ function isPresent(alarm: Alarm, now: Readings, before: Alarms): boolean {
       return !now.stationPowered;
     case 'boilerTrip':
       return now.boilerTripped;
+    case 'feedPumpTripped':
+      return machinesWith(alarm, now)! > 0;
     case 'drumLevelOffNormal':
       return beyond(levelOffBy, data.levelOffNormalBy, data.levelClearsBy);
     case 'steamPressureOffNormal': {
@@ -78,12 +93,25 @@ function isPresent(alarm: Alarm, now: Readings, before: Alarms): boolean {
 
 /** Call once after every tick of the plant. */
 export function stepAlarms(alarms: Alarms, now: Readings): Alarms {
-  const kept = alarms.lit
-    .map((a) => ({ ...a, present: isPresent(a.alarm, now, alarms) }))
-    .filter((a) => a.present || a.sounding);
+  const kept: LitAlarm[] = [];
+  /**
+   * One that went away unacknowledged and has come back arrives again, so it
+   * can't pass for the older. So does one that another machine has now raised.
+   */
+  const again = new Set<Alarm>();
+  const counted = (alarm: Alarm): { count?: number } => {
+    const count = machinesWith(alarm, now);
+    return count === undefined ? {} : { count };
+  };
+  for (const a of alarms.lit) {
+    const present = isPresent(a.alarm, now, alarms);
+    const more = (machinesWith(a.alarm, now) ?? 0) > (a.count ?? 0);
+    if (present && (!a.present || more)) again.add(a.alarm);
+    else if (present || a.sounding) kept.push({ ...a, ...counted(a.alarm), present });
+  }
   const arrived = [...RED_ALARMS, ...AMBER_ALARMS]
-    .filter((alarm) => !kept.some((a) => a.alarm === alarm) && isPresent(alarm, now, alarms))
-    .map((alarm) => ({ alarm, sounding: true, present: true }));
+    .filter((alarm) => again.has(alarm) || (!findLit(alarms, alarm) && isPresent(alarm, now, alarms)))
+    .map((alarm) => ({ alarm, sounding: true, present: true, ...counted(alarm) }));
   const lit = [...kept, ...arrived];
   // What tripped the plant is always red, so an amber one is never the mark.
   const oldestRed = lit.find((a) => a.present && RED_ALARMS.includes(a.alarm))?.alarm;

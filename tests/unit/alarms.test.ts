@@ -48,7 +48,7 @@ test('each limit comes before the one behind it', () => {
 
 describe('each casualty raises an alarm', () => {
   const casualties: [Equipment, Alarm][] = [
-    ['feedPumpA', 'drumLevelOffNormal'],
+    ['feedPumpA', 'feedPumpTripped'],
     ['feedwaterValve', 'drumLevelOffNormal'],
     ['chuteA', 'fuelNotReachingFurnace'],
     ['airFan', 'boilerTrip'],
@@ -100,7 +100,7 @@ test('the mark stays on the first of two trips until both are reset', () => {
 test('the newest alarm is the last to come on', () => {
   expect(newestAlarm(NO_ALARMS)).toBeUndefined();
   const falling = run(breakDown(automatic(0.6), 'feedPumpA'), 70);
-  expect(names(falling.alarms)).toEqual(['drumLevelOffNormal', 'drumLevelCritical']);
+  expect(names(falling.alarms)).toEqual(['feedPumpTripped', 'drumLevelOffNormal', 'drumLevelCritical']);
   expect(newestAlarm(falling.alarms)).toBe('drumLevelCritical');
 });
 
@@ -110,4 +110,16 @@ test('the gauges go dead only when the station is dark and its batteries are fla
   const flat = run(dark, data.batterySeconds + 1).plant;
   expect(readPlant(flat)).toMatchObject({ batteryCharge: 0, gaugesLive: false });
   expect(readPlant({ ...flat, running: { ...flat.running, backupGenerator: true } }).gaugesLive).toBe(true);
+});
+
+test('an alarm that went away unacknowledged and comes back is the newest, not the oldest', () => {
+  // A trip that is put right, with nobody pressing Acknowledge.
+  const tripped = run(tripBoiler(automatic(0.6)), 1);
+  const relit = run(automatic(0.6), 1, tripped.alarms);
+  expect(names(relit.alarms)).toContain('boilerTrip');
+  // Then a feed pump, which shows in the drum before it trips the boiler.
+  const second = run(breakDown(relit.plant, 'feedPumpA'), 120, relit.alarms);
+  expect(second.plant.boilerTripped).toBe(true);
+  expect(second.alarms.first).toBe('drumLevelCritical');
+  expect(names(second.alarms).indexOf('boilerTrip')).toBeGreaterThan(names(second.alarms).indexOf('drumLevelCritical'));
 });

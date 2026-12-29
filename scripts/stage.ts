@@ -139,6 +139,8 @@ export interface Options {
   ready?: boolean;
   /** Files the page can't have, as a pattern of addresses. What the page says about them is not held against it. */
   block?: string;
+  /** Random breakdowns are off unless asked for, so that each part finds the plant as it left it. */
+  breakdowns?: boolean;
 }
 
 export interface Theatre {
@@ -158,7 +160,7 @@ export async function openTheatre(): Promise<Theatre> {
   const errors: string[] = [];
   return {
     errors,
-    async open(query, { width = FULL.width, height = FULL.height, step = 1 / 15, ready = true, block } = {}) {
+    async open(query, { width = FULL.width, height = FULL.height, step = 1 / 15, ready = true, block, breakdowns = false } = {}) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: FINE, hasTouch: true, isMobile: true });
       page.on('pageerror', (e) => errors.push(`${query} ${e.message}`));
       page.on('console', (m) => {
@@ -171,7 +173,7 @@ export async function openTheatre(): Promise<Theatre> {
       const snap = async (name: string): Promise<void> => void (await page.screenshot({ path: `shots/${name}.png` }));
       if (block) await page.route(block, (route) => route.abort());
       await page.addInitScript(addClock, [step, COARSE, DRAWN] as [number, number, number]);
-      await page.goto(url + query);
+      await page.goto(url + query + (breakdowns ? '' : `${query ? '&' : '?'}calm`));
       await page.waitForFunction('window.deadLoad', undefined, { timeout: 30000 });
       if (ready) {
         await page.waitForFunction(() => (window as unknown as Game).deadLoad().station !== 'loading' && document.getElementById('loading')!.hidden, undefined, { timeout: 90000 });

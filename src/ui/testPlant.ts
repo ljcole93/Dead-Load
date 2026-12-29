@@ -38,6 +38,16 @@ const BUTTONS: [string, (p: Plant) => Plant][] = [
   ['Black out', blackOut],
 ];
 
-export function createTestPlant(root: HTMLElement, act: (action: (p: Plant) => Plant) => void): void {
+/**
+ * Adds the menu's buttons, and its switch for random breakdowns. Gives back
+ * whether that is on. The buttons that break something work either way.
+ */
+export function createTestPlant(root: HTMLElement, act: (action: (p: Plant) => Plant) => void, breakdowns: boolean): () => boolean {
   for (const [label, action] of BUTTONS) onPress(make(root, 'button', 'press', label), () => act(action));
+  const row = make(root, 'label', 'breakdowns');
+  const box = make(row, 'input', '');
+  box.type = 'checkbox';
+  box.checked = breakdowns;
+  row.append('Random breakdowns');
+  return () => box.checked;
 }
