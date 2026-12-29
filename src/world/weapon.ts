@@ -32,15 +32,25 @@ import type { Walker } from './walker.ts';
 import { type Motion, elbow, playing, shoulder } from './weapon-motion.ts';
 import { buildShot, lightAt } from './weapon-shot.ts';
 
+/** Radians of turn, and metres to the right, up and back. */
+export interface Jolt {
+  pitch: number;
+  yaw: number;
+  roll: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
 export interface Weapon {
   meshes: Mesh[];
   /** The light a shot throws on whatever is near. It is dark between shots. */
   light: Object3D;
   /**
-   * Returns how far the head is jolted from where the player looks, in radians.
-   * Only the view takes it: the aim never does.
+   * Returns how far the head is jolted from where the player looks and stands.
+   * Only the view takes it: the aim and the walker never do.
    */
-  update(walker: Walker, seconds: number): { pitch: number; yaw: number; roll: number };
+  update(walker: Walker, seconds: number): Jolt;
   /** Fires, works the pump, keeps still for a moment, and tells of moments: see Motion. */
   fire: Motion['fire'];
   pump: Motion['pump'];
@@ -145,6 +155,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
 
   const motion = playing(asked);
   const eyes = new Bone();
+  const [stood, off] = [new Vector3(), new Vector3()];
   eyes.rotation.order = 'YXZ';
   /** The last shot drawn, how long ago it was when first drawn, and how long it has been drawn for. */
   let drawn = 0;
@@ -189,8 +200,10 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
         lay(fore, wrist, bend);
         lay(upper, bend, top);
       }
-      eyes.position.set(walker.x, walker.y + player.eyeHeight, walker.z);
+      stood.set(walker.x, walker.y + player.eyeHeight, walker.z);
+      eyes.position.copy(stood);
       eyes.rotation.set(walker.pitch + now.camera.x, walker.yaw + now.camera.y, now.camera.z);
+      eyes.position.add(off.copy(now.shake).applyQuaternion(eyes.quaternion));
       eyes.updateMatrix();
       mesh.matrixWorld.copy(eyes.matrix);
       root.matrix.copy(eyes.matrix);
@@ -203,7 +216,8 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
       if (now.shot !== drawn) [drawn, late] = [now.shot, asked.includes(':') ? 0 : now.age];
       const age = now.shot > 0 ? now.age - late : undefined;
       const bright = age === undefined ? 0 : lightAt(age);
-      live.value = lamps.probe(eyes.position, around);
+      // From where the player stands, so that a shake changes no light.
+      live.value = lamps.probe(stood, around);
       const place = around.reduce((sum, c) => sum + c.r + c.g + c.b, 0) / 18 + live.value * lamps.power.value;
       /** 0 in a lit room and 1 in the dark, where a flash is far more than the eye has. */
       const dark = Math.min(1, Math.max(0, 1 - place / data.shot.litPlace));
@@ -219,7 +233,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
       // Its shine comes from the place too, so there is none in the dark.
       paint.envMapIntensity = look.reflections * Math.min(1.5, place * 1.4);
       blast.update(age, now.shot, muzzle, along, place, dark, eyes.matrix);
-      return { pitch: now.camera.x, yaw: now.camera.y, roll: now.camera.z };
+      return { pitch: now.camera.x, yaw: now.camera.y, roll: now.camera.z, x: now.shake.x, y: now.shake.y, z: now.shake.z };
     },
   };
 }

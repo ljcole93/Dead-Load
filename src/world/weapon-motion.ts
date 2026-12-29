@@ -64,8 +64,10 @@ export interface Frame {
   spent: Vector3;
   spentTurn: Quaternion;
   spentSeen: boolean;
-  /** What the head's jump adds to the view: pitch, yaw and roll in radians. */
+  /** What the head's jump and shake add to the view: pitch, yaw and roll in radians. */
   camera: Vector3;
+  /** How far the shake puts the eyes from where they are, in metres: right, up and back. */
+  shake: Vector3;
   /** The shoulders' way back with the gun. */
   back: number;
   /** Which shot was fired last, from 1, and how long ago. Nought if none yet. */
@@ -88,6 +90,7 @@ const blend = (a: Frame, b: Frame, t: number): Frame => ({
   spent: a.spentSeen ? mix(a.spent, b.spent, t) : b.spent,
   spentTurn: a.spentSeen ? a.spentTurn.clone().slerp(b.spentTurn, t) : b.spentTurn,
   camera: mix(a.camera, b.camera, t),
+  shake: mix(a.shake, b.shake, t),
   back: a.back + (b.back - a.back) * t,
 });
 
@@ -303,8 +306,22 @@ export function createMotion(asked = ''): Motion {
     }
   }
 
+  /** This shot's shakes: how far each of the six is off now, from -1 to 1. */
+  const shakes = (): number[] => {
+    const { seconds, lead, rate } = camera.shake;
+    if (shot === 0 || age >= seconds) return [0, 0, 0, 0, 0, 0];
+    const dying = (1 - age / seconds) ** 2;
+    const next = chances(shot + 130);
+    return Array.from({ length: 6 }, () => {
+      const [way, size, quick] = [next() < 0.5 ? -1 : 1, 0.6 + next() * 0.4, 0.75 + next() * 0.5];
+      return way * size * dying * Math.cos(Math.PI * 2 * rate * quick * Math.max(0, age - lead));
+    });
+  };
+
   function frame(part: Part, t: number): Frame {
     const { at: gun, turned: gunTurn } = gunPose();
+    const shaken = shakes();
+    const force = camera.shake.strength * camera.strength;
     const onGun = (p: Vector3) => p.clone().applyQuaternion(gunTurn).add(gun);
     const back_ = part.move === 'fire' ? pumped(t) : 0;
     const grip = onGun(vector(arms.wristLeft).add(new Vector3(0, 0, back_)));
@@ -393,7 +410,8 @@ export function createMotion(asked = ''): Motion {
       spent: flying ? spent!.from.clone().addScaledVector(spent!.speed, flown).add(new Vector3(0, (-eject.gravity / 2) * flown * flown, 0)) : new Vector3(),
       spentTurn: flying ? spent!.turn.clone().multiply(new Quaternion().setFromAxisAngle(spent!.spin.clone().normalize(), spent!.spin.length() * flown)) : new Quaternion(),
       spentSeen: flying,
-      camera: new Vector3(headUp.at, headAside.at, headRoll.at),
+      camera: new Vector3(headUp.at, headAside.at, headRoll.at).add(vector(camera.shake.angle.map((most, i) => most * shaken[i]! * force * RADIANS))),
+      shake: vector(camera.shake.place.map((most, i) => most * shaken[i + 3]! * force)),
       back: back.at,
       shot,
       age,

@@ -32,6 +32,7 @@ test('a shot kicks the same at 30 and at 120 pictures a second', () => {
     expect(frame.gun.distanceTo(same.gun), `gun at ${i}`).toBeLessThan(1e-6);
     expect(frame.gunTurn.angleTo(same.gunTurn), `muzzle at ${i}`).toBeLessThan(1e-4);
     expect(frame.camera.distanceTo(same.camera), `head at ${i}`).toBeLessThan(1e-6);
+    expect(frame.shake.distanceTo(same.shake), `shake at ${i}`).toBeLessThan(1e-6);
     expect(frame.pump, `pump at ${i}`).toBeCloseTo(same.pump, 6);
   });
 });
@@ -59,9 +60,23 @@ test("the head's jolt is over in a quarter of a second, and no shot moves the ai
   motion.fire();
   const frames = Array.from({ length: 90 }, () => motion.advance(1 / 60, walker));
   expect(degrees(frames[0]!.camera.x)).toBeGreaterThan(1.5);
-  expect(Math.abs(degrees(frames[15]!.camera.x))).toBeLessThan(0.2);
+  expect(Math.abs(degrees(frames[15]!.camera.x))).toBeLessThan(0.25);
   expect(Math.abs(degrees(frames.at(-1)!.camera.x))).toBeLessThan(0.02);
   expect(walker).toEqual({ x: 1, y: 0, z: 2, yaw: 0.4, pitch: -0.1 });
+});
+
+test('a shot shakes the view hardest in its first picture, and leaves it exactly where it was', () => {
+  for (const rate of [30, 60]) {
+    const frames = shotAt(rate);
+    const far = frames.map((f) => f.shake.length());
+    expect(far[0]).toBeGreaterThan(0.008);
+    expect(far[0]).toBe(Math.max(...far));
+    for (const frame of frames.slice(Math.ceil(data.camera.shake.seconds * rate) + 1)) expect(frame.shake.length()).toBe(0);
+    expect(Math.abs(frames.at(-1)!.camera.x) + Math.abs(frames.at(-1)!.camera.z)).toBeLessThan(1e-4);
+  }
+  const peak = Math.max(...shotAt(240).map((f) => degrees(f.camera.x)));
+  expect(peak).toBeGreaterThan(3);
+  expect(peak).toBeLessThan(4.2);
 });
 
 test('no two shots are quite the same, and the same shot is every time', () => {
@@ -76,6 +91,7 @@ test('no two shots are quite the same, and the same shot is every time', () => {
   const [a, b] = two();
   expect(a!.gunTurn.angleTo(b!.gunTurn)).toBeGreaterThan(0.002);
   expect(two()[1]!.gunTurn.toArray()).toEqual(b!.gunTurn.toArray());
+  expect(a!.shake.distanceTo(b!.shake)).toBeGreaterThan(0.0005);
 });
 
 test('the pump can be worked from outside with no shot', () => {
@@ -143,9 +159,9 @@ test('nothing jumps from one picture to the next, but for the blow of a shot', (
   const frames = film('', 9);
   frames.slice(1).forEach((b, i) => {
     const a = frames[i]!;
-    const blow = a.shot !== b.shot;
     // Metres a second. A hand going for a shell is quick.
-    const most = blow ? 8 : 5;
+    // The second picture of a shot is still the blow.
+    const most = b.move === 'fire' && b.age < 0.05 ? 9 : 5;
     for (const name of ['gun', 'hand', 'rightWrist'] as const) expect(a[name].distanceTo(b[name]) * 60, `${b.move} ${name} at ${i}`).toBeLessThan(most);
     expect(degrees(a.gunTurn.angleTo(b.gunTurn)) * 60, `${b.move} turn at ${i}`).toBeLessThan(600);
     expect(Math.abs(a.pump - b.pump) * 60).toBeLessThan(2);

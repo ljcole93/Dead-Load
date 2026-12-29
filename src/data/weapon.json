@@ -10,14 +10,14 @@
   },
   "recoil": {
     "about": "Tuned for weight and a hit that is felt, as in heavy third and first person shooters, over what a real gun would do. A shot gives the gun a blow of impulse newton seconds, straight back (a real 12 gauge load of buckshot gives a 3.4 kg gun about 15). snap is how far it is already gone in the first picture: metres back and degrees muzzle up. The gun, with what of the arms goes with it, weighs mass and sits on the shoulder's spring. The shoulder's push comes rise metres under the bore, so it also turns the muzzle up about pivot, the butt, against the spring of the hands and arms. Coming back, both are damped by return, which is what makes the recovery slow and heavy. side is how far off the middle the push can come, which twists the gun. spread is how much one shot differs from another, as a share.",
-    "impulse": 17,
-    "snap": { "back": 0.042, "rise": 3.2 },
+    "impulse": 19,
+    "snap": { "back": 0.07, "rise": 4.5 },
     "mass": 4.4,
-    "shoulder": { "stiffness": 21, "damping": 0.55, "return": 1.05 },
+    "shoulder": { "stiffness": 24, "damping": 0.5, "return": 1.35 },
     "pivot": [0, -0.07, 0.34],
     "rise": 0.14,
     "inertia": 0.62,
-    "muzzle": { "stiffness": 12.5, "damping": 0.45, "return": 0.8 },
+    "muzzle": { "stiffness": 12.5, "damping": 0.45, "return": 1.05 },
     "side": 0.035,
     "twistInertia": 0.3,
     "twist": { "stiffness": 17, "damping": 0.5 },
@@ -26,12 +26,21 @@
   "camera": {
     "about": "The head's jolt with a shot and with the pump's hard stops, only ever seen: aiming never changes. It is sharp and gone in a fifth of a second. strength 1 is as made and 0 none, for the whole of it. snap is degrees it has already jumped in the first picture, kick is radians a second for each newton second the shoulder takes, roll the same to the side, and stops degrees a second at the back and front of the pump.",
     "strength": 1,
-    "snap": 2.1,
-    "kick": 0.072,
+    "snap": 3.1,
+    "kick": 0.09,
     "roll": 0.025,
-    "stops": [20, -24],
+    "stops": [28, -52],
     "stiffness": 27,
-    "damping": 0.68
+    "damping": 0.68,
+    "shake": {
+      "about": "A few quick shakes on top of the jolt, different each shot, for the feel of a blow. strength is the one number to turn: 1 as made, 0 none. They die away over seconds, at about rate of them a second. The first lead seconds stay at the full, so that the first picture has it at 30 or 60 a second. angle is degrees of pitch, yaw and roll, and place metres right, up and back.",
+      "strength": 1,
+      "seconds": 0.26,
+      "lead": 0.03,
+      "rate": 20,
+      "angle": [0.5, 0.6, 1.1],
+      "place": [0.009, 0.007, 0.012]
+    }
   },
   "pump": {
     "about": "The left arm works it, hard. After a shot it starts at from, is pulled back for back seconds into its stop, waits, and is slammed forward for forward seconds. travel is how far the fore-end goes. tugs are what the pull's start, back stop and forward stop give the gun, in metres a second back and radians a second muzzle up. pose is how the gun is turned meanwhile, to let the port be seen.",
@@ -40,7 +49,7 @@
     "wait": 0.045,
     "forward": 0.095,
     "travel": 0.105,
-    "tugs": { "pull": [0.3, 0.2], "back": [1.05, 0.85], "shut": [-1.35, -1.0] },
+    "tugs": { "pull": [0.3, 0.2], "back": [1.05, 0.85], "shut": [-1.7, -1.35] },
     "pose": [-0.02, 0.012, 0.02, -7, 21, -30]
   },
   "eject": {
@@ -101,7 +110,7 @@
     "leftWristBend": { "about": "The glove's wrist: along is the way its forearm runs with the wrist straight and back the way the back of the hand faces, from the gun. bend and aside are how far it goes, in degrees.", "along": [-0.31, -0.22, 0.92], "back": [-0.8, -0.6, 0], "bend": 55, "aside": 26 },
     "thumb": [-0.046, -0.05, -0.345],
     "tip": [-0.028, 0.007, -0.43],
-    "left": { "shoulder": [-0.13, -0.29, -0.13], "out": [-0.35, -1, 0.1], "gives": 0.35 },
+    "left": { "shoulder": [-0.13, -0.29, -0.18], "out": [-0.2, -1, 0.3], "gives": 0.35 },
     "right": { "shoulder": [0.23, -0.25, 0.07], "out": [0.6, -1, 0.1], "gives": 0.8 }
   },
   "moves": {

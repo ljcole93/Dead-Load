@@ -27,6 +27,7 @@ import { createSigns } from './show-signs.ts';
 import { createSteam } from './steam.ts';
 import type { Readings } from '../sim/plant.ts';
 import type { Walker } from './walker.ts';
+import type { Jolt } from './weapon.ts';
 import { buildYards } from './yards.ts';
 import { buildZombies } from './zombies.ts';
 
@@ -39,7 +40,7 @@ export interface StationScene {
    * stirred is true while something that casts a shadow, such as a door, is
    * moving. Returns how far a shot jolts the view, if the gun is out.
    */
-  update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): { pitch: number; yaw: number; roll: number } | undefined;
+  update(walker: Walker, seconds: number, doors: readonly Door[], stirred: boolean): Jolt | undefined;
   /** Turns the wheels of the hand valve and the steam isolation valve to these angles. */
   turnWheels(feedwater: number, isolation: number): void;
   /** Turns the boiler drain's wheel to this angle. */
