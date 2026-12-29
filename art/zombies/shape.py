@@ -107,15 +107,16 @@ def skeleton(points):
     return {n: joint(j) for n, (_, j, _) in BONES.items()}, weight, rows, fingers
 
 
-# How far each finger is bent, from the thumb on. They stay that way.
-CURL = {'L': {1: 0.22, 2: 0.40, 3: 0.50, 4: 0.56, 5: 0.40}, 'R': {1: 0.30, 2: 0.52, 3: 0.38, 4: 0.60, 5: 0.68}}
+# How far each finger is bent towards the palm, from the thumb on: slack and
+# uneven, the little finger most. They stay that way.
+CURL = {'L': {1: 0.20, 2: 0.24, 3: 0.36, 4: 0.48, 5: 0.62}, 'R': {1: 0.26, 2: 0.34, 3: 0.32, 4: 0.54, 5: 0.68}}
 
 
 def curl(points, rows, fingers):
     total = np.zeros(len(points))
     moved = np.zeros_like(points)
     for s in 'LR':
-        side = 1 if s == 'L' else -1
+        side = -1 if s == 'L' else 1
         # The palm's sideways line, about which fingers close.
         across = fingers[f'finger2-1.{s}'][0] - fingers[f'finger5-1.{s}'][0]
         for finger in range(1, 6):
@@ -127,7 +128,9 @@ def curl(points, rows, fingers):
                     continue
                 head, tail, _ = fingers[b]
                 axis = across if finger > 1 else np.cross(tail - head, across)
-                angle = side * CURL[s][finger] * (1 if finger > 1 else 0.6) * (0.7 if part == 1 else 1)
+                # The thumb's line is crossed from the finger's own, so it is already
+                # mirrored from one hand to the other.
+                angle = CURL[s][finger] * (side if finger > 1 else -0.6) * (0.7 if part == 1 else 1)
                 # On from where the part before it ended up.
                 pivot = turn @ head + at
                 turn = rotation(turn @ axis, angle) @ turn
