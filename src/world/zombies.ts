@@ -270,6 +270,7 @@ function paint(lamps: Lamps, around: DataTexture, surroundings: Texture | undefi
 /** What one of them is doing with its body. */
 interface Acting {
   body: Object3D;
+  hips: Object3D;
   mixer: AnimationMixer;
   actions: Map<string, AnimationAction>;
   doing: Doing | undefined;
@@ -323,7 +324,7 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
     own.removeFromParent();
     const mixer = new AnimationMixer(body);
     const actions = new Map(model.animations.map((clip) => [clip.name, mixer.clipAction(clip)]));
-    acting.push({ body, mixer, actions, doing: undefined, movement: '', speed: 0, was: { x: 0, y: 0, z: 0 }, yaw: 0 });
+    acting.push({ body, hips: body.getObjectByName('hips')!, mixer, actions, doing: undefined, movement: '', speed: 0, was: { x: 0, y: 0, z: 0 }, yaw: 0 });
   }
   const skeleton = new Skeleton(bones, inverses);
 
@@ -382,6 +383,8 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
     at.needsUpdate = true;
     soot.setDrawRange(0, places.length * SHADOW_SIDES * 3);
   }
+
+  const hipsAt = new Vector3();
 
   /** The movement for what it is doing, blended into from the one before. */
   function change(one: Acting, doing: Doing, movement: string, slot: number): void {
@@ -520,7 +523,6 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
 
       spots.length = 0;
       for (const i of cast) spots.push({ x: dead[i]!.x, y: dead[i]!.y + 1, z: dead[i]!.z });
-      darken(drawn.map((d) => dead[d.slot]!));
       under.visible = drawn.length > 0;
 
       // Only the bones and the light of those that are seen, or cast a shadow, are worked out.
@@ -536,6 +538,15 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
         lit[(slot * LIGHT_TEXELS + 6) * 4] = live;
       }
       around.needsUpdate = true;
+      // A patch stays under the body, which a fall carries away from where it stood.
+      darken(
+        drawn.map(({ slot }) => {
+          const shown = dead[slot]!;
+          if (shown.doing !== 'fall' && shown.doing !== 'down') return shown;
+          const at = acting[slot]!.hips.getWorldPosition(hipsAt);
+          return { x: at.x, y: shown.y, z: at.z };
+        }),
+      );
       return changed;
     },
   };
