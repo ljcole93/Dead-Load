@@ -76,13 +76,26 @@ milestone 5.
 - Every pipe runs from one machine to another, so the player can learn the plant
   by following them.
 - The generator is connected by hand, at the breaker on the turbine floor.
-- The feed pumps and the two fans each have a motor controller close by, with an
-  overload inside, and a breaker in the electrical room's switchgear. Either can
+- The feed pumps and the two fans run on variable speed drives. Each has its
+  drive close by, in the motor controller cabinet, with an overload inside, and a
+  breaker in the electrical room's switchgear. Either can
   trip, and each is reset only where it is. A tripped motor is then started at
   the machine or the board. No alarm or words say which it was: the player has to
   look. An overload trip lights the controller's amber lamp. A tripped breaker
   cuts the controller's power, so the lamp stays dark, and the breaker's handle
   rests halfway. In a blackout the lamp is dark for both.
+- A drive's screen shows motor speed in percent and nothing else, never a fault
+  code or a word. After an overload trip it shows 0. With the breaker out, or in a
+  blackout, the screen, the ammeter and the lamp are all dead.
+- Speed follows demand: the fans the air, the pumps the feedwater. A pump alone at
+  the most feedwater is at 100%, and two running share the work and turn slower.
+  The screen, the ammeter, the shaft and the pitch of the sound all show it. It
+  is a reading only: the feedwater valve still sets the flow.
+- Each feed pump has a mechanical gauge on its outlet, ahead of its own check
+  valve, so it shows that pump alone and works in a blackout. A running pump holds
+  it a little above boiler pressure. Stopped or tripped, it drops right down.
+  Running with little water getting away, it stands higher than usual, which
+  points at the feedwater valve and not the pump.
 - With no power, every lamp goes out and emergency lamps light the ways out until
   the batteries run down. Signs can always be read. The backup generator starts by
   hand, in the electrical room.

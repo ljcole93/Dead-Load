@@ -63,7 +63,7 @@ export interface View {
   /** Sets how brightly the lamps burn. */
   burn(lamps: Burning): void;
   /** Shows what the plant reads: steam, smoke, machines at work and the town's lights. */
-  watch(now: Readings): void;
+  watch(now: Readings, seconds: number): void;
   /** How bright everything lit is, 1 being as made, and how far off the dark closes in. */
   tune(brightness: number, fogFar: number): void;
   resize(width: number, height: number, pixelRatio: number): void;
@@ -221,8 +221,8 @@ export function createView(canvas: HTMLCanvasElement, level?: number): View {
       between.burn(burning);
       built?.burn(burning);
     },
-    watch(now) {
-      between.watch(now);
+    watch(now, seconds) {
+      between.watch(now, seconds);
       built?.watch(now);
     },
     draw(walker, fieldOfView, doors, moving, seconds) {

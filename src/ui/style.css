@@ -172,8 +172,10 @@ body {
   background: var(--line);
 }
 
+/* Under the top row. Over what you are working on it hid a controller's lamp and
+   a breaker's handle. */
 #job {
-  bottom: calc(env(safe-area-inset-bottom) + 40px);
+  top: calc(env(safe-area-inset-top) + 70px);
   left: 50%;
   translate: -50% 0;
   width: min(240px, 30vw);

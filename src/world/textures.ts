@@ -120,7 +120,55 @@ export const levelDial = () =>
     }
   });
 
-function gauges(pen: Pen, faces: readonly [string, number][]): void {
+/** Plain colors kept in the corners of a discharge gauge's face, outside its circle. */
+const PRESSURE_SWATCHES = { needle: ['#151513', 0, 0], rim: ['#2b2e2f', 1, 0], pipe: ['#5d6260', 0, 1] } as const;
+export type PressureSwatch = keyof typeof PRESSURE_SWATCHES;
+
+/** Where in that picture a swatch is, as a shape names it. */
+export const pressureSwatchAt = (swatch: PressureSwatch): [number, number] => {
+  const [, right, down] = PRESSURE_SWATCHES[swatch];
+  return [right ? 1 - 8 / 256 : 8 / 256, down ? 8 / 256 : 1 - 8 / 256];
+};
+
+/**
+ * The face of a feed pump's discharge gauge: few, heavy marks and no numbers, to
+ * read from a few steps off, with a green band from and to these shares of the
+ * scale. Its needle moves, so the game draws that.
+ */
+export const pressureFace = ([from, to]: [number, number]) =>
+  canvas(256, 256, (pen) => {
+    const at = (share: number) => Math.PI * (0.75 + share * 1.5);
+    pen.fillStyle = '#e7e4d6';
+    pen.beginPath();
+    pen.arc(128, 128, 127, 0, Math.PI * 2);
+    pen.fill();
+    pen.strokeStyle = '#3f6b4f';
+    pen.lineWidth = 30;
+    pen.beginPath();
+    pen.arc(128, 128, 97, at(from), at(to));
+    pen.stroke();
+    pen.strokeStyle = pen.fillStyle = '#1d1d1b';
+    for (let t = 0; t <= 8; t++) {
+      pen.lineWidth = t % 4 === 0 ? 10 : 6;
+      pen.beginPath();
+      pen.moveTo(128 + Math.cos(at(t / 8)) * 84, 128 + Math.sin(at(t / 8)) * 84);
+      pen.lineTo(128 + Math.cos(at(t / 8)) * 116, 128 + Math.sin(at(t / 8)) * 116);
+      pen.stroke();
+    }
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.font = 'bold 30px sans-serif';
+    pen.fillText('OUTLET', 128, 196);
+    pen.beginPath();
+    pen.arc(128, 128, 13, 0, Math.PI * 2);
+    pen.fill();
+    for (const [color, right, down] of Object.values(PRESSURE_SWATCHES)) {
+      pen.fillStyle = color;
+      pen.fillRect(right * 240, down * 240, 16, 16);
+    }
+  });
+
+function gauges(pen: Pen, faces: readonly [string, number][], needles = true): void {
   faces.forEach(([unit, reading], i) => {
     const x = 128 + i * 256;
     pen.fillStyle = '#e7e4d6';
@@ -178,7 +226,7 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
     if (unit === 'Match') return;
     // Under the ends of the scale on a level gauge, where it is clear of the numbers.
     pen.fillText(unit === 'Level' ? 'LEVEL %' : unit, x, unit === 'Level' ? 212 : 180);
-    if (unit === 'Level') return;
+    if (unit === 'Level' || !needles) return;
     const needle = Math.PI * (0.75 + reading * 1.5);
     pen.lineWidth = 6;
     pen.beginPath();
@@ -192,9 +240,9 @@ function gauges(pen: Pen, faces: readonly [string, number][]): void {
 }
 
 /**
- * What is written on a motor controller: its name plate, the ammeter's face
- * twice, at rest and with its motor running, and the lamp's name. Each part is
- * where CONTROLLER_PARTS says.
+ * What is written on a motor controller: its name plate, the ammeter's face, the
+ * lamp's name, and what its screen and needle are drawn from. Each part is where
+ * CONTROLLER_PARTS says.
  */
 export const controllerFace = (name: string) =>
   canvas(512, 512, (pen) => {
@@ -212,20 +260,39 @@ export const controllerFace = (name: string) =>
       pen.font = `bold ${Math.min(size, (size * (wide - 28)) / pen.measureText(words).width)}px sans-serif`;
       pen.fillText(words, x + wide / 2, y + tall / 2 + 2);
     };
+    const { ammeter, lamp, needle, dead, glyphs } = CONTROLLER_PARTS;
     plate(...CONTROLLER_PARTS.name, name);
-    plate(...CONTROLLER_PARTS.lamp, 'Overload');
-    for (const [part, reading] of [[CONTROLLER_PARTS.ammeter, 0], [CONTROLLER_PARTS.ammeterRunning, AMMETER_RUNNING]] as const) {
-      pen.save();
-      pen.translate(part[0], part[1]);
-      gauges(pen, [['A', reading]]);
-      pen.restore();
+    plate(...lamp, 'Overload');
+    pen.save();
+    pen.translate(ammeter[0], ammeter[1]);
+    gauges(pen, [['A', 0]], false);
+    pen.restore();
+    for (const [color, part] of [['#151513', needle], ['#131716', dead]] as const) {
+      pen.fillStyle = color;
+      pen.fillRect(part[0], part[1], part[2], part[3]);
     }
+    // The screen's figures, four to a row, pale on a dim green. The one after the
+    // percent sign is left blank.
+    const [left, top, wide, tall] = glyphs;
+    pen.fillStyle = SCREEN_ON;
+    pen.fillRect(left, top, wide * 4, tall * 3);
+    pen.fillStyle = '#d3ecc8';
+    pen.font = `bold ${tall * 0.86}px monospace`;
+    [...SCREEN_GLYPHS].forEach((glyph, i) => pen.fillText(glyph, left + ((i % 4) + 0.5) * wide, top + (Math.floor(i / 4) + 0.55) * tall));
   });
 
-/** Where each part is in that picture: left, top, width and height in pixels. */
-export const CONTROLLER_PARTS = { name: [0, 0, 512, 128], ammeter: [0, 128, 256, 256], lamp: [256, 128, 256, 64], ammeterRunning: [256, 256, 256, 256] } as const;
-/** How far up its scale an ammeter stands while its motor runs. It is a sign of life, not a measurement. */
-const AMMETER_RUNNING = 0.55;
+const SCREEN_ON = '#2b4436';
+/** What a drive's screen can show, in the order they are in the picture. */
+export const SCREEN_GLYPHS = '0123456789% ';
+/** Where each part is in that picture: left, top, width and height in pixels. For glyphs it is where the first is, and its size. */
+export const CONTROLLER_PARTS = {
+  name: [0, 0, 512, 128],
+  ammeter: [0, 128, 256, 256],
+  lamp: [256, 128, 256, 64],
+  needle: [272, 200, 32, 32],
+  dead: [336, 200, 32, 32],
+  glyphs: [256, 256, 64, 80],
+} as const;
 
 /** What a room's machines have written on them. */
 export interface PlateList {
