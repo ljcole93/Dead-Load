@@ -5,8 +5,8 @@
   "shot": {
     "about": "What a shot throws out. The flash is soft, uneven and gone in flashSeconds, turned and sized afresh each time. Its light falls on the gun, the hands and whatever is near for lightSeconds. A thin smoke then drifts off and is gone after smokeSeconds. Strengths are how bright, sizes metres.",
     "flashSeconds": 0.055,
-    "flashLength": 1.25,
-    "flashWidth": 0.21,
+    "flashLength": 1.62,
+    "flashWidth": 0.27,
     "lightSeconds": 0.09,
     "light": 1.8,
     "lightOnHands": 0.5,
