@@ -238,7 +238,7 @@ function gauges(pen: Pen, faces: readonly DialFace[], needles = true): void {
       pen.moveTo(x + Math.cos(a) * (long ? 88 : 98), 128 + Math.sin(a) * (long ? 88 : 98));
       pen.lineTo(x + Math.cos(a) * 112, 128 + Math.sin(a) * 112);
       pen.stroke();
-      if (t % ticks === 0) pen.fillText(String((t / ticks) * step), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
+      if (t % ticks === 0) pen.fillText(String(Number(((t / ticks) * step).toFixed(2))), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
     }
     if (unit === 'Match') return pen.restore();
     // Under the ends of the scale on a level gauge, where it is clear of the numbers.
