@@ -42,7 +42,7 @@ import { BULB, BULB_SIZE } from './shapes.ts';
 import { SKIN, ahead } from './skin.ts';
 import { chainLink, cladding, plates, woodChips, wornPaint } from './textures.ts';
 
-const { BOUNDS, CELL, DOORS, EQUIPMENT, LAMPS, PIPES, SIGNS, SOLIDS, WALL_HEIGHT } = STATION;
+const { BOUNDS, CELL, DECK_THICKNESS, DOORS, EQUIPMENT, LAMPS, PIPES, ROOFS, SIGNS, SOLIDS, WALL_HEIGHT } = STATION;
 type Paint = 'ground' | 'concrete' | 'clad' | 'paint' | 'chips' | 'wet' | 'water' | 'dial';
 type Tint = readonly number[];
 
@@ -297,6 +297,12 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
     const rim = wall.minX <= b.minX || wall.maxX >= b.maxX;
     if (!rim) continue;
     shade(new BoxGeometry(wall.maxX - wall.minX, (wall.top ?? WALL_HEIGHT) - foot, wall.maxZ - wall.minZ).translate(at, ((wall.top ?? WALL_HEIGHT) + foot) / 2, (wall.minZ + wall.maxZ) / 2), at);
+  }
+
+  // The building's roofs, which show from up on the boiler, over its walls.
+  for (const r of ROOFS) {
+    const top = WALL_HEIGHT + DECK_THICKNESS;
+    put('paint', false, slab(r.minX, r.maxX, r.minZ, r.maxZ, top, finishes.deckColor));
   }
 
   // The machines, each standing in the box the map gives it.

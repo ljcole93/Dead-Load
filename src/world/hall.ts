@@ -235,6 +235,8 @@ export interface Hall {
   still: Mesh[];
   /** The parts that run on out of the room, which the yards see too. */
   outside: Group;
+  /** What stands over the walls of one open to the sky. */
+  overWalls: Group;
   room: Room;
   /** The wheel of the hand valve, if the valve is in here. It turns about its own z. */
   wheel: Mesh | undefined;
@@ -294,7 +296,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   };
   const dark: BufferGeometry[] = [];
   const { minX, maxX, minZ, maxZ } = area;
-  const roof = area.top;
+  // A hall open to the sky can stand taller than its walls.
+  const roof = Math.min(area.top, WALL_HEIGHT);
 
   // The floor, uneven in tone as poured concrete is.
   let seed = 41;
@@ -653,6 +656,11 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     }
     // It gives the light, so it casts no shadow.
     stand('Hanging lamp', lamp.x, lamp.y, lamp.z, 0, false);
+    // One out in the open stands on a post instead.
+    if (lamp.post !== undefined) {
+      put('paint', false, bar(new Vector3(lamp.x, lamp.post, lamp.z), new Vector3(lamp.x, lamp.y + 0.45, lamp.z), 0.03, finish.railColor));
+      continue;
+    }
     const { beams = [], height = 0, longest = 0 } = plan.lampArms ?? {};
     const beam = beams.find((x) => lamp.y < height && Math.abs(x - lamp.x) <= longest);
     const top = Math.min(beam === undefined ? Infinity : height, above(lamp.x, lamp.y, lamp.z));
@@ -705,6 +713,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   const group = new Group();
   // What runs on out of the room, and so can be seen from the yards too.
   const outside = new Group();
+  // What stands over the walls, seen from the yards but from no other room.
+  const overWalls = new Group();
   const still: Mesh[] = [];
   for (const [kind, list] of shapes) {
     // In halves, or quarters for the paint on all the steel, so that what is behind you needn't
@@ -716,7 +726,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       const half = min.z + max.z < minZ + maxZ ? 'north' : 'south';
       const side = max.x - min.x > (maxX - minX) / 2 ? 'across' : min.x + max.x < minX + maxX ? 'west' : 'east';
       const over = !plan.ceiling && max.y > WALL_HEIGHT + 0.5;
-      const where = over || min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      const where = min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : over ? 'above' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
       parts.set(where, [...(parts.get(where) ?? []), plain(shape)]);
     }
     for (const [where, some] of parts) {
@@ -725,7 +735,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       mesh.receiveShadow = kind !== 'glow';
       // Drawn before the little that lies under them.
       mesh.renderOrder = -1;
-      (where === 'beyond' ? outside : group).add(mesh);
+      (where === 'beyond' ? outside : where === 'above' ? overWalls : group).add(mesh);
       still.push(mesh);
     }
   }
@@ -764,6 +774,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     group,
     still,
     outside,
+    overWalls,
     room,
     wheel,
     handwheel,

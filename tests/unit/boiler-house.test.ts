@@ -51,10 +51,10 @@ const STANDING: [string, number, number, number, number][] = [
   ['Primary air fan', 4.8, 0, 28, WEST],
   ['Primary air fan controller', 5.45, 0, 28.6, Math.PI],
   ['Boiler drain', 9.5, 0, 7.6, WEST],
-  ['Sight glass', 4, 8, 21.1, NORTH],
-  ['Level gauge', 6.1, 8, 11.25, WEST],
-  ['Level gauge', 6.1, 8, 14.25, WEST],
-  ['Level gauge', 6.1, 8, 17.25, WEST],
+  ['Sight glass', 4, 13.2, 21.1, NORTH],
+  ['Level gauge', 6.1, 13.2, 11.25, WEST],
+  ['Level gauge', 6.1, 13.2, 14.25, WEST],
+  ['Level gauge', 6.1, 13.2, 17.25, WEST],
 ];
 
 test('everything in the boiler house can be reached from where there is room to stand', () => {

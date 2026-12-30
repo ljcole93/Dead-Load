@@ -125,7 +125,7 @@ test('twenty go through one open doorway, and none is stuck or inside anything',
 test('they climb the stairs to a noise, and get there from anywhere', () => {
   const up = barriers(false);
   // The control room, a floor up, and the drum platform, two.
-  for (const goal of [{ x: 22, y: 4, z: 22 }, { x: 6, y: 8, z: 12 }]) {
+  for (const goal of [{ x: 22, y: 4, z: 22 }, { x: 6, y: 13.2, z: 12 }]) {
     const places = [...scatter(6, 7, [17, 27], [17, 24]), ...scatter(3, 8, [-12, -2], [0, 15]), ...scatter(3, 9, [50, 68], [2, 30])];
     const got = new Set<number>();
     const result = run(nightOf(places), { barriers: up, noises: [loud(goal)] }, 150, (dead) => {

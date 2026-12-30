@@ -102,7 +102,7 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
   const asked = query.get('weapon');
   const weapon = asked === null ? undefined : await (await import('./weapon.ts')).buildWeapon(lamps, around, asked);
   if (weapon) scene.add(...weapon.meshes, weapon.light);
-  const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside]), yards.group, yards.tall];
+  const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside, hall.overWalls]), yards.group, yards.tall];
   scene.add(lamps.group, ...parts, dead.group);
   const steam = createSteam(lamps);
   scene.add(steam.group, signs.group);
@@ -182,8 +182,10 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
         for (const part of parts) part.show(test);
       }
       yards.group.visible = seen.has('open');
-      // The boiler house has no roof.
-      yards.tall.visible = seen.has('open') || seen.has('boiler');
+      // The boiler house has no roof, so what stands over its walls shows from the yards, and theirs from in it.
+      const open = seen.has('open') || seen.has('boiler');
+      yards.tall.visible = open;
+      for (const hall of Object.values(halls)) hall.overWalls.visible = open;
       for (const { part, box } of still) part.visible = view.intersectsBox(box);
       const hidden = screened(eye);
       if (hidden) for (const mesh of yards.flank[hidden]) mesh.visible = false;

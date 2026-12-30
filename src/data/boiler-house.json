@@ -1,6 +1,7 @@
 {
-  "about": "The boiler house. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points.",
+  "about": "The boiler house. Positions are cells and heights metres. It has no roof, and top is how high its boiler and pipes stand, over the walls. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points.",
   "area": "Boiler house",
+  "top": 18,
   "zones": [
     {
       "name": "ground",
@@ -15,11 +16,11 @@
     {
       "name": "upper",
       "bottom": 3,
-      "top": 11,
+      "top": 18,
       "lamps": [
-        { "x": 14.8, "y": 6.5, "z": 10, "aim": [8.5, 4.6, 12.5] },
-        { "x": 14.8, "y": 6.5, "z": 23, "aim": [8.5, 4.6, 18] },
-        { "x": 0.2, "y": 10, "z": 15, "aim": [5, 8, 15] }
+        { "x": 14.8, "y": 6.5, "z": 10, "aim": [11, 6, 4.5] },
+        { "x": 14.8, "y": 6.5, "z": 23, "aim": [11, 6, 24.5] },
+        { "x": 2.15, "y": 15.6, "z": 15, "aim": [5, 13.2, 15] }
       ]
     }
   ],
