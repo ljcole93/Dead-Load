@@ -132,7 +132,7 @@ def turbine(name, w, h, d, bottom):
     m.disc((0.42, 0.55, -2.2), EAST, 0.06, 0.02, DARK, sides=10)
     m.tube([(0.45, 0.55, -2.2), (0.46, 0.78, -2.28)], 0.014, WORN, sides=6)
     m.tube([(0.46, 0.76, -2.273), (0.463, 0.84, -2.3)], 0.024, GRIP, sides=8)
-    for z, unit in ((-2.33, '%'), (-2.1, '°C')):
+    for z, unit in ((-2.33, 'psi'), (-2.1, '°F')):
         PLATES.dial(m, (-0.452, 0.52, z), WEST, 0.075, unit)
 
     # The glands, where steam keeps the air out round the shaft.
@@ -204,7 +204,7 @@ def turbine(name, w, h, d, bottom):
         for z in (1.55, 1.95, 2.35):
             m.stud((x, 0.8, z), UP, 0.02, DARK)
     m.tube([(0, 1.14, 1.77), (0, 1.2, 1.77)], 0.05, BRASS, sides=10)
-    for z, unit in ((1.72, '°C'), (1.98, '°C')):
+    for z, unit in ((1.72, '°F'), (1.98, '°F')):
         PLATES.dial(m, (-0.532, 0.52, z), WEST, 0.075, unit)
     m.box((0.5, 0.28, 1.6), (0.84, 0.86, 2.1), DEEP, bevel=0.03)
     m.tube([(0.67, 0.86, 1.85), (0.67, 0.9, 1.85), (0.67, 1.24, 1.85), (0.67, 1.28, 1.85)], [0.15, 0.14, 0.14, 0.09], MOTOR, sides=14)
@@ -277,7 +277,7 @@ def generator(name, w, h, d, bottom):
     m.box((-0.4, 0.1, 1.22), (0.4, 0.74, 1.56), CASE, bevel=0.025)
     m.box((-0.44, 0.72, 1.21), (0.44, 0.79, 1.57), CASE, bevel=0.008)
     arch(m, 1.23, 1.55, 0.27, 0.79, CASE, 10, 'north south')
-    PLATES.dial(m, (-0.432, 0.5, 1.39), WEST, 0.075, '°C')
+    PLATES.dial(m, (-0.432, 0.5, 1.39), WEST, 0.075, '°F')
     m.tube([(0, 0.8, 1.55), (0, 0.8, 1.66)], 0.1, BRIGHT, sides=12, caps=False)
     # The exciter. Its brushes can be seen through the open end.
     m.box((-0.45, 0.1, 1.62), (0.45, 0.46, 2.2), DEEP, bevel=0.02)
@@ -469,7 +469,7 @@ def condenser(name, w, h, d, bottom):
     m.box((-0.23, 0.36, -2.475), (-0.17, 0.95, -2.44), DARK, bevel=0.006)
     m.flat((-0.2, 0.5, -2.477), NORTH, 0.03, 0.24, (0.42, 0.55, 0.56))
     m.flat((-0.2, 0.77, -2.477), NORTH, 0.03, 0.29, (0.75, 0.78, 0.76))
-    PLATES.dial(m, (0.3, 0.9, -2.475), NORTH, 0.09, '%')
+    PLATES.dial(m, (0.3, 0.9, -2.475), NORTH, 0.09, 'inHg')
     # What drains back into it from the steam pipe and the pumps.
     for y, z in ((1.0, -2.2), (0.5, -1.85)):
         m.tube([(-1.9, y, z), (-1.86, y, z)] if y > 0.6 else [(-1.9, y, z), (-1.2, y, z)], 0.05, PIPE, sides=8, caps=False)
@@ -532,7 +532,7 @@ def condensate_pump(name, w, h, d, bottom):
     PLATES.word(m, (-0.282, 0.05, -0.1), WEST, 0.28, 'Condensate pump')
     # Pressure at the way out.
     m.tube([(0.07, 0.8, 0), (0.17, 0.8, 0), (0.17, 0.87, 0)], 0.01, WORN, sides=5, caps=False)
-    PLATES.dial(m, (0.17, 0.93, -0.025), NORTH, 0.06, '%')
+    PLATES.dial(m, (0.17, 0.93, -0.025), NORTH, 0.06, 'psi')
     return m
 
 
@@ -554,7 +554,7 @@ def oil_pump(label, drive):
         PLATES.word(m, (0.0, 0.055, 0.262), SOUTH, 0.3, label)
         PLATES.word(m, (0.0, 0.055, -0.262), NORTH, 0.3, label)
         m.tube([(0.05, 0.62, 0), (0.12, 0.62, 0), (0.12, 0.7, 0)], 0.009, WORN, sides=5, caps=False)
-        PLATES.dial(m, (0.145, 0.75, 0.0), EAST, 0.055, '%')
+        PLATES.dial(m, (0.145, 0.75, 0.0), EAST, 0.055, 'psi')
         return m
 
     return make
@@ -589,7 +589,7 @@ def air_pump(name, w, h, d, bottom):
     PLATES.word(m, (-0.425, 0.05, 0.1), WEST, 0.32, 'Vacuum pump')
     PLATES.word(m, (0.425, 0.05, 0.1), EAST, 0.32, 'Vacuum pump')
     m.tube([(-0.06, 0.66, 0), (-0.16, 0.66, 0), (-0.16, 0.72, 0)], 0.009, WORN, sides=5, caps=False)
-    PLATES.dial(m, (-0.185, 0.77, 0.0), WEST, 0.06, '%')
+    PLATES.dial(m, (-0.185, 0.77, 0.0), WEST, 0.06, 'inHg')
     return m
 
 
@@ -691,7 +691,7 @@ def oil_cooler(name, w, h, d, bottom):
     for x in (-0.6, 0.6):
         m.tube([(x, cy + 0.22, 0), (x, 0.9, 0)], 0.055, OIL, sides=10, caps=False)
         flange(m, (x, 0.87, 0), UP, 0.095, STEEL, bolts=0, thick=0.03, sides=12)
-    for x, unit in ((-0.25, '°C'), (0.25, '°C')):
+    for x, unit in ((-0.25, '°F'), (0.25, '°F')):
         m.tube([(x, cy + 0.25, 0.05), (x, cy + 0.33, 0.05)], 0.012, BRASS, sides=5, caps=False)
         PLATES.dial(m, (x, cy + 0.365, 0.075), SOUTH, 0.06, unit)
     PLATES.word(m, (0.05, cy, 0.285), SOUTH, 0.34, 'Oil cooler')

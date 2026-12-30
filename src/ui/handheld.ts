@@ -4,22 +4,23 @@ import { type Alarms, newestAlarm, readAlarm, RED_ALARMS } from '../sim/alarms.t
 import type { Readings } from '../sim/plant.ts';
 import { ALARM_TEXT, DEAD, percent } from './alarmText.ts';
 import { make, write } from './find.ts';
+import { reading } from './units.ts';
 
-const READOUTS: { label: string; read: (now: Readings) => number }[] = [
-  { label: 'Load', read: (now) => now.generatorOutput },
-  { label: 'Pressure', read: (now) => now.steamPressure },
-  { label: 'Drum level', read: (now) => now.drumLevel },
+const READOUTS: { label: string; words: (now: Readings) => string }[] = [
+  { label: 'Load', words: (now) => reading('load', now.generatorOutput) },
+  { label: 'Pressure', words: (now) => reading('pressure', now.steamPressure) },
+  { label: 'Drum level', words: (now) => percent(now.drumLevel) },
 ];
 
 export function createHandheld(root: HTMLElement): (now: Readings, alarms: Alarms) => void {
-  const readouts = READOUTS.map(({ label, read }) => {
+  const readouts = READOUTS.map(({ label, words }) => {
     const readout = make(root, 'div', 'readout');
     make(readout, 'span', 'label', label);
-    return { read, value: make(readout, 'b', 'value') };
+    return { words, value: make(readout, 'b', 'value') };
   });
   const newest = make(root, 'div', 'alarm');
   return (now, alarms) => {
-    for (const { read, value } of readouts) write(value, now.gaugesLive ? percent(read(now)) : DEAD);
+    for (const { words, value } of readouts) write(value, now.gaugesLive ? words(now) : DEAD);
     const alarm = now.gaugesLive ? newestAlarm(alarms) : undefined;
     write(newest, !now.gaugesLive ? 'No signal' : alarm ? ALARM_TEXT[alarm] : 'No alarms');
     const red = alarm !== undefined && RED_ALARMS.includes(alarm);

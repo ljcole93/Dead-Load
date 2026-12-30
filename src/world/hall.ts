@@ -37,6 +37,7 @@ import light from '../data/light.json' with { type: 'json' };
 import finishes from '../data/finish.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
 import pipeData from '../data/pipes.json' with { type: 'json' };
+import units from '../data/units.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import { type Rect, topAt } from './collision.ts';
 import { emergencyLamp, lightFrom } from './emergency.ts';
@@ -188,7 +189,7 @@ export async function loadKit(): Promise<Kit> {
     texture(plateRough, finishes.plateMetres),
     new GLTFLoader().loadAsync(fittingModels),
   ]);
-  return { concrete, concreteBumps, plate, plateBumps, plateRough: plateShine, panels: formwork(finishes.panelMetres), dial: dials([['%', 0.27]]), fittings: fittings.scene };
+  return { concrete, concreteBumps, plate, plateBumps, plateRough: plateShine, panels: formwork(finishes.panelMetres), dial: dials(units.boilerHouseDials.faces), fittings: fittings.scene };
 }
 
 /** What a hall's own data file says about it. */
@@ -593,9 +594,17 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     const boxed = boxCasters[name.split(' ')[0]!] !== undefined;
     for (const { kind, shape } of pieces(name, from ?? model.scene)) {
       if (kind === leaveOut) continue;
+      // With no plates of its own a room has the boiler house's two faces side by side.
+      // A model is named after its machine, with its size on the end.
+      if (kind === 'dial' && !plan.plates) showFace(shape, units.boilerHouseDials.machines[name.replace(/ [\dx.]+$/, '') as keyof typeof units.boilerHouseDials.machines] ?? 0);
       if (slot) shape.setAttribute('motion', new Float32BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(slot), 1));
       put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape.applyMatrix4(where));
     }
+  }
+  /** Squeezes a gauge's face into its half, or its share, of the room's picture. */
+  function showFace(shape: BufferGeometry, face: number): void {
+    const uv = shape.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (face + uv.getX(i)) / units.boilerHouseDials.faces.length);
   }
   const stand = (name: string, x: number, y: number, z: number, turn = 0, shades = true, slot = 0): void =>
     place(name, new Matrix4().makeRotationY(turn).setPosition(x, y, z), shades, undefined, undefined, slot);
@@ -672,7 +681,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
 
   // Signs on the walls, each two triangles of the picture the machines' plates are in.
   if (plan.plates) {
-    const { cells, end } = signCells(plan.plates.signs);
+    const { cells, end } = signCells(plan.plates.signs, plan.plates.dials.length);
     const tall = end + 64 * Math.ceil(plan.plates.words.length / 4);
     for (const s of plan.wallSigns ?? []) {
       const [x, y, w, h] = cells.get(s.sign)!;

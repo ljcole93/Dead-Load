@@ -32,7 +32,9 @@
   "conduits": { "Feed pump A controller": 3.45, "Feed pump B controller": 3.45 },
   "drains": [{ "x": 17, "z": 10.2, "along": "x", "length": 10 }],
   "plates": {
-    "dials": [{ "unit": "%", "reading": 0.27 }],
+    "dials": [
+      { "unit": "psi", "top": 20, "step": 5, "reading": 12 }
+    ],
     "signs": ["High voltage", "Authorized only"],
     "words": []
   },

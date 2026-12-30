@@ -11,6 +11,7 @@ import type { Press } from './boardActions.ts';
 import { createBoiler, createControls, createMachines, createSwitches } from './boardPages.ts';
 import { onPress } from './controls.ts';
 import { make, write } from './find.ts';
+import { degrees, energySent, reading, townShare } from './units.ts';
 
 type Read = (now: Readings) => number;
 
@@ -25,6 +26,8 @@ interface Trend {
   normal?: [number, number];
   /** Words for the edges, where they mean more than a number. */
   edge?: string;
+  /** A value of it in words. */
+  words: (value: number) => string;
 }
 
 const TRENDS: Trend[] = [
@@ -35,6 +38,7 @@ const TRENDS: Trend[] = [
     to: plant.highLevelTrip,
     normal: [plant.normalLevel - limits.levelOffNormalBy, plant.normalLevel + limits.levelOffNormalBy],
     edge: 'Trips at ',
+    words: percent,
   },
   {
     label: 'Steam pressure',
@@ -42,8 +46,9 @@ const TRENDS: Trend[] = [
     from: 0,
     to: data.pressureTrendTop,
     normal: [1 - limits.pressureOffNormalBy, 1 + limits.pressureOffNormalBy],
+    words: (value) => reading('pressure', value),
   },
-  { label: 'Load', read: (now) => now.generatorOutput, from: 0, to: 1 },
+  { label: 'Load', read: (now) => now.generatorOutput, from: 0, to: 1, words: (value) => reading('load', value) },
 ];
 
 /** `read` is how far its bar is filled. It reads that far as a percentage, unless it has words of its own. */
@@ -63,7 +68,7 @@ const GAUGES: Gauge[] = [
   {
     label: 'Bed temp',
     read: (now) => now.bedTemp / data.bedBarTop,
-    words: (now) => `${Math.round(now.bedTemp)}°F`,
+    words: (now) => degrees(now.bedTemp),
     // Wood lights from here.
     mark: plant.woodLights / data.bedBarTop,
   },
@@ -75,8 +80,8 @@ const GAUGES: Gauge[] = [
   share('Feeder A', (now) => now.feederFlow.feederA * 2),
   share('Feeder B', (now) => now.feederFlow.feederB * 2),
   share('Fuel bin', (now) => now.fuelBinLevel),
-  share('Steam', (now) => now.steamFlow),
-  share('Feedwater', (now) => now.feedwaterFlow),
+  { label: 'Steam', read: (now) => now.steamFlow, words: (now) => reading('steam', now.steamFlow) },
+  { label: 'Feedwater', read: (now) => now.feedwaterFlow, words: (now) => reading('feedwater', now.feedwaterFlow) },
   share('Turbine', (now) => now.turbineSpeed),
 ];
 
@@ -158,8 +163,8 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, { press, ac
     const value = make(reading, 'b', 'value', DEAD);
     const chart = make(strip, 'div', 'chart');
     const canvas = make(chart, 'canvas', '');
-    make(chart, 'span', 'top', `${trend.edge ?? ''}${percent(trend.to)}`);
-    make(chart, 'span', 'bottom', `${trend.edge ?? ''}${percent(trend.from)}`);
+    make(chart, 'span', 'top', `${trend.edge ?? ''}${trend.words(trend.to)}`);
+    make(chart, 'span', 'bottom', `${trend.edge ?? ''}${trend.words(trend.from)}`);
     return { trend, reading, value, canvas, samples: [] as number[] };
   });
   const minutes = data.trendSeconds / 60;
@@ -259,15 +264,15 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, { press, ac
       if (root.hidden) return;
       const live = now.gaugesLive;
       for (const { trend, value, canvas, samples } of strips) {
-        write(value, live ? percent(trend.read(now)) : DEAD);
+        write(value, live ? trend.words(trend.read(now)) : DEAD);
         drawTrend(canvas, trend, samples);
       }
       for (const { read, words, value, fill } of gauges) {
         write(value, live ? words(now) : DEAD);
         fill.style.width = percent(live ? Math.min(1, read(now)) : 0);
       }
-      write(townPower, live ? percent(now.townPower) : DEAD);
-      write(sent, live ? `${Math.floor(now.powerSent).toLocaleString('en')} sent` : '');
+      write(townPower, live ? reading('town', townShare(now.townPower)) : DEAD);
+      write(sent, live ? `${energySent(now.powerSent)} sent` : '');
       for (const { alarm, tile } of tiles) {
         const { lit, sounding, first } = readAlarm(alarms, alarm);
         tile.classList.toggle('lit', live && lit);
