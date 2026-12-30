@@ -60,6 +60,8 @@ export interface Yards {
   tall: Group;
   /** All of it that never moves, in a few large parts, to leave out what is off the screen. */
   still: Mesh[];
+  /** Those that somebody up on the boiler can't see: the walls stand before what is near them, and the fog is before the rest. */
+  hidden: Mesh[];
   /** Those of them that stand along one end of the building only. */
   flank: Record<'west' | 'east', Mesh[]>;
   /** Leans a fence section into the station, in radians, or takes it away. */
@@ -299,12 +301,6 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
     shade(new BoxGeometry(wall.maxX - wall.minX, (wall.top ?? WALL_HEIGHT) - foot, wall.maxZ - wall.minZ).translate(at, ((wall.top ?? WALL_HEIGHT) + foot) / 2, (wall.minZ + wall.maxZ) / 2), at);
   }
 
-  // The building's roofs, which show from up on the boiler, over its walls.
-  for (const r of ROOFS) {
-    const top = WALL_HEIGHT + DECK_THICKNESS;
-    put('paint', false, slab(r.minX, r.maxX, r.minZ, r.maxZ, top, finishes.deckColor));
-  }
-
   // The machines, each standing in the box the map gives it.
   function place(name: string, where: Matrix4, casts = true): void {
     for (const { kind, shape } of pieces(name, model.scene)) {
@@ -363,6 +359,7 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
   const tall = new Group();
   const still: Mesh[] = [];
   const flank: Yards['flank'] = { west: [], east: [] };
+  const hidden: Mesh[] = [];
   for (const [key, { paint, tall: over, list }] of shapes) {
     const mesh = new Mesh(room.store(mergeGeometries(list), paint === 'paint' || paint === 'dial'), paints[paint]);
     mesh.receiveShadow = true;
@@ -372,7 +369,13 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
     still.push(mesh);
     const end = key.split(' ')[0];
     if (end === 'west' || end === 'east') flank[end].push(mesh);
+    if (!over && end !== 'west') hidden.push(mesh);
   }
+  // The building's roofs, which show from up on the boiler, over its walls.
+  const top = WALL_HEIGHT + DECK_THICKNESS;
+  const roofs = new Mesh(room.store(mergeGeometries(ROOFS.map((r) => plain(tinted(laid(new PlaneGeometry(r.maxX - r.minX, r.maxZ - r.minZ, Math.ceil((r.maxX - r.minX) / 4), Math.ceil((r.maxZ - r.minZ) / 4)).rotateX(-Math.PI / 2).translate((r.minX + r.maxX) / 2, top, (r.minZ + r.maxZ) / 2)), finishes.deckColor)))), true), paints.paint);
+  group.add(roofs);
+  still.push(roofs);
   const soot = new Mesh(mergeGeometries(dark), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, ...ahead(2) }));
   soot.renderOrder = 1;
   group.add(soot, lamps.cast(shadows.west, room), lamps.cast(shadows.east, room));
@@ -436,6 +439,7 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
     group,
     tall,
     still,
+    hidden,
     flank,
     stand(section, tilt, gone = false) {
       fence.setMatrixAt(section, sectionMatrix(sections[section]!, tilt, gone));

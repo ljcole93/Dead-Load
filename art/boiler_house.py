@@ -26,14 +26,13 @@ BUCKSTAYS = (1.85, 2.9, 5.5, 7.7, 9.45, 11.1, 12.55)
 
 
 def port(m, at, way):
-    """An overfire air port, shut: a short nozzle with a bolted cover and the lever of its damper."""
+    """An overfire air port, shut: a short nozzle with a cover and the lever of its damper. There are many, so each is plain."""
     along = (way[2], 0, -way[0])
-    flange(m, at, way, 0.2, STEEL, bolts=8, thick=0.03, sides=12)
-    face = [a + w * 0.03 for a, w in zip(at, way)]
-    m.disc(face, way, 0.14, 0.07, WORN, sides=12)
-    lid = [a + w * 0.1 for a, w in zip(at, way)]
-    m.disc(lid, way, 0.11, 0.012, DARK, sides=12)
-    m.tube([[p + w * 0.12 + u * t + (0.2 * t if i == 1 else 0) for i, (p, w, u) in enumerate(zip(at, way, along))] for t in (0, 0.2)], 0.012, GRIP, sides=5)
+    step = lambda out, aside=0, up=0: [p + w * out + u * aside + (up if i == 1 else 0) for i, (p, w, u) in enumerate(zip(at, way, along))]
+    m.tube([step(0), step(0.04)], 0.2, STEEL, sides=8, caps=False)
+    m.disc(step(0.04), way, 0.2, 0.001, STEEL, sides=8)
+    m.disc(step(0.04), way, 0.13, 0.07, WORN, sides=8)
+    m.tube([step(0.12), step(0.12, 0.2, 0.2)], 0.012, GRIP, sides=3, caps=False)
 
 
 def boiler(name, w, h, d, bottom=0):
@@ -50,34 +49,34 @@ def boiler(name, w, h, d, bottom=0):
     inset = 0.15
     cx, cz = x - inset, z - inset
     low, high = WINDBOX
-    m.box((-cx, 0.25, -cz), (cx, h, cz), CASING, 'plate', step=0.9, skip='top bottom')
+    m.box((-cx, 0.25, -cz), (cx, h, cz), CASING, 'plate', step=1.35, skip='top bottom')
     m.box((-x + 0.02, 0, -z + 0.02), (x - 0.02, 0.25, z - 0.02), KERB, bevel=0.03)
     for sx in (-1, 1):
         for sz in (-1, 1):
             lo = sorted((sx * (x - 0.26), sx * (x - 0.005)))
             hi = sorted((sz * (z - 0.26), sz * (z - 0.005)))
-            m.box((lo[0], 0.25, hi[0]), (lo[1], h, hi[1]), STEEL, step=1.5, skip='top bottom')
+            m.box((lo[0], 0.25, hi[0]), (lo[1], h, hi[1]), STEEL, step=2.6, skip='top bottom')
     # The windbox: a deeper band that the primary air is blown into, ribbed against its pressure.
     out = 0.09
     deep = tuple(c * 0.8 for c in CASING)
     for sx, way in ((1, EAST), (-1, WEST)):
         lo, hi = sorted((sx * cx, sx * (cx + out)))
-        m.box((lo, low, -cz + 0.12), (hi, high, cz - 0.12), deep, 'plate', step=0.9)
+        m.box((lo, low, -cz + 0.12), (hi, high, cz - 0.12), deep, 'plate', step=1.4, skip='bottom')
         for y in (low, high - 0.06):
             a, b = sorted((sx * cx, sx * (cx + out + 0.035)))
-            m.box((a, y, -cz + 0.1), (b, y + 0.06, cz - 0.1), STEEL, step=1.2)
-        for i in range(7):
-            dz = -cz + 0.3 + i * (2 * cz - 0.6) / 6
+            m.box((a, y, -cz + 0.1), (b, y + 0.06, cz - 0.1), STEEL, step=2.4)
+        for i in range(5):
+            dz = -cz + 0.3 + i * (2 * cz - 0.6) / 4
             a, b = sorted((sx * (cx + out), sx * (cx + out + 0.025)))
             m.box((a, low + 0.06, dz - 0.025), (b, high - 0.06, dz + 0.025), STEEL)
     for sz, way in ((1, SOUTH), (-1, NORTH)):
         lo, hi = sorted((sz * cz, sz * (cz + out)))
-        m.box((-cx + 0.12, low, lo), (cx - 0.12, high, hi), deep, 'plate', step=0.9)
+        m.box((-cx + 0.12, low, lo), (cx - 0.12, high, hi), deep, 'plate', step=1.4, skip='bottom')
         for y in (low, high - 0.06):
             a, b = sorted((sz * cz, sz * (cz + out + 0.035)))
-            m.box((-cx + 0.1, y, a), (cx - 0.1, y + 0.06, b), STEEL, step=1.2)
-        for i in range(6):
-            dx = -cx + 0.3 + i * (2 * cx - 0.6) / 5
+            m.box((-cx + 0.1, y, a), (cx - 0.1, y + 0.06, b), STEEL, step=2.4)
+        for i in range(4):
+            dx = -cx + 0.3 + i * (2 * cx - 0.6) / 3
             a, b = sorted((sz * (cz + out), sz * (cz + out + 0.025)))
             m.box((dx - 0.025, low + 0.06, a), (dx + 0.025, high - 0.06, b), STEEL)
     for y in BUCKSTAYS:

@@ -649,6 +649,12 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   }
   // Lamps by a wall are fixed to it. The rest hang on a rod from whatever is above.
   for (const lamp of LAMPS.filter((l) => within(area, l.x, l.y, l.z))) {
+    // One out in the open is fixed to a post instead of a wall.
+    if (lamp.post !== undefined) {
+      stand('Lamp', lamp.x, lamp.y, lamp.z, 0);
+      put('paint', true, bar(new Vector3(lamp.x - 0.11, lamp.post, lamp.z), new Vector3(lamp.x - 0.11, lamp.y + 0.12, lamp.z), 0.03, finish.railColor));
+      continue;
+    }
     const west = lamp.x - minX < maxX - lamp.x;
     if (Math.min(lamp.x - minX, maxX - lamp.x) < 0.5) {
       stand('Lamp', west ? minX + 0.1 : maxX - 0.1, lamp.y, lamp.z, west ? 0 : Math.PI);
@@ -656,11 +662,6 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     }
     // It gives the light, so it casts no shadow.
     stand('Hanging lamp', lamp.x, lamp.y, lamp.z, 0, false);
-    // One out in the open stands on a post instead.
-    if (lamp.post !== undefined) {
-      put('paint', false, bar(new Vector3(lamp.x, lamp.post, lamp.z), new Vector3(lamp.x, lamp.y + 0.45, lamp.z), 0.03, finish.railColor));
-      continue;
-    }
     const { beams = [], height = 0, longest = 0 } = plan.lampArms ?? {};
     const beam = beams.find((x) => lamp.y < height && Math.abs(x - lamp.x) <= longest);
     const top = Math.min(beam === undefined ? Infinity : height, above(lamp.x, lamp.y, lamp.z));

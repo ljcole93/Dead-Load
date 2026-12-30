@@ -492,7 +492,8 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
         if (!view.intersectsSphere(sphere) || (!pose && !placesAt(shown.x, shown.y + 0.1, shown.z).some((place) => seen.has(place)))) return Infinity;
         return Math.hypot(shown.x - eye.x, shown.y + 1 - eye.y, shown.z - eye.z);
       });
-      const allowed = seen.has('turbine') ? data.detail.tight : data.detail.roomy;
+      // Over the walls, from up on the boiler, the yards are in the picture too.
+      const allowed = seen.has('turbine') || eye.y > STATION.WALL_HEIGHT ? data.detail.tight : data.detail.roomy;
       // Their shadows and the patches under them come out of the same allowance.
       const inView = away.filter((far) => far !== Infinity).length;
       const others = allowed.shadows * cost[LIGHT] + inView * SHADOW_SIDES;

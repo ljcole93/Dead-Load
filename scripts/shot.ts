@@ -290,10 +290,10 @@ async function indoors(say: Say): Promise<void> {
   // Over the pump room to the boiler house, and up to the drum.
   await visit('walkway', 4, [21, 17], [21, 12], [21, 7], [17, 7]);
   await picture('walkway', 22, 10);
-  await visit('drum platform', 8, [14, 7], [14, 8], [6, 8]);
+  await visit('drum platform', 13.2, [14, 7], [14, 9], [12, 9], [12, 1], [9, 1], [9, 9], [6, 9]);
   await picture('drum', 7, 24);
   // Down the other drum stair, then down between the boilers to the ground.
-  await visit('boiler house', 0, [6, 21], [14, 21], [14, 15], [5, 15]);
+  await visit('boiler house', 0, [6, 20], [9, 20], [9, 28], [12, 28], [12, 20], [14, 20], [14, 15], [5, 15]);
   await picture('boiler-house', 14, 9);
   await visit('pump room', 0, [5, 12.5], [10.5, 12.5], [10.5, 3], [14, 3], [18, 3]);
   await picture('pump-room', 22, 12);
@@ -759,7 +759,7 @@ async function casualty(say: Say): Promise<void> {
 
 /** The floor plans, and the notice on a phone held upright. */
 async function plans(): Promise<void> {
-  for (const [name, level] of [['ground', 0], ['upper', 4], ['drum', 8]] as const) {
+  for (const [name, level] of [['ground', 0], ['upper', 4], ['drum', 13.2]] as const) {
     const above = await open(`?sharp&running&overhead&level=${level}`);
     await above.picture(`overhead-${name}`);
     await above.close();
@@ -892,15 +892,15 @@ async function chased(say: Say): Promise<void> {
   if (!(await page.getByRole('button', { name: 'Shut door', exact: true }).isVisible())) errors.push('The fuel yard door did not open');
   await walk([5, 15]);
   await gathered(14, 9, 60, 'boiler house');
-  await walk([14, 15], [14, 21]);
-  await visit('drum platform, followed', 8, [6, 21]);
+  await walk([14, 15], [14, 20], [12, 20], [12, 28], [9, 28], [9, 20]);
+  await visit('drum platform, followed', 13.2, [6, 21]);
   await face(12, 21);
   await tilt(100, 190);
   await stage.play(2.5);
   await stage.picture('dead-stair');
   await tilt(190, 100);
-  await visit('drum platform, further on', 8, [6, 8]);
-  await visit('control room, followed', 4, [14, 8], [14, 7], [17, 7], [21, 7], [21, 12], [21, 17], [24.5, 23.5]);
+  await visit('drum platform, further on', 13.2, [6, 9]);
+  await visit('control room, followed', 4, [9, 9], [9, 1], [12, 1], [12, 9], [14, 9], [14, 7], [17, 7], [21, 7], [21, 12], [21, 17], [24.5, 23.5]);
   await gathered(20, 12, 120, 'control room');
   // Down again to the turbine hall, and the lights out.
   await walk([27, 19], [30, 19], [30, 16], [30, 8]);
@@ -1036,7 +1036,7 @@ async function doors(say: Say): Promise<void> {
   }
 
   // Steam starts and stops with the safety valves.
-  await goStand('6.9,8.2,8,138,14');
+  await goStand('6.9,8.2,13.2,138,14');
   const calm = await stage.state();
   if (calm.puffs > 0) errors.push('There was steam with the safety valves shut');
   await toggleTestMenu(stage);

@@ -137,7 +137,9 @@ and the dead can't be stopped by one either.
 
 The station has several levels joined by stairs. The control room is raised and
 overlooks the turbine hall. A walkway leads from it to the boiler house, where
-the drum platform is higher still. Railings stop falls.
+two flights and a landing climb to the drum platform, 13.2 m up on top of the
+boiler and over the 11 m walls, with a view into the fuel yard. The stack, at
+26 m, is taller again. Railings stop falls.
 
 ## Progression
 Power sent to the town becomes resources. With scrap, they buy more reliable

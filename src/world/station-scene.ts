@@ -21,7 +21,7 @@ import { buildHall, loadKit } from './hall.ts';
 import { createLamps } from './lamps.ts';
 import { STATION } from './layout.ts';
 import type { Burning } from './light.ts';
-import { CONTROL_ROOM, HALLS, doorRoom, within } from './rooms.ts';
+import { BUILDING, CONTROL_ROOM, HALLS, doorRoom, outdoors, within } from './rooms.ts';
 import { type Loose, type Place, WINDOWS, couldShow, deckHides, inSight } from './sight.ts';
 import { createSigns } from './show-signs.ts';
 import { createSteam } from './steam.ts';
@@ -185,10 +185,13 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
       // The boiler house has no roof, so what stands over its walls shows from the yards, and theirs from in it.
       const open = seen.has('open') || seen.has('boiler');
       yards.tall.visible = open;
-      for (const hall of Object.values(halls)) hall.overWalls.visible = open;
+      // Not from the gate yard: from anywhere in it the line over its wall passes high over the highest pipe.
+      for (const hall of Object.values(halls)) hall.overWalls.visible = open && eye.x <= BUILDING.maxX;
       for (const { part, box } of still) part.visible = view.intersectsBox(box);
       const hidden = screened(eye);
       if (hidden) for (const mesh of yards.flank[hidden]) mesh.visible = false;
+      // Up on the boiler, over the walls of the building.
+      if (eye.y > STATION.WALL_HEIGHT && !outdoors(eye.x, eye.z)) for (const mesh of yards.hidden) mesh.visible = false;
     },
     burn: (burning) => lamps.burn(burning),
   };
