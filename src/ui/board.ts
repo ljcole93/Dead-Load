@@ -1,6 +1,6 @@
 // The control room board. The trends and gauges are always in view, and beside
-// them is one of three pages: the alarms, the controls or the machines. It fills
-// the screen while the player stands at it.
+// them is one of four pages: the alarms, the boiler, the controls or the
+// machines. It fills the screen while the player stands at it.
 import limits from '../data/alarms.json' with { type: 'json' };
 import data from '../data/board.json' with { type: 'json' };
 import plant from '../data/plant.json' with { type: 'json' };
@@ -8,7 +8,7 @@ import { type Alarms, AMBER_ALARMS, readAlarm, RED_ALARMS } from '../sim/alarms.
 import type { Readings } from '../sim/plant.ts';
 import { ALARM_TEXT, DEAD, percent } from './alarmText.ts';
 import type { Press } from './boardActions.ts';
-import { createControls, createMachines } from './boardPages.ts';
+import { createBoiler, createControls, createMachines, createSwitches } from './boardPages.ts';
 import { onPress } from './controls.ts';
 import { make, write } from './find.ts';
 
@@ -46,17 +46,38 @@ const TRENDS: Trend[] = [
   { label: 'Load', read: (now) => now.generatorOutput, from: 0, to: 1 },
 ];
 
+/** `read` is how far its bar is filled. It reads that far as a percentage, unless it has words of its own. */
+interface Gauge {
+  label: string;
+  read: Read;
+  words?: (now: Readings) => string;
+  /** How far along the bar to put a mark. */
+  mark?: number;
+}
+
+/** A gauge that is read in percent. */
+const share = (label: string, read: Read): Gauge => ({ label, read });
+
 /** The other gauges. Each feeder reads as a share of its own most, which is half the fuel. */
-const GAUGES: { label: string; read: Read }[] = [
-  { label: 'Steam', read: (now) => now.steamFlow },
-  { label: 'Feedwater', read: (now) => now.feedwaterFlow },
-  { label: 'Feeder A', read: (now) => now.feederFlow.feederA * 2 },
-  { label: 'Feeder B', read: (now) => now.feederFlow.feederB * 2 },
-  { label: 'Fuel bin', read: (now) => now.fuelBinLevel },
-  { label: 'Air', read: (now) => now.airFlow },
-  { label: 'Furnace', read: (now) => now.furnaceHeat },
-  { label: 'Smoke', read: (now) => now.smoke },
-  { label: 'Turbine', read: (now) => now.turbineSpeed },
+const GAUGES: Gauge[] = [
+  {
+    label: 'Bed temp',
+    read: (now) => now.bedTemp / data.bedBarTop,
+    words: (now) => `${Math.round(now.bedTemp)}°F`,
+    // Wood lights from here.
+    mark: plant.woodLights / data.bedBarTop,
+  },
+  { label: 'O2', read: (now) => now.oxygen / data.oxygenBarTop, words: (now) => percent(now.oxygen) },
+  { label: 'Draft', read: (now) => now.draft / data.draftBarTop, words: (now) => `${now.draft.toFixed(1)} in` },
+  share('Air', (now) => now.airFlow),
+  share('Smoke', (now) => now.smoke),
+  share('Diesel', (now) => now.diesel),
+  share('Feeder A', (now) => now.feederFlow.feederA * 2),
+  share('Feeder B', (now) => now.feederFlow.feederB * 2),
+  share('Fuel bin', (now) => now.fuelBinLevel),
+  share('Steam', (now) => now.steamFlow),
+  share('Feedwater', (now) => now.feedwaterFlow),
+  share('Turbine', (now) => now.turbineSpeed),
 ];
 
 // Red and amber are kept for alarms, so the trends are drawn in plain light.
@@ -178,21 +199,25 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, { press, ac
   const sent = make(town, 'span', 'label', '');
   onPress(make(foot, 'button', 'press', 'Acknowledge'), acknowledge);
 
+  const switches = createSwitches(work, () => tell(undefined));
+  const boilerPage = make(side, 'div', 'page');
+  const showBoiler = createBoiler(boilerPage, work, switches);
   const controlPage = make(side, 'div', 'page');
   const showControls = createControls(controlPage, work);
   const machinePage = make(side, 'div', 'page');
-  const machines = createMachines(machinePage, work, () => tell(undefined));
+  const showMachines = createMachines(machinePage, switches);
 
   const tabs = make(side, 'div', 'tabs');
-  const pages = ([['Alarms', alarmPage], ['Controls', controlPage], ['Machines', machinePage]] as const).map(([label, page]) => {
+  const PAGES = [['Alarms', alarmPage], ['Boiler', boilerPage], ['Controls', controlPage], ['Machines', machinePage]] as const;
+  const pages = PAGES.map(([label, page]) => {
     const tab = make(tabs, 'button', 'press tab', label);
     onPress(tab, () => turnTo(page));
     return { tab, page };
   });
   const alarmTab = pages[0]!.tab;
-  onPress(make(tabs, 'button', 'press', 'Leave board'), leave);
+  onPress(make(tabs, 'button', 'press', 'Leave'), leave);
   function turnTo(to: HTMLElement): void {
-    machines.cancel();
+    switches.cancel();
     for (const { tab, page } of pages) {
       page.hidden = page !== to;
       tab.ariaPressed = String(page === to);
@@ -201,12 +226,14 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, { press, ac
   turnTo(alarmPage);
 
   const row = make(root, 'div', 'gauges');
-  const gauges = GAUGES.map(({ label, read }) => {
+  const gauges = GAUGES.map(({ label, read, words, mark }) => {
     const gauge = make(row, 'div', 'panel gauge');
     make(gauge, 'span', 'label', label);
     const value = make(gauge, 'b', 'value', DEAD);
-    const fill = make(make(gauge, 'div', 'bar'), 'div', 'fill');
-    return { read, value, fill };
+    const bar = make(gauge, 'div', 'bar');
+    const fill = make(bar, 'div', 'fill');
+    if (mark !== undefined) make(bar, 'div', 'need').style.left = percent(mark);
+    return { read, words: words ?? ((now: Readings) => percent(read(now))), value, fill };
   });
 
   return {
@@ -217,7 +244,7 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, { press, ac
     },
     close() {
       root.hidden = true;
-      machines.cancel();
+      switches.cancel();
       tell(undefined);
       document.body.classList.remove('atBoard');
       document.body.append(counter);
@@ -235,8 +262,8 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, { press, ac
         write(value, live ? percent(trend.read(now)) : DEAD);
         drawTrend(canvas, trend, samples);
       }
-      for (const { read, value, fill } of gauges) {
-        write(value, live ? percent(read(now)) : DEAD);
+      for (const { read, words, value, fill } of gauges) {
+        write(value, live ? words(now) : DEAD);
         fill.style.width = percent(live ? Math.min(1, read(now)) : 0);
       }
       write(townPower, live ? percent(now.townPower) : DEAD);
@@ -253,8 +280,10 @@ export function createBoard(root: HTMLElement, counter: HTMLElement, { press, ac
       alarmTab.classList.toggle('amber', !red);
       alarmTab.classList.toggle('lit', live && alarms.lit.length > 0);
       alarmTab.classList.toggle('sounding', live && alarms.lit.some(({ sounding }) => sounding));
+      showBoiler(now);
       showControls(now);
-      machines.show(now);
+      showMachines(now);
+      switches.show(now);
     },
   };
 }

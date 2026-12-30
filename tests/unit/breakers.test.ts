@@ -5,7 +5,7 @@ import { type Motor, readPlant, runningPlant, startMachine } from '../../src/sim
 import { createBreakers } from '../../src/world/breakers.ts';
 import { workplace } from '../../src/world/work.ts';
 
-const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', airFan: 'Air fan', exhaustFan: 'Exhaust fan' };
+const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', primaryAirFan: 'Primary air fan', idFan: 'ID fan' };
 const EACH = Object.keys(MOTORS) as Motor[];
 /** Every motor running. */
 const allOn = EACH.reduce(startMachine, runningPlant(0.6));

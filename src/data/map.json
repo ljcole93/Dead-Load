@@ -136,10 +136,10 @@
     {"x": 8, "z": 19, "along": "x", "length": 5, "height": 4}
   ],
   "breakers": [
-    {"name": "Air fan breaker", "x": 16, "z": 19, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"},
+    {"name": "Primary air fan breaker", "x": 16, "z": 19, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"},
     {"name": "Feed pump A breaker", "x": 16, "z": 21, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"},
     {"name": "Feed pump B breaker", "x": 16, "z": 23, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"},
-    {"name": "Exhaust fan breaker", "x": 16, "z": 26, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"}
+    {"name": "ID fan breaker", "x": 16, "z": 26, "w": 1, "d": 1, "bottom": 0, "h": 2.2, "faces": "east"}
   ],
   "equipment": [
     {"name": "Board", "x": 26, "z": 22, "w": 1, "d": 3, "bottom": 4, "h": 4.8},
@@ -188,12 +188,12 @@
     {"name": "Fuel feeder A", "x": 8.6, "z": 11.4, "w": 0.8, "d": 1.2, "bottom": 4, "h": 5},
     {"name": "Fuel chute B", "x": 8, "z": 17.4, "w": 0.6, "d": 0.8, "bottom": 4, "h": 6.6},
     {"name": "Fuel feeder B", "x": 8.6, "z": 17.2, "w": 0.8, "d": 1.2, "bottom": 4, "h": 5},
-    {"name": "Exhaust fan", "x": 2, "z": 1, "w": 2.4, "d": 2, "bottom": 0, "h": 2, "shape": "lieZ"},
-    {"name": "Air fan", "x": 1.6, "z": 27, "w": 2.4, "d": 2, "bottom": 0, "h": 1.6, "shape": "lieZ"},
+    {"name": "ID fan", "x": 2, "z": 1, "w": 2.4, "d": 2, "bottom": 0, "h": 2, "shape": "lieZ"},
+    {"name": "Primary air fan", "x": 1.6, "z": 27, "w": 2.4, "d": 2, "bottom": 0, "h": 1.6, "shape": "lieZ"},
     {"name": "Feed pump A controller", "x": 26.2, "z": 13.6, "w": 0.9, "d": 0.4, "bottom": 0, "h": 2, "faces": "north"},
     {"name": "Feed pump B controller", "x": 25.3, "z": 13.6, "w": 0.9, "d": 0.4, "bottom": 0, "h": 2, "faces": "north"},
-    {"name": "Exhaust fan controller", "x": 7.6, "z": 0, "w": 0.9, "d": 0.4, "bottom": 0, "h": 2, "faces": "south"},
-    {"name": "Air fan controller", "x": 5, "z": 29.6, "w": 0.9, "d": 0.4, "bottom": 0, "h": 2, "faces": "north"},
+    {"name": "ID fan controller", "x": 7.6, "z": 0, "w": 0.9, "d": 0.4, "bottom": 0, "h": 2, "faces": "south"},
+    {"name": "Primary air fan controller", "x": 5, "z": 29.6, "w": 0.9, "d": 0.4, "bottom": 0, "h": 2, "faces": "north"},
     {"name": "Ash hopper", "x": 8, "z": 23, "w": 1.6, "d": 2, "bottom": 0, "h": 1.8},
     {"name": "Dust collector", "x": 5.2, "z": 0.5, "w": 2, "d": 2, "bottom": 0, "h": 6.4, "legs": 3},
     {"name": "Blowdown tank", "x": 8.6, "z": 3.2, "w": 1.2, "d": 1.2, "bottom": 0, "h": 2.6, "shape": "round"},

@@ -561,8 +561,8 @@ MAKERS = {
     'Fuel chute B': chute,
     'Fuel feeder A': feeder,
     'Fuel feeder B': feeder,
-    'Exhaust fan': fan,
-    'Air fan': fan,
+    'ID fan': fan,
+    'Primary air fan': fan,
     'Ash hopper': ash_hopper,
     'Dust collector': dust_collector,
     'Blowdown tank': blowdown_tank,
@@ -575,7 +575,7 @@ if __name__ == '__main__':
     make_room('Boiler house', MAKERS, 'boiler-house.glb', {
         'Lamp': lamp,
         'Drain wheel': drain_wheel,
-        'Air fan turning': fan_turning(1.6),
-        'Exhaust fan turning': fan_turning(2.0),
+        'Primary air fan turning': fan_turning(1.6),
+        'ID fan turning': fan_turning(2.0),
         'Fuel feeder turning': feeder_turning,
     })

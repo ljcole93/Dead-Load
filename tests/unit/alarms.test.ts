@@ -51,7 +51,7 @@ describe('each casualty raises an alarm', () => {
     ['feedPumpA', 'feedPumpTripped'],
     ['feedwaterValve', 'drumLevelOffNormal'],
     ['chuteA', 'fuelNotReachingFurnace'],
-    ['airFan', 'boilerTrip'],
+    ['primaryAirFan', 'boilerTrip'],
   ];
   test.each(casualties)('%s: %s comes first', (equipment, alarm) => {
     const { cameOn } = run(breakDown(automatic(0.6), equipment), 240);

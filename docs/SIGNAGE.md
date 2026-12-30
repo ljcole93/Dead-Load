@@ -60,7 +60,7 @@ center unit doors take no tag or feed line.
     Transfer switch TS1 picks which of SG1's two supply breakers is closed.
 
     SG1, 480 V switchgear
-      +-- Feed pump A P-1A, Feed pump B P-1B, Air fan F-1, Exhaust fan F-2
+      +-- Feed pump A P-1A, Feed pump B P-1B, Primary air fan F-1, ID fan F-2
       +-- Motor control center MCC1 (all other motors, crane, doors, room fan)
       |     +-- Battery chargers CH-1, CH-2 (480 V in, 125 V DC out)
       +-- drawers: hall, boiler house, pump room and yard lights, fence, gate,

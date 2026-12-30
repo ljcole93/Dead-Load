@@ -16,16 +16,16 @@
   "smoothSeconds": { "level": 0.04, "walls": 0.15 },
   "slider": { "start": 1, "min": 0, "max": 1, "step": 0.05 },
   "voices": {
-    "airFan": {
-      "at": "Air fan",
+    "primaryAirFan": {
+      "at": "Primary air fan",
       "clearIn": ["boiler"],
       "volume": 0.57,
       "tones": [[230, 0.4], [460, 0.6], [575, 0.5]],
       "hiss": { "amount": 0.5, "from": 150, "to": 700 },
       "throb": { "hz": 7, "depth": 0.3 }
     },
-    "exhaustFan": {
-      "at": "Exhaust fan",
+    "idFan": {
+      "at": "ID fan",
       "clearIn": ["boiler"],
       "volume": 0.53,
       "tones": [[330, 0.4], [825, 0.8]],

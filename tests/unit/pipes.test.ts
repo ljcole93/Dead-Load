@@ -134,7 +134,7 @@ test('each feed pump sends some water back past an automatic valve and a limiter
 
 test('air goes from its fan to the boiler, and smoke by way of the dust collector up the stack', () => {
   const ends = DUCTS.map((d) => [d.points[0]!, d.points.at(-1)!].map((at) => EQUIPMENT.find((e) => nearTo(e, at, 0.1))?.name));
-  expect(ends).toEqual([['Air fan', 'Boiler'], ['Boiler', 'Dust collector'], ['Dust collector', 'Exhaust fan'], ['Exhaust fan', 'Stack']]);
+  expect(ends).toEqual([['Primary air fan', 'Boiler'], ['Boiler', 'Dust collector'], ['Dust collector', 'ID fan'], ['ID fan', 'Stack']]);
   expect(DUCTS.map((d) => d.valves.map((v) => v.kind))).toEqual([['damper'], ['damper'], [], []]);
 });
 

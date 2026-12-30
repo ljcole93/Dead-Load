@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 const OLD = [
   'sockets?', 'motor cabinets?', 'stair lights?', 'emergency lamps?', 'main switch', 'battery switch', 'battery panel',
   'station transformer', 'backup oil pump', 'cooling (water )?pumps?', 'make-up', 'chemical pump', 'air removal', 'intake screens?',
-  'travell?ing crane', 'door motors?', 'draught',
+  'travell?ing crane', 'door motors?', 'draught', 'exhaust fan', '(?<!primary |secondary )air fan',
 ];
 const old = new RegExp(`\\b(${OLD.join('|')})\\b`, 'i');
 

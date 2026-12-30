@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import night from '../../src/data/night.json' with { type: 'json' };
 import {
-  lightFire,
   type Plant,
   readPlant,
   runningPlant,
@@ -66,9 +65,12 @@ test('Too much air carries heat up the stack.', () => {
 });
 
 test("The boiler can't be relit until the furnace has been purged with air.", () => {
-  /** Tries to light the fire and feed it. */
+  /** Tries to light a burner. */
+  const light = (p: Plant): Plant => startMachine(startMachine(p, 'oilPump'), 'burnerA');
+  /** Tries to light the fire and feed it. A burner that lights is given time to warm the bed. */
   const relight = (p: Plant): Plant => {
-    const lit = lightFire(p);
+    let lit = startMachine(light(p), 'burnerB');
+    if (readPlant(lit).fireLit) lit = after(lit, 45);
     return after(setFuel(startMachine(startMachine(lit, 'feederA'), 'feederB'), 0.2), 15);
   };
 
@@ -83,11 +85,11 @@ test("The boiler can't be relit until the furnace has been purged with air.", ()
   const justBegun = after(startPurge(out), 1);
   const cutShort = after(setAir(justBegun, 0), 60);
   for (const unpurged of [out, airless, justBegun, cutShort]) {
-    expect(readPlant(lightFire(unpurged)).fireLit).toBe(false);
+    expect(readPlant(light(unpurged)).fireLit).toBe(false);
     expect(furnace(relight(unpurged))).toBeLessThan(VISIBLE);
   }
 
   const purged = after(startPurge(out), 60);
-  expect(readPlant(lightFire(purged)).fireLit).toBe(true);
+  expect(readPlant(light(purged)).fireLit).toBe(true);
   expect(furnace(relight(purged))).toBeGreaterThan(VISIBLE);
 });

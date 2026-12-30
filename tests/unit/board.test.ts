@@ -139,8 +139,8 @@ test.each([0.3, 0.6, 1])('from %s load, the boiler is tripped and relit from the
 
   // Too early for any of these, and each says so.
   expect(operator.set('Fuel', 0.5)).toMatch(/tripped/);
-  expect(operator.press('light')).toMatch(/tripped/);
-  expect(operator.press('feederA')).toMatch(/no fire/);
+  expect(operator.press('burnerA')).toMatch(/tripped/);
+  expect(operator.press('feederA')).toMatch(/tripped/);
 
   expect(operator.press('boiler')).toBeUndefined();
   expect(SWITCHES.boiler.label(operator.now)).toBe('Trip boiler');
@@ -148,16 +148,17 @@ test.each([0.3, 0.6, 1])('from %s load, the boiler is tripped and relit from the
   operator.wait(3);
   expect(SWITCHES.purge.state(operator.now)).toBe('Needed');
   expect(operator.press('purge')).toBeUndefined();
-  expect(operator.press('light')).toMatch(/full purge/);
+  expect(operator.press('feederA')).toMatch(/full purge/);
   operator.set('Fuel', 0.5);
   operator.wait(plant.purgeSeconds);
   expect(SWITCHES.purge.state(operator.now)).toBe('Done');
-  for (const step of ['light', 'feederA', 'feederB'] as const) {
+  // The bed is still hot, so it takes no burner.
+  for (const step of ['feederA', 'feederB'] as const) {
     expect(operator.press(step)).toBeUndefined();
     operator.wait(2);
   }
   operator.wait(30);
-  expect(SWITCHES.light.state(operator.now)).toBe('Lit');
+  expect(SWITCHES.feederA.state(operator.now)).toBe('Running');
   expect(operator.now.furnaceHeat).toBeGreaterThan(0.4);
   expect(operator.now.boilerTripped || operator.now.turbineTripped).toBe(false);
 });

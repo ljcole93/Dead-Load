@@ -37,8 +37,8 @@ const BUTTONS: [string, (p: Plant) => Plant][] = [
   ['Trip pump breaker', (p) => tripBreaker(p, runningPump(p))],
   ['Stick valve', (p) => breakDown(p, 'feedwaterValve')],
   ['Plug chute', (p) => breakDown(p, 'chuteA')],
-  ['Trip fan', (p) => breakDown(p, 'airFan')],
-  ['Trip fan breaker', (p) => tripBreaker(p, 'airFan')],
+  ['Trip fan', (p) => breakDown(p, 'primaryAirFan')],
+  ['Trip fan breaker', (p) => tripBreaker(p, 'primaryAirFan')],
   ['Black out', blackOut],
 ];
 

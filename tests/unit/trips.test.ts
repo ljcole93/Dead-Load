@@ -3,7 +3,6 @@ import { breakDown, EQUIPMENT, fix } from '../../src/sim/casualties.ts';
 import {
   closeBreaker,
   coldPlant,
-  lightFire,
   type Plant,
   readPlant,
   resetBoiler,
@@ -44,6 +43,8 @@ const boilerTripped = (p: Plant): boolean => readPlant(p).boilerTripped;
 const turbineTripped = (p: Plant): boolean => readPlant(p).turbineTripped;
 const backInService = (p: Plant): boolean => readPlant(p).fireLit && readPlant(p).townPower > 0.03;
 
+const burners = (p: Plant): Plant => startMachine(startMachine(startMachine(p, 'oilPump'), 'burnerA'), 'burnerB');
+
 /** Fixes everything, presses every step as soon as the plant allows it, and keeps the drum level steady. */
 function operate(p: Plant): Plant {
   const now = readPlant(p);
@@ -51,10 +52,10 @@ function operate(p: Plant): Plant {
   if (p.broken.chuteB) p = stopMachine(p, 'feederB');
   for (const equipment of EQUIPMENT) p = fix(p, equipment);
   // The backup generator goes first, or the rest are refused.
-  for (const machine of ['backupGenerator', 'airFan', 'exhaustFan', 'feedPumpA', 'conveyor'] as const) {
+  for (const machine of ['backupGenerator', 'idFan', 'primaryAirFan', 'feedPumpA', 'conveyor'] as const) {
     p = startMachine(p, machine);
   }
-  p = lightFire(startPurge(setAir(resetTurbine(resetBoiler(p)), 0.8)));
+  p = burners(startPurge(setAir(resetTurbine(resetBoiler(p)), 0.8)));
   p = setFuel(startMachine(startMachine(p, 'feederA'), 'feederB'), 0.5);
   p = setFeedwater(p, now.steamFlow + 4 * (0.5 - now.drumLevel));
   p = setLoad(p, now.steamPressure > 0.7 ? 0.3 : 0);
@@ -64,8 +65,13 @@ function operate(p: Plant): Plant {
 
 /** Every step that can be refused, and what pressing it does. */
 const STEPS: Record<Step, (p: Plant) => Plant> = {
-  airFan: (p) => startMachine(p, 'airFan'),
-  exhaustFan: (p) => startMachine(p, 'exhaustFan'),
+  primaryAirFan: (p) => startMachine(p, 'primaryAirFan'),
+  idFan: (p) => startMachine(p, 'idFan'),
+  secondaryAirFan: (p) => startMachine(p, 'secondaryAirFan'),
+  fgrFan: (p) => startMachine(p, 'fgrFan'),
+  oilPump: (p) => startMachine(p, 'oilPump'),
+  burnerA: (p) => startMachine(p, 'burnerA'),
+  burnerB: (p) => startMachine(p, 'burnerB'),
   feedPumpA: (p) => startMachine(p, 'feedPumpA'),
   feedPumpB: (p) => startMachine(p, 'feedPumpB'),
   conveyor: (p) => startMachine(p, 'conveyor'),
@@ -75,7 +81,6 @@ const STEPS: Record<Step, (p: Plant) => Plant> = {
   setFuel: (p) => setFuel(p, 0.7),
   setLoad: (p) => setLoad(p, 0.7),
   startPurge,
-  lightFire,
   closeBreaker,
   resetBoiler,
   resetTurbine,
@@ -88,7 +93,9 @@ const MISTAKES: ((p: Plant) => Plant)[] = [
   (p) => setLevelControl(p, true),
   (p) => setAir(p, 0),
   (p) => setAir(p, 1),
-  (p) => stopMachine(p, 'airFan'),
+  (p) => stopMachine(p, 'primaryAirFan'),
+  (p) => stopMachine(p, 'idFan'),
+  (p) => stopMachine(p, 'oilPump'),
   (p) => stopMachine(p, 'feedPumpA'),
   (p) => stopMachine(p, 'feederB'),
   (p) => stopMachine(p, 'conveyor'),
@@ -138,10 +145,10 @@ test('a tripped boiler takes no fuel until it is reset, purged and lit', () => {
   // The purge can run while the trip is still there, so no time is wasted.
   const purged = run(startPurge(tripped), 15);
   expect(readPlant(purged).purgeProgress).toBe(1);
-  expect(lightFire(purged)).toBe(purged);
+  expect(readPlant(burners(purged)).fireLit).toBe(false);
   const pushed = run(startMachine(setFuel(purged, 1), 'feederA'), 10);
   expect(readPlant(pushed)).toMatchObject({ fireLit: false, fuelFlow: 0 });
-  expect(readPlant(lightFire(resetBoiler(purged))).fireLit).toBe(true);
+  expect(readPlant(burners(resetBoiler(purged))).fireLit).toBe(true);
 });
 
 test('a trip on one side leaves the other side alone', () => {

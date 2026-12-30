@@ -164,7 +164,7 @@ async function board(say: Say): Promise<void> {
   await stage.play(0.5);
   if ((await page.locator('#board .alarm.sounding').count()) > 0) errors.push('Acknowledging did not quiet the alarms');
   await stage.picture('board-acknowledged');
-  await press('Leave board');
+  await press('Leave');
   await stage.play(0.5);
   if (await page.locator('#board').isVisible()) errors.push('One tap did not leave the board');
   if (!(await page.locator('#handheld').getByText('Turbine trip').isVisible())) errors.push('The handheld did not show the newest alarm');
@@ -940,7 +940,7 @@ async function menu(say: Say): Promise<void> {
   // The buttons under the menu still have to work, so step up to the board and back.
   await tap(stage, 'Use board');
   if (!(await page.locator('#board').isVisible())) errors.push('The test menu covers the Use button');
-  await tap(stage, 'Leave board');
+  await tap(stage, 'Leave');
   await stage.play(3);
   await stage.picture('test-menu');
   say(`Test menu: ${await page.locator('#stats').textContent()}`);

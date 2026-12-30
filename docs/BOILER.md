@@ -1,0 +1,95 @@
+# The fluidized bed boiler
+
+Approved by the owner 2026-12-29: the layout, the equipment, the board, the
+startup order and the diesel plan. All numbers are invented and in
+`src/data/plant.json`. How it behaves is rows 55 to 61 of BEHAVIORS.md.
+
+It is built in three pull requests:
+
+1. How it behaves, and the board (done).
+2. Burners, oil pump and pipe, flame and sound.
+3. The secondary and FGR fans: models, ducts, drives and breakers.
+
+Until 2 and 3, the board alone runs the oil pump, both burners and the
+secondary and FGR fans. They have no jobs, drives or breakers and can't break
+down, so nothing sends the player to a machine that isn't there. When 3 gives
+the two fans drives, add them to `Motor` and `Equipment` in `src/sim/plant.ts`,
+and to `CASUALTIES` in `casualties.ts`.
+
+## Layout
+
+- Nothing that is there now moves.
+- **Secondary air fan:** north-east corner, drive beside it. Its duct runs to
+  the north face of the boiler, with a riser up the face for the tertiary ports.
+- **FGR fan:** south wall, drive beside it. It takes gas from after the ID fan,
+  runs 4.6 m up over the west way, and blows into the primary air duct.
+- **Burners A and B:** on the two boiler faces that look at each other across
+  the gap. `art/boiler_house.py` already draws a round lighting-up burner plate
+  there, at x 5.55.
+- **Oil pump:** south-east corner. The pipe leaves the fuel day tank, runs along
+  the south wall and then up to both burners.
+- **Walking room:** the gap between the boiler halves goes from 7 m to 6 m.
+- **Breakers:** the switchgear's second metre from the north has five spare
+  drawers. They become two half-height breaker doors, "Secondary air fan F-3"
+  and "FGR fan F-4", with handles like the other four. The oil pump takes a
+  spare door in the motor control center.
+
+## Equipment
+
+| # | Item | What shows | Pull request |
+|---|------|-----------|--------------|
+| 1 | Secondary air fan | Fan, duct, tertiary riser | 3 |
+| 2 | Its drive | As the other fans | 3 |
+| 3 | Its breaker | Half-height switchgear door | 3 |
+| 4 | FGR fan | Fan, long duct from the ID outlet | 3 |
+| 5 | Its drive | As the other fans | 3 |
+| 6 | Its breaker | Half-height switchgear door | 3 |
+| 7 | Burners A and B | Burner body, firing down onto the bed | 2 |
+| 8 | Igniter and flame scanner, one each per burner | Small box and cable on the burner | 2 |
+| 9 | Sight port beside each burner | Round glass port that glows | 2 |
+| 10 | Burner oil pump | Small pump and motor | 2 |
+| 11 | Oil valves | Hand valve at the tank and each burner, shutoff valve at each burner, strainer and pressure gauge at the pump. All dark and chained | 2 |
+| 12 | Windbox | A plate band low on the boiler where the primary air enters | 3 |
+| 13 | Bed temperature probes | Small heads on the casing at bed level | 2 |
+| 14 | Bed drain | A short chute to the ash hopper | 3 |
+
+Burner air is taken from the primary air inside the casing, so nothing is drawn
+for it. Left out: a burner in the air duct, gas burners, sand silo and feed, ash
+cooler, second oil pump and return line, atomizing air, and the cyclone and loop
+seal of a circulating bed.
+
+## Notes for 2 and 3
+
+- **Oil pipe in the electrical room:** high, clear of the batteries, the room
+  fan and louver, and the signs on that wall. The cable tray is at 2.87 m, the
+  diesel pipes at 3.2 and 3.3, the generator's exhaust at 3.2 along x 18 and the
+  ceiling at 3.8, so about 3.5 at z 29.75 should clear them all (not tried).
+- **Drives:** use whatever cabinet `art/parts.py` has at the time.
+- **Switchgear:** `art/electrical_room.py` bay 2 is the second entry of `BAYS`.
+  `src/world/breakers.ts` says four handles, there will be six, and the
+  half-height door needs its own layout in `src/data/doors.json`.
+- **Motor control center:** its spares are in `WEST_SIDE`. The oil pump can take
+  the first three-part "Spare".
+- **Art:** plates are found by their place in the list, so run the art script
+  again after changing words (`bpy==5.3.1`).
+
+## Startup order
+
+1. Backup generator.
+2. ID fan.
+3. Primary air fan, feed pump, conveyor.
+4. Purge.
+5. Oil pump, then burners A and B.
+6. Wait for the bed temperature to reach the mark.
+7. Feeders. The wood lights and the burners go off.
+8. Turbine, breaker and load.
+
+The secondary and FGR fans can be started any time after the ID fan. The
+secondary fan is wanted before high load, or the fire smokes.
+
+## Diesel
+
+A full tank is 100%. A cold start uses 25%, on one burner or two. The backup
+generator uses 1% each game hour, so 12% a night, and none after dawn. The tank
+is full at the start of each night. Until there is a day (milestone 5) a session
+is one night, and the town's truck brings diesel with the wood after that.
