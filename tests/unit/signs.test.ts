@@ -19,14 +19,14 @@ const after = (plant: Plant, seconds: number) => {
 };
 
 test('a stopped fan runs down over a second or two, and the other keeps going', () => {
-  const stopped = readPlant(stopMachine(running(), 'airFan'));
+  const stopped = readPlant(stopMachine(running(), 'primaryAirFan'));
   const before = speedsNow(readPlant(running()));
   let speeds = stepSpeeds(before, stopped, 0.5);
-  expect(speeds.airFan).toBeGreaterThan(0);
-  expect(speeds.airFan).toBeLessThan(before.airFan);
+  expect(speeds.primaryAirFan).toBeGreaterThan(0);
+  expect(speeds.primaryAirFan).toBeLessThan(before.primaryAirFan);
   speeds = stepSpeeds(speeds, stopped, 3);
-  expect(speeds.airFan).toBe(0);
-  expect(speeds.exhaustFan).toBe(before.exhaustFan);
+  expect(speeds.primaryAirFan).toBe(0);
+  expect(speeds.idFan).toBe(before.idFan);
 });
 
 test('the turbine turns at the speed the plant has, so it coasts down slowly after a trip', () => {
@@ -110,11 +110,11 @@ test('everything that shakes or turns is on the map or in a room, with a model f
     }
   }
   expect(motion.shaking('Ash hopper')).toBe(0);
-  expect(modelName.inScene('Air fan turning')).toBe('Air_fan_turning');
+  expect(modelName.inScene('Primary air fan turning')).toBe('Primary_air_fan_turning');
 });
 
 test('a controller’s lamp is lit while its overload is tripped, and dark without power', () => {
-  for (const motor of ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'] as const) {
+  for (const motor of ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'] as const) {
     const running = runningPlant(0.6);
     expect(overloadLit(readPlant(running), motor), motor).toBe(false);
     // One that has only been stopped hasn't tripped.

@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import {
-  lightFire,
   type Machine,
   type Plant,
   readPlant,
@@ -22,6 +21,9 @@ function run(plant: Plant, seconds: number): Plant {
 /** Fire out, both feeders stopped, plenty of air. */
 const shutDown = run(setAir(setFuel(runningPlant(0.1), 0), 1), 60);
 const purged = run(startPurge(shutDown), 15);
+/** Tries to light a burner, with its oil on. */
+const light = (p: Plant): Plant => startMachine(startMachine(p, 'oilPump'), 'burnerA');
+const flame = (p: Plant): boolean => readPlant(p).fireLit;
 
 test('a steady plant burns clean at any load', () => {
   for (const load of [0, 0.3, 0.6, 1]) {
@@ -51,11 +53,12 @@ test('smoke clears once the air catches up', () => {
   expect(readPlant(run(setAir(smoking, 1), 10)).smoke).toBe(0);
 });
 
-test('it takes both fans to move air', () => {
-  for (const fan of ['airFan', 'exhaustFan'] as const) {
+test('it takes the ID fan and the primary air fan to move air', () => {
+  for (const fan of ['primaryAirFan', 'idFan'] as const) {
     const stopped = run(stopMachine(runningPlant(0.6), fan), 10);
     expect(readPlant(stopped).airFlow).toBe(0);
-    expect(readPlant(run(startMachine(stopped, fan), 10)).airFlow).toBeCloseTo(readPlant(stopped).airDemand);
+    const restarted = startMachine(startMachine(stopped, fan), 'primaryAirFan');
+    expect(readPlant(run(restarted, 10)).airFlow).toBeCloseTo(readPlant(stopped).airDemand);
   }
 });
 
@@ -80,15 +83,15 @@ test('the bin empties without the conveyor, and the fire goes out', () => {
 });
 
 test('the fire dies without air, and the feeders stop with it', () => {
-  const now = readPlant(run(stopMachine(runningPlant(0.6), 'airFan'), 60));
+  const now = readPlant(run(stopMachine(runningPlant(0.6), 'primaryAirFan'), 60));
   expect(now).toMatchObject({ fireLit: false, fuelFlow: 0, smoke: 0 });
-  expect(now.running).toMatchObject({ feederA: false, feederB: false, exhaustFan: true });
+  expect(now.running).toMatchObject({ feederA: false, feederB: false, idFan: true });
 });
 
-test("a feeder won't start without a fire", () => {
+test("a feeder won't start on an unpurged furnace, and lights the wood on a hot bed", () => {
   for (const feeder of ['feederA', 'feederB'] satisfies Machine[]) {
     expect(startMachine(shutDown, feeder)).toBe(shutDown);
-    expect(readPlant(startMachine(lightFire(purged), feeder)).running[feeder]).toBe(true);
+    expect(readPlant(startMachine(purged, feeder))).toMatchObject({ fireLit: true, running: { [feeder]: true } });
   }
 });
 
@@ -100,20 +103,20 @@ test('a purge needs strong air and no fire, and pressing it again changes nothin
   const halfway = run(startPurge(shutDown), 5);
   expect(readPlant(halfway).purgeProgress).toBeCloseTo(0.5, 1);
   expect(startPurge(halfway)).toBe(halfway);
-  expect(lightFire(halfway)).toBe(halfway);
+  expect(flame(light(halfway))).toBe(false);
 });
 
 test('a finished purge lasts until the air stops', () => {
   expect(readPlant(run(purged, 300)).purgeProgress).toBe(1);
-  const airless = run(stopMachine(purged, 'exhaustFan'), 10);
+  const airless = run(stopMachine(purged, 'idFan'), 10);
   expect(readPlant(airless).purgeProgress).toBe(0);
-  expect(readPlant(lightFire(airless)).fireLit).toBe(false);
+  expect(flame(light(airless))).toBe(false);
 });
 
 test('a new fire leaves time to start the feeders, then dies and needs another purge', () => {
-  const lit = lightFire(purged);
+  const lit = startMachine(purged, 'feederA');
   expect(readPlant(run(lit, 10)).fireLit).toBe(true);
   const dead = run(lit, 30);
   expect(readPlant(dead)).toMatchObject({ fireLit: false, purgeProgress: 0 });
-  expect(lightFire(dead)).toBe(dead);
+  expect(startMachine(dead, 'feederA')).toBe(dead);
 });

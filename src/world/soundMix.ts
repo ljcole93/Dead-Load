@@ -44,7 +44,7 @@ function roomsAt({ x, y, z }: Point): Room[] {
   return rooms.length ? rooms : ['outside'];
 }
 
-type Fan = 'airFan' | 'exhaustFan' | 'feedPumpA' | 'feedPumpB';
+type Fan = 'primaryAirFan' | 'idFan' | 'feedPumpA' | 'feedPumpB';
 
 /**
  * Whether each machine is turning, from 0, stopped, to 1, run up, which is how
@@ -53,8 +53,8 @@ type Fan = 'airFan' | 'exhaustFan' | 'feedPumpA' | 'feedPumpB';
 export type Spins = Record<Fan, number> & { speeds: Record<Fan, number> };
 
 const each = (value: (name: Fan) => number): Record<Fan, number> => ({
-  airFan: value('airFan'),
-  exhaustFan: value('exhaustFan'),
+  primaryAirFan: value('primaryAirFan'),
+  idFan: value('idFan'),
   feedPumpA: value('feedPumpA'),
   feedPumpB: value('feedPumpB'),
 });
@@ -96,8 +96,8 @@ const alarmSounding = (now: Readings, alarms: Alarms): boolean => now.gaugesLive
 function levels(spins: Spins, now: Readings, alarms: Alarms): Record<VoiceName, number> {
   const open = now.safetyValves;
   return {
-    airFan: spins.airFan,
-    exhaustFan: spins.exhaustFan,
+    primaryAirFan: spins.primaryAirFan,
+    idFan: spins.idFan,
     feedPumpA: spins.feedPumpA,
     feedPumpB: spins.feedPumpB,
     safetyValves: open > 0 ? data.leastOpen + (1 - data.leastOpen) * open : 0,

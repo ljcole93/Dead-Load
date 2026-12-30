@@ -32,7 +32,7 @@ import {
 } from '../../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../../src/sim/world.ts';
 
-const TRIPPING = ['feedPumpA', 'feedPumpB', 'airFan', 'exhaustFan'] as const satisfies Equipment[];
+const TRIPPING = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'] as const satisfies Equipment[];
 
 function run(plant: Plant, seconds: number): Plant {
   for (let i = 0; i < seconds * TICKS_PER_SECOND; i++) plant = stepPlant(plant);
@@ -56,7 +56,7 @@ test('every casualty leaves at least 45 seconds before a trip, except a fan trip
       for (const equipment of ['feedPumpA', 'feedwaterValve', 'chuteA', 'chuteB'] as const) {
         expect(secondsToTrip(breakDown(before, equipment)), `${equipment} at ${load}`).toBeGreaterThanOrEqual(45);
       }
-      for (const fan of ['airFan', 'exhaustFan'] as const) expect(secondsToTrip(breakDown(before, fan))).toBeLessThan(0.1);
+      for (const fan of ['primaryAirFan', 'idFan'] as const) expect(secondsToTrip(breakDown(before, fan))).toBeLessThan(0.1);
     }
   }
 });
@@ -141,12 +141,12 @@ test('the handwheel holds a stuck valve, but a working one goes back to its cont
 });
 
 test('stopping a fan by hand trips a lit boiler too, and it stays tripped until both fans run', () => {
-  for (const fan of ['airFan', 'exhaustFan'] as const) {
+  for (const fan of ['primaryAirFan', 'idFan'] as const) {
     const stopped = run(stopMachine(runningPlant(0.6), fan), 1);
     expect(readPlant(stopped)).toMatchObject({ boilerTripped: true, fireLit: false });
-    expect(whyNot(stopped, 'resetBoiler')).toMatch(/both fans/);
+    expect(whyNot(stopped, 'resetBoiler')).toMatch(/fans/);
     expect(resetBoiler(stopped)).toBe(stopped);
-    expect(readPlant(resetBoiler(startMachine(stopped, fan))).boilerTripped).toBe(false);
+    expect(readPlant(resetBoiler(startMachine(startMachine(stopped, fan), 'primaryAirFan'))).boilerTripped).toBe(false);
     // With no fire, there is nothing to trip.
     expect(tripped(run(stopMachine(runningPlant(0), fan), 60))).toBe(false);
   }
@@ -185,7 +185,7 @@ test('casualties strike between the shortest and the longest wait apart, and soo
 test('the four casualties are equally likely, and strike only what is running', () => {
   const struck = strikes(1, runningPlant(1), 1000).map((s) => s.equipment);
   const shareOf = (...equipment: Equipment[]): number => mean(struck.map((e) => Number(equipment.includes(e))));
-  for (const share of [shareOf('feedPumpA'), shareOf('feedwaterValve'), shareOf('chuteA', 'chuteB'), shareOf('airFan', 'exhaustFan')]) {
+  for (const share of [shareOf('feedPumpA'), shareOf('feedwaterValve'), shareOf('chuteA', 'chuteB'), shareOf('primaryAirFan', 'idFan')]) {
     expect(share).toBeGreaterThan(0.2);
     expect(share).toBeLessThan(0.3);
   }
@@ -201,7 +201,7 @@ test('the four casualties are equally likely, and strike only what is running', 
     schedule = next.schedule;
     for (const e of EQUIPMENT) if (stopped(next.plant, e) && !stopped(oneFeeder, e)) left.add(e);
   }
-  expect(left).toEqual(new Set(['feedPumpA', 'chuteA', 'airFan', 'exhaustFan']));
+  expect(left).toEqual(new Set(['feedPumpA', 'chuteA', 'primaryAirFan', 'idFan']));
 });
 
 test('the clock stops while the plant is down, but not for a casualty that is ignored', () => {

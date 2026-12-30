@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { dialNeedle, type Hands, IDLE, JOBS, startJob, stepJobs, WORKPLACES } from '../../src/sim/jobs.ts';
-import { lightFire, type Plant, readPlant, runningPlant, setAir, setFuel, setLevelControl, setLoad, startMachine, startPurge, stepPlant } from '../../src/sim/plant.ts';
+import { type Plant, readPlant, runningPlant, setAir, setFuel, setLevelControl, setLoad, startMachine, startPurge, stepPlant } from '../../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../../src/sim/world.ts';
 import { sessionPlant } from '../../src/ui/testPlant.ts';
 import { STATION } from '../../src/world/layout.ts';
@@ -44,12 +44,13 @@ test('a session can be brought from cold to powering the town', () => {
   };
   does('start backupGenerator');
   pass(6);
-  for (const machine of ['airFan', 'exhaustFan', 'feedPumpA', 'conveyor'] as const) p = startMachine(p, machine);
+  for (const machine of ['idFan', 'primaryAirFan', 'feedPumpA', 'conveyor'] as const) p = startMachine(p, machine);
   p = setAir(p, 0.6);
   pass(10);
   p = startPurge(p);
   pass(15);
-  p = lightFire(p);
+  for (const machine of ['oilPump', 'burnerA', 'burnerB'] as const) p = startMachine(p, machine);
+  pass(45);
   p = setFuel(startMachine(startMachine(p, 'feederA'), 'feederB'), 0.5);
   p = setLevelControl(p, true);
   pass(90);

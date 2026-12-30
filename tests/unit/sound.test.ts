@@ -19,35 +19,35 @@ function hear(plant: Plant, ear = AT_BOARD, alarms = NO_ALARMS) {
 }
 
 test('nearer is louder', () => {
-  const at = SOURCES.airFan;
-  const from = (metres: number) => hear(running(), { x: at.x + metres, y: 1.6, z: at.z }).airFan.gain;
+  const at = SOURCES.primaryAirFan;
+  const from = (metres: number) => hear(running(), { x: at.x + metres, y: 1.6, z: at.z }).primaryAirFan.gain;
   expect(from(4)).toBeGreaterThan(from(8));
   expect(from(8)).toBeGreaterThan(from(11));
 });
 
 test('the control room hears both fans, quieter and duller than in the boiler house', () => {
   const board = hear(running());
-  const beside = hear(running(), { ...SOURCES.airFan, y: 1.6 });
-  for (const fan of ['airFan', 'exhaustFan'] as const) {
+  const beside = hear(running(), { ...SOURCES.primaryAirFan, y: 1.6 });
+  for (const fan of ['primaryAirFan', 'idFan'] as const) {
     expect(board[fan].gain).toBeGreaterThan(0.04);
     expect(board[fan].cutoff).toBeLessThan(beside[fan].cutoff);
   }
-  expect(beside.airFan.gain).toBeGreaterThan(3 * board.airFan.gain);
+  expect(beside.primaryAirFan.gain).toBeGreaterThan(3 * board.primaryAirFan.gain);
 });
 
 test('a stopped machine is silent, and one that trips runs down over a second or two', () => {
   expect(hear(running()).feedPumpB.gain).toBe(0);
-  const tripped = readPlant(stepPlant(breakDown(running(), 'airFan')));
+  const tripped = readPlant(stepPlant(breakDown(running(), 'primaryAirFan')));
   let spins = spinsNow(readPlant(running()));
   spins = stepSpins(spins, tripped, 0.5);
-  const slowing = mixAt(spins, tripped, NO_ALARMS, AT_BOARD).airFan;
+  const slowing = mixAt(spins, tripped, NO_ALARMS, AT_BOARD).primaryAirFan;
   expect(slowing.gain).toBeGreaterThan(0);
-  expect(slowing.gain).toBeLessThan(hear(running()).airFan.gain);
+  expect(slowing.gain).toBeLessThan(hear(running()).primaryAirFan.gain);
   expect(slowing.pitch).toBeLessThan(1);
   for (let i = 0; i < 20; i++) spins = stepSpins(spins, tripped, 0.1);
-  expect(mixAt(spins, tripped, NO_ALARMS, AT_BOARD).airFan.gain).toBe(0);
-  expect(spins.exhaustFan).toBe(1);
-  expect(spins.speeds.exhaustFan).toBe(readPlant(running()).motorSpeed.exhaustFan);
+  expect(mixAt(spins, tripped, NO_ALARMS, AT_BOARD).primaryAirFan.gain).toBe(0);
+  expect(spins.idFan).toBe(1);
+  expect(spins.speeds.idFan).toBe(readPlant(running()).motorSpeed.idFan);
 });
 
 test('the safety valves are as loud as they are open', () => {
@@ -81,7 +81,7 @@ test('the alarm can be heard in every hall and both yards', () => {
 
 test('everything sounding at once still fits, wherever it is heard from', () => {
   const now = { ...readPlant(running()), safetyValves: 1 };
-  const all = { airFan: 1, exhaustFan: 1, feedPumpA: 1, feedPumpB: 1 };
+  const all = { primaryAirFan: 1, idFan: 1, feedPumpA: 1, feedPumpB: 1 };
   const spins = { ...all, speeds: all };
   const alarms = stepAlarms(NO_ALARMS, { ...now, stationPowered: false });
   for (const ear of [AT_BOARD, IN_YARD, ...VOICES.map((v) => SOURCES[v])]) {
