@@ -31,22 +31,29 @@ NEWER = (0.35, 0.385, 0.385)
 EAST, WEST, SOUTH, NORTH, UP = (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)
 
 
-def hatch(m, at, way, wide, tall, tint=WORN, dogs=2):
-    """A bolted access door on a wall, with hinges and clamps."""
+def hatch(m, at, way, wide, tall, tint=WORN, dogs=2, backed=True, plain=False):
+    """
+    A bolted access door on a wall, with hinges and clamps. backed False leaves
+    out the faces against the wall, and plain the hinges and clamps, for one too
+    high to make them out.
+    """
     x, y, z = at
     facing_x = abs(way[0]) > 0
     s = way[0] + way[2]
 
     def slab(a0, a1, b0, b1, c0, c1, paint, bevel=0.0):
         lo, hi = sorted((s * c0, s * c1))
+        against = '' if backed else ('west' if s > 0 else 'east') if facing_x else ('north' if s > 0 else 'south')
         if facing_x:
-            m.box((x + lo, y + b0, z + a0), (x + hi, y + b1, z + a1), paint, bevel=bevel)
+            m.box((x + lo, y + b0, z + a0), (x + hi, y + b1, z + a1), paint, bevel=bevel, skip=against)
         else:
-            m.box((x + a0, y + b0, z + lo), (x + a1, y + b1, z + hi), paint, bevel=bevel)
+            m.box((x + a0, y + b0, z + lo), (x + a1, y + b1, z + hi), paint, bevel=bevel, skip=against)
 
     w, h = wide / 2, tall / 2
     slab(-w - 0.05, w + 0.05, -h - 0.05, h + 0.05, 0, 0.03, STEEL)
     slab(-w, w, -h, h, 0.03, 0.07, tint)
+    if plain:
+        return
     for b in (-h * 0.6, h * 0.6):
         slab(-w - 0.045, -w + 0.09, b - 0.02, b + 0.02, 0.07, 0.085, DARK)
     for i in range(dogs):

@@ -1,8 +1,9 @@
 {
   "about": "How the dead look. Where they are and what they do is src/combat's. Heights are metres. Each one of them takes the body with its number.",
   "detail": {
-    "about": "Which of three bodies each is drawn with: the full one, the light one, or a distant one of a few boxes made from the full one's skeleton. All that can be seen are drawn, in one go. triangles is how many they may add to a picture, their shadows and the dark patches under them included, and the nearest get the better bodies for as long as that lasts. tight is for when the turbine hall is in sight, or the eyes are over the walls up on the boiler, which leave the least room. One that has a better body counts as slack metres nearer.",
+    "about": "Which of three bodies each is drawn with: the full one, the light one, or a distant one of a few boxes made from the full one's skeleton. All that can be seen are drawn, in one go. triangles is how many they may add to a picture, their shadows and the dark patches under them included, and the nearest get the better bodies for as long as that lasts. tight is for when the turbine hall is in sight, or the eyes are over the walls up on the boiler, which leave the least room, and boiler for when the boiler house is in sight from below, which leaves room for the gun and for what is still to be built there. One that has a better body counts as slack metres nearer.",
     "roomy": { "triangles": 22000, "full": 4, "shadows": 3 },
+    "boiler": { "triangles": 17000, "full": 4, "shadows": 3 },
     "tight": { "triangles": 9000, "full": 1, "shadows": 1 },
     "fullWithin": 8,
     "lightWithin": 16,

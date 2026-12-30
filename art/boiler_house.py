@@ -26,13 +26,17 @@ BUCKSTAYS = (1.85, 2.9, 5.5, 7.7, 9.45, 11.1, 12.55)
 
 
 def port(m, at, way):
-    """An overfire air port, shut: a short nozzle with a cover and the lever of its damper. There are many, so each is plain."""
+    """
+    An overfire air port, shut: a short nozzle with a cover and the lever of its
+    damper. There are many, so each has only the faces that can be seen.
+    """
     along = (way[2], 0, -way[0])
     step = lambda out, aside=0, up=0: [p + w * out + u * aside + (up if i == 1 else 0) for i, (p, w, u) in enumerate(zip(at, way, along))]
-    m.tube([step(0), step(0.04)], 0.2, STEEL, sides=8, caps=False)
-    m.disc(step(0.04), way, 0.2, 0.001, STEEL, sides=8)
-    m.disc(step(0.04), way, 0.13, 0.07, WORN, sides=8)
-    m.tube([step(0.12), step(0.12, 0.2, 0.2)], 0.012, GRIP, sides=3, caps=False)
+    for start, end, radius, paint in ((0, 0.04, 0.2, STEEL), (0.04, 0.11, 0.13, WORN)):
+        m.tube([step(start), step(end)], radius, paint, sides=8, caps=False)
+        turns = [2 * math.pi * i / 8 for i in range(8)]
+        m.face([step(end, math.cos(a) * radius, math.sin(a) * radius) for a in turns], paint)
+    m.tube([step(0.11), step(0.11, 0.2, 0.2)], 0.012, GRIP, sides=3, caps=False)
 
 
 def boiler(name, w, h, d, bottom=0):
@@ -93,14 +97,14 @@ def boiler(name, w, h, d, bottom=0):
     # Inspection doors on every side, low where the bed is and high up the furnace.
     for sx, way in ((1, EAST), (-1, WEST)):
         for dz in (-2.0, 1.9):
-            hatch(m, (sx * cx, 2.32, dz), way, 0.46, 0.46)
-        hatch(m, (sx * cx, 8.55, -1.1), way, 0.6, 0.6)
-        hatch(m, (sx * cx, 11.8, 1.2), way, 0.6, 0.6)
+            hatch(m, (sx * cx, 2.32, dz), way, 0.46, 0.46, backed=False)
+        hatch(m, (sx * cx, 8.55, -1.1), way, 0.6, 0.6, backed=False, plain=True)
+        hatch(m, (sx * cx, 11.8, 1.2), way, 0.6, 0.6, backed=False, plain=True)
     for sz, way in ((1, SOUTH), (-1, NORTH)):
-        hatch(m, (-1.7, 2.32, sz * cz), way, 0.46, 0.46)
-        hatch(m, (1.5, 4.15, sz * cz), way, 0.46, 0.46)
-        hatch(m, (-0.4, 8.55, sz * cz), way, 0.6, 0.6)
-        hatch(m, (0.9, 11.8, sz * cz), way, 0.46, 0.46)
+        hatch(m, (-1.7, 2.32, sz * cz), way, 0.46, 0.46, backed=False)
+        hatch(m, (1.5, 4.15, sz * cz), way, 0.46, 0.46, backed=False)
+        hatch(m, (-0.4, 8.55, sz * cz), way, 0.6, 0.6, backed=False, plain=True)
+        hatch(m, (0.9, 11.8, sz * cz), way, 0.46, 0.46, backed=False, plain=True)
     for sx, way in ((1, EAST), (-1, WEST)):
         for y in OVERFIRE:
             for i in range(5):
@@ -146,7 +150,7 @@ def bridge(name, w, h, d, bottom):
         for y in (0.35, *(b - bottom for b in BUCKSTAYS if b > bottom)):
             m.beam((sx * cx, y, -z), (sx * cx, y, z), out, 0.17, inset - 0.01, STEEL)
         for y, dz in ((1.6, -2.6), (1.6, 2.6), (3.95, 0), (7.2, -1.8)):
-            hatch(m, (sx * cx, y, dz), out, 0.5, 0.5)
+            hatch(m, (sx * cx, y, dz), out, 0.5, 0.5, backed=False, plain=y + bottom > 8)
         m.tube([(sx * (cx + 0.07), 12.15 - bottom, -z), (sx * (cx + 0.07), 12.15 - bottom, z)], 0.065, LAGGING, sides=10, caps=False)
         for dz, r, paint in ((-1.2, 0.055, LAGGING), (1.35, 0.04, PIPE)):
             m.tube([(sx * (cx + r + 0.012), 0.25, dz), (sx * (cx + r + 0.012), h, dz)], r, paint, sides=8, caps=False)

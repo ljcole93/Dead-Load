@@ -137,7 +137,7 @@ test('all that can be seen are drawn, the nearest best, within the triangles all
   const none: Tier[] = Array(20).fill(NONE);
   // All twenty close by, which is the most there can be to draw.
   const away = Array.from({ length: 20 }, (_, i) => 2 + i * 0.3);
-  for (const { triangles: allowed, full } of [dead.detail.roomy, dead.detail.tight]) {
+  for (const { triangles: allowed, full } of [dead.detail.roomy, dead.detail.boiler, dead.detail.tight]) {
     const tiers = pick(away, none, { triangles: allowed, full }, rules);
     expect(tiers.every((t) => t !== NONE)).toBe(true);
     expect(tiers[0]).toBeGreaterThanOrEqual(LIGHT);

@@ -225,6 +225,11 @@ export interface HallPlan {
   covers?: { x: number; z: number; w: number; d: number; kind: string }[];
   /** Models that hang on a wall or from something, or hold the building up, and are too shallow or too high to be in the way. */
   fixtures?: { model: string; x: number; z: number; height: number; faces: string }[];
+  /**
+   * Of those in boxCasters, the ones so big that only the box casts their shadow,
+   * and that are left out of the picture for somebody standing on top of them.
+   */
+  casings?: string[];
   /** Painted signs on its walls, or on the walls just outside its doors, by their names in the plates. */
   wallSigns?: { sign: string; x: number; z: number; height: number; wide: number; faces: string }[];
 }
@@ -237,6 +242,8 @@ export interface Hall {
   outside: Group;
   /** What stands over the walls of one open to the sky. */
   overWalls: Group;
+  /** The sides of the big casings, and the boxes on whose tops nobody can see them. */
+  casing: { meshes: Mesh[]; under: readonly Rect[] };
   room: Room;
   /** The wheel of the hand valve, if the valve is in here. It turns about its own z. */
   wheel: Mesh | undefined;
@@ -594,8 +601,12 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   function place(name: string, where: Matrix4, shades = true, from?: Object3D, leaveOut?: string, slot = 0): void {
     // Small fittings are left out of the shadows, where they'd never be missed.
     const boxed = boxCasters[name.split(' ')[0]!] !== undefined;
+    // On one this big the fittings' own shadows are lost beside the box's.
+    const casing = plan.casings?.includes(name.split(' ')[0]!) ?? false;
+    if (casing) shades = false;
     for (const { kind, shape } of pieces(name, from ?? model.scene)) {
       if (kind === leaveOut) continue;
+      if (casing) shape.userData['casing'] = true;
       if (slot) shape.setAttribute('motion', new Float32BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(slot), 1));
       put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape.applyMatrix4(where));
     }
@@ -717,6 +728,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   // What stands over the walls, seen from the yards but from no other room.
   const overWalls = new Group();
   const still: Mesh[] = [];
+  const casing: Mesh[] = [];
   for (const [kind, list] of shapes) {
     // In halves, or quarters for the paint on all the steel, so that what is behind you needn't
     // be drawn. Steel that spans the room is kept apart, or a quarter would reach all the way over.
@@ -727,7 +739,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       const half = min.z + max.z < minZ + maxZ ? 'north' : 'south';
       const side = max.x - min.x > (maxX - minX) / 2 ? 'across' : min.x + max.x < minX + maxX ? 'west' : 'east';
       const over = !plan.ceiling && max.y > WALL_HEIGHT + 0.5;
-      const where = min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : over ? 'above' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      const split = kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      const where = min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : over ? (shape.userData['casing'] ? `casing ${half}` : `above ${split}`) : split;
       parts.set(where, [...(parts.get(where) ?? []), plain(shape)]);
     }
     for (const [where, some] of parts) {
@@ -736,8 +749,9 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       mesh.receiveShadow = kind !== 'glow';
       // Drawn before the little that lies under them.
       mesh.renderOrder = -1;
-      (where === 'beyond' ? outside : where === 'above' ? overWalls : group).add(mesh);
+      (where === 'beyond' ? outside : where.startsWith('above') || where.startsWith('casing') ? overWalls : group).add(mesh);
       still.push(mesh);
+      if (where.startsWith('casing')) casing.push(mesh);
     }
   }
   group.add(lamps.cast(shadows, room));
@@ -776,6 +790,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     still,
     outside,
     overWalls,
+    casing: { meshes: casing, under: EQUIPMENT.filter((e) => mine(e) && plan.casings?.includes(e.name)) },
     room,
     wheel,
     handwheel,

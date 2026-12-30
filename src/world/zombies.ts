@@ -346,7 +346,7 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
     return made;
   };
   const room = (tiers: readonly Tier[]) => tiers.reduce<number>((sum, t) => sum + cost[t] * 3, 0);
-  const most = Math.max(data.detail.roomy.full, data.detail.tight.full);
+  const most = Math.max(data.detail.roomy.full, data.detail.boiler.full, data.detail.tight.full);
   const bodies = mesh(listed(geometry, room([...Array<Tier>(most).fill(FULL), ...Array<Tier>(SLOTS - most).fill(LIGHT)])));
   bodies.renderOrder = -1;
   bodies.receiveShadow = true;
@@ -493,7 +493,7 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
         return Math.hypot(shown.x - eye.x, shown.y + 1 - eye.y, shown.z - eye.z);
       });
       // Over the walls, from up on the boiler, the yards are in the picture too.
-      const allowed = seen.has('turbine') || eye.y > STATION.WALL_HEIGHT ? data.detail.tight : data.detail.roomy;
+      const allowed = seen.has('turbine') || eye.y > STATION.WALL_HEIGHT ? data.detail.tight : seen.has('boiler') ? data.detail.boiler : data.detail.roomy;
       // Their shadows and the patches under them come out of the same allowance.
       const inView = away.filter((far) => far !== Infinity).length;
       const others = allowed.shadows * cost[LIGHT] + inView * SHADOW_SIDES;

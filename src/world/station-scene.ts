@@ -188,6 +188,11 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
       // Not from the gate yard: from anywhere in it the line over its wall passes high over the highest pipe.
       for (const hall of Object.values(halls)) hall.overWalls.visible = open && eye.x <= BUILDING.maxX;
       for (const { part, box } of still) part.visible = view.intersectsBox(box);
+      // On top of a casing its own sides are out of sight: the deck up there reaches its edges.
+      for (const { casing } of Object.values(halls)) {
+        const on = casing.under.some((r) => eye.y > (r.top ?? 0) && eye.x >= r.minX && eye.x <= r.maxX && eye.z >= r.minZ && eye.z <= r.maxZ);
+        if (on) for (const mesh of casing.meshes) mesh.visible = false;
+      }
       const hidden = screened(eye);
       if (hidden) for (const mesh of yards.flank[hidden]) mesh.visible = false;
       // Up on the boiler, over the walls of the building.
