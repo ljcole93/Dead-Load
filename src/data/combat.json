@@ -13,7 +13,7 @@
     "spotsPerTick": 3000
   },
   "dead": {
-    "about": "What the dead do. Speeds are metres a second. health is how much damage one takes before it falls. apart is how close two of them come, and shove how far one can be pushed aside in a tick. paceSpread is how much they differ in speed. A way is worked out spotsPerTick at a time, and noiseWays is how many loud places can have one at once.",
+    "about": "What the dead do. Speeds are metres a second. health is how much damage one takes before it falls. apart is how close two of them come, and two pounding on the same thing stand abreast that part of it apart or more, and shove how far one can be pushed aside in a tick. paceSpread is how much they differ in speed. A way is worked out spotsPerTick at a time, and noiseWays is how many loud places can have one at once.",
     "walkSpeed": 0.8,
     "chaseSpeed": 1.6,
     "paceSpread": 0.1,
@@ -21,6 +21,7 @@
     "hitSeconds": 0.9,
     "fallSeconds": 1.4,
     "apart": 0.6,
+    "abreast": 0.85,
     "shove": 0.05,
     "reachMetres": 1,
     "levelMetres": 1,
@@ -38,6 +39,20 @@
     "sightTicks": 4,
     "spotsPerTick": 600,
     "noiseWays": 2
+  },
+  "face": {
+    "about": "Keeping their bodies out of a shut door and a standing section. A body of the model's size keeps its middle armMetres off the face, which is where its hands land when it pounds, or reachArmMetres while it reaches for the player; each is kept that far times its own size, wide * tall / modelMetres, with the sizes of src/data/zombies.json. tests/unit/faces.test.ts holds these against the model. asideMetres is how far past a door's sides the same holds, for those reaching in round its frame. handsMetres is how far in from a door's sides the middle of one pounding on it must be. A door shut on one pushes it back pushMetres a tick. One killed within fallMetres of a door or standing section, or fallAsideMetres past its ends, drops where it stands. bandMetres is how far a door's bands stand out, wireMetres half the thickness of the fence and gateMetres that of the gate.",
+    "armMetres": 0.945,
+    "reachArmMetres": 1.02,
+    "modelMetres": 1.75,
+    "asideMetres": 0.55,
+    "handsMetres": 0.4,
+    "pushMetres": 0.1,
+    "fallMetres": 2.1,
+    "fallAsideMetres": 1.3,
+    "bandMetres": 0.012,
+    "wireMetres": 0.025,
+    "gateMetres": 0.05
   },
   "noise": {
     "about": "A noise's loudness is how many metres it carries, and it is heard as that less the distance to it. The plant's are at the machines named. load is for full output and safetyValves for wide open. shot, sprint and steamBlast are for whatever makes those. fadeMetres is how fast a remembered noise dies away, a second. A noise within samePlace metres of the one being followed is the same one, and another has to be louder by margin to draw one away. One that has come within arriveMetres stands there.",
