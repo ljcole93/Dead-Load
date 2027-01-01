@@ -445,7 +445,7 @@ def light(m, at, way, radius, tint, material='paint'):
 
 # What each section of the motor control center feeds, from the top down: how many twelfths of its height, and the name.
 WEST_SIDE = (
-    ((3, 'Spare'), (3, 'Stairway lights'), (3, 'Spare'), (3, 'Spare')),
+    ((3, 'Oil pump'), (3, 'Stairway lights'), (3, 'Spare'), (3, 'Spare')),
     ((6, 'Battery charger'), (6, 'Battery charger')),
     ((4, 'Main oil pump'), (4, 'Spare'), (4, 'Turning gear')),
     ((4, 'Fuel feeder A'), (4, 'Fuel feeder B'), (4, 'Spare')),
@@ -475,7 +475,7 @@ UNITS.update({
     'Condensate pump A': 'Condensate|pump A', 'Condensate pump B': 'Condensate|pump B',
     'Vacuum pump': 'Vacuum|pump', 'Makeup water pump': 'Makeup water|pump', 'Chemical feed pump': 'Chemical|feed pump',
     'Bridge crane': 'Bridge|crane', 'Dust collector': 'Dust|collector', 'Traveling screens': 'Traveling|screens',
-    'Welding receptacles': 'Welding|receptacles', 'Door operators': 'Door|operators', 'Room fan': 'Room|fan',
+    'Welding receptacles': 'Welding|receptacles', 'Door operators': 'Door|operators', 'Room fan': 'Room|fan', 'Oil pump': 'Oil|pump',
 })
 
 

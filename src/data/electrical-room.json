@@ -54,7 +54,7 @@
       ["Battery charger CH-2|480 V in · 125 V DC out", 4.3], ["DC panel DP-1|125 V DC", 4.5], ["Emergency|lights", 3.7],
       ["Gauges", 3.7], ["Breaker|controls", 3.7], ["Emergency|oil pump", 3.7],
       ["Relays", 3.7], ["Spare", 3.7], ["Battery|disconnect", 1.6],
-      "Room fan"
+      "Room fan", ["Oil|pump", 2.9]
     ]
   },
   "wallSigns": [

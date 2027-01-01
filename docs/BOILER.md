@@ -8,12 +8,12 @@ It is built in four pull requests:
 
 1. How it behaves, and the board (done).
 2. A taller furnace, with room for overfire air (done).
-3. Burners, oil pump and pipe, flame and sound.
+3. Burners, oil pump and pipe, flame and sound (done).
 4. The secondary and FGR fans: models, ducts, drives and breakers.
 
-Until 3 and 4, the board alone runs the oil pump, both burners and the
-secondary and FGR fans. They have no jobs, drives or breakers and can't break
-down, so nothing sends the player to a machine that isn't there. When 4 gives
+The board alone runs the oil pump and both burners, and until 4 the secondary
+and FGR fans. None of them has a job, drive or breaker or can break down. When 4
+gives
 the two fans drives, add them to `Motor` and `Equipment` in `src/sim/plant.ts`,
 and to `CASUALTIES` in `casualties.ts`.
 
@@ -86,10 +86,10 @@ seal of a circulating bed.
 
 ## Notes for 3 and 4
 
-- **Oil pipe in the electrical room:** high, clear of the batteries, the room
-  fan and louver, and the signs on that wall. The cable tray is at 2.87 m, the
-  diesel pipes at 3.2 and 3.3, the generator's exhaust at 3.2 along x 18 and the
-  ceiling at 3.8, so about 3.5 at z 29.75 should clear them all (not tried).
+- **Oil pipe:** built at 3.5 m, z 29.75, through the electrical room, clear of
+  all that is on that wall. In the boiler house it drops to the pump, runs back
+  at 3.4 m along the south wall and the boiler's east face, and crosses the
+  aisle to burner A at 4.45 m.
 - **Drives:** use whatever cabinet `art/parts.py` has at the time.
 - **Switchgear:** `art/electrical_room.py` bay 2 is the second entry of `BAYS`.
   `src/world/breakers.ts` says four handles, there will be six, and the
