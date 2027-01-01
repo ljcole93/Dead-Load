@@ -75,6 +75,40 @@ test.each(MOVIES)('in %s neither cuff opens: the knit meets its glove and ends i
   }
 });
 
+/** Each movement by itself, from its first picture to its last. */
+const moving = (): [string, Frame[]][] => {
+  const parts = new Map<string, Frame[]>();
+  const add = (frames: Frame[]) => {
+    let last = '';
+    let shell = 0;
+    for (const frame of frames) {
+      if (frame.move !== last) shell++;
+      last = frame.move;
+      if (frame.move === 'hold') continue;
+      const name = `${frame.move} ${shell}`;
+      parts.set(name, [...(parts.get(name) ?? []), frame]);
+    }
+  };
+  add(film('', 0, 10.5));
+  add(film('lower', 0.6, 0.65));
+  add(film('hold', 0.5, 0.95, 'fire'));
+  return [...parts];
+};
+
+// Two stiff hands bolted to a gun is what this is against.
+test('in every movement some joint of each hand is always turning', () => {
+  const window = 9; // 0.15 s
+  const all = moving();
+  expect(new Set(all.map(([name]) => name.split(' ')[0]))).toEqual(new Set(['raise', 'fire', 'loadStart', 'loadShell', 'loadEnd', 'lower']));
+  for (const [name, frames] of all)
+    for (const side of ['left', 'right'] as const)
+      for (let from = 0; from + window < frames.length; from++) {
+        const pictures = frames.slice(from, from + window + 1).map((frame) => FINGERS.flatMap((finger) => frame.fingers[side][finger]));
+        const most = Math.max(...pictures[0]!.map((_, k) => Math.max(...pictures.map((p) => p[k]!)) - Math.min(...pictures.map((p) => p[k]!))));
+        expect(most, `${side} in ${name}, from picture ${from}`).toBeGreaterThanOrEqual(1);
+      }
+});
+
 test('loading, the left hand only comes to rest where it touches something', () => {
   const frames = MOVIES.find(([name]) => name === 'load')![1];
   frames.slice(1).forEach((b, i) => {
@@ -97,8 +131,8 @@ test('through the whole load the wrist is never flung, jerked or lifted after th
     if (before) {
       const now = frame.hand.distanceTo(before.hand) * 60;
       // JUST's hand is quicker to and from the pouch than the old path was.
-      expect(now, `speed at ${n} in ${frame.move}`).toBeLessThanOrEqual(4.5);
-      if (!frame.touch && !before.touch) expect(Math.abs(now - speed) * 60, `change of speed at ${n} in ${frame.move}`).toBeLessThanOrEqual(70);
+      expect(now, `speed at ${n} in ${frame.move}`).toBeLessThanOrEqual(4.2);
+      if (!frame.touch && !before.touch) expect(Math.abs(now - speed) * 60, `change of speed at ${n} in ${frame.move}`).toBeLessThanOrEqual(60);
       // From the click to the pouch, never up. The frame after it is still on the gun.
       if (clicked >= 0 && n > clicked + 1 && frame.move === 'loadShell' && before.move === 'loadShell' && !frame.touch)
         expect(frame.hand.y - before.hand.y, `rising at ${n}`).toBeLessThan(0.0005);
@@ -123,10 +157,10 @@ test.each([
       const wrist = side === 'left' ? frame.hand : frame.rightWrist;
       const on = at.clone().add(new Vector3(0, 0, side === 'left' ? frame.pump : 0)).applyQuaternion(frame.gunTurn).add(frame.gun);
       if (wrist.distanceTo(on) > 0.001) return;
-      // The left hand is on its way off or on while its fingers are not yet round
-      // the wood; at every other time it is meant to be holding.
+      // While a finger is off the grip, lifted or on its way off or on, that hand
+      // is not measured; at every other time it is meant to be holding.
       const apart = FINGERS.flatMap((name) => frame.fingers[side][name].map((v, i) => Math.abs(v - POSES.grip[side][name][i]!)));
-      if (side === 'left' && (move === 'load') && Math.max(...apart) > 1) return;
+      if (Math.max(...apart) > 1) return;
       const way = `${frame.pump.toFixed(3)} ${Object.values(frame.fingers[side]).flat().map((v) => v.toFixed(0))}`;
       if (seen.has(way)) return;
       seen.add(way);

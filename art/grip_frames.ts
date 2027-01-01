@@ -21,8 +21,8 @@ function joints(side: Side, of: Pose) {
 }
 
 function bones(frame: Frame) {
-  const left = arm('left', frame.hand, frame.handTurn, frame.back, frame.lead);
-  const right = arm('right', frame.rightWrist, frame.rightTurn, frame.back, frame.rightLead);
+  const left = arm('left', frame.hand, frame.handTurn, frame.back, frame.lead, frame.give, frame.trail);
+  const right = arm('right', frame.rightWrist, frame.rightTurn, frame.back, frame.rightLead, frame.rightGive, frame.rightTrail);
   return {
     move: frame.move,
     gun: pose(frame.gun, frame.gunTurn),

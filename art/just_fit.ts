@@ -31,6 +31,13 @@ const EASE = 0.9;
 const clamp = (x: number, low = 0, high = 1) => Math.min(high, Math.max(low, x));
 const smooth = (x: number) => clamp(x) ** 3 * (10 - 15 * clamp(x) + 6 * clamp(x) ** 2);
 const vector = (v: readonly number[]) => new Vector3(v[0], v[1], v[2]);
+/** Part way from one turn to another by the way their signs say, long or short. */
+function round_about(a: Quaternion, b: Quaternion, t: number): Quaternion {
+  const angle = Math.acos(clamp(a.dot(b), -1, 1));
+  if (angle < 1e-4) return a.clone();
+  const [from, to] = [Math.sin((1 - t) * angle) / Math.sin(angle), Math.sin(t * angle) / Math.sin(angle)];
+  return new Quaternion(a.x * from + b.x * to, a.y * from + b.y * to, a.z * from + b.z * to, a.w * from + b.w * to).normalize();
+}
 const basis = (x: Vector3, y: Vector3, z: Vector3) => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
 
 // Their gun's own directions: its bones run to its right, with -x up and z back.
@@ -115,6 +122,8 @@ const still = (left: { at: Vector3; turn: Quaternion }, right: { at: Vector3; tu
     fingers,
     back: 0,
     lead: new Vector3(),
+    give: 0,
+    rightGive: 0,
     rightLead: new Vector3(),
   }) as unknown as Frame;
 
@@ -355,6 +364,11 @@ function smoothOut(samples: Sample[]): void {
     });
   };
   apply((s) => s.left.at.toArray(), (s, v) => (s.left.at = vector(v)));
+  // A turn and its negative are the same turn, but not the same to average.
+  samples.forEach((s, n) => {
+    const q = s.left.turn;
+    if (n && samples[n - 1]!.left.turn.dot(q) < 0) s.left.turn = new Quaternion(-q.x, -q.y, -q.z, -q.w);
+  });
   apply((s) => s.left.turn.toArray() as number[], (s, v) => (s.left.turn = new Quaternion(v[0], v[1], v[2], v[3]).normalize()));
   apply(
     (s) => FINGERS.flatMap((name) => s.fingers.left[name]),
@@ -407,18 +421,50 @@ const movements = Object.fromEntries(
     // Off the fore-end the fingers open first, and then the hand comes away; back on to it, the other way round.
     if (move === 'loadStart' || move === 'loadEnd') {
       const edge = move === 'loadStart' ? 0 : samples.find((s) => s.held === 1)!.t;
-      for (const s of samples) {
+      // Going round from the grip's turn the same way in every picture: the
+      // shortest way changes side half way, and the hand would flip.
+      let way: Quaternion | undefined;
+      for (const s of move === 'loadStart' ? samples : [...samples].reverse()) {
         const u = move === 'loadStart' ? s.t : edge - s.t;
         if (u <= 0) continue;
-        const gone = smooth((u - 0.04) / 0.2);
-        const open = smooth(u / 0.14) * (1 - smooth((u - 0.22) / 0.22)) * 0.75;
-        s.left.at = GRIPS.left.at.clone().lerp(s.left.at, gone).add(new Vector3(-0.02, -0.038, 0).multiplyScalar(smooth(u / 0.11) * (1 - smooth((u - 0.13) / 0.22))));
-        s.left.turn = GRIPS.left.turn.clone().slerp(s.left.turn, gone);
-        s.fingers.left = add(POSES.grip.left, s.fingers.left, POSES.grip.left, gone);
-        s.fingers.left = add(s.fingers.left, POSES.open, s.fingers.left, open);
-        s.held = 1 - Math.max(0.001, smooth(u / 0.19));
+        const { curl, apart, order } = weapon.life.leaving;
+        // The wrist leaves after the fingers have begun to, and is on the wood
+        // before they close.
+        const uw = Math.max(0, u - apart * (order.length - 1));
+        const gone = smooth((uw - 0.02) / 0.27);
+        s.left.at = GRIPS.left.at.clone().lerp(s.left.at, gone).add(new Vector3(-0.02, -0.038, 0).multiplyScalar(smooth(uw / 0.11) * (1 - smooth((uw - 0.13) / 0.22))));
+        const theirTurn = s.left.turn.clone();
+        if (theirTurn.dot(way ?? GRIPS.left.turn) < 0) theirTurn.set(-theirTurn.x, -theirTurn.y, -theirTurn.z, -theirTurn.w);
+        way = theirTurn;
+        s.left.turn = round_about(GRIPS.left.turn, theirTurn, gone);
+        // Half curled and together as it goes and as it comes, and one finger
+        // after another: the little finger lets go first, and closes first.
+        const theirs = s.fingers.left;
+        s.fingers.left = Object.fromEntries(
+          FINGERS.map((name) => {
+            const place = order.indexOf(name);
+            const own = u - apart * (move === 'loadStart' ? place : order.length - 1 - place);
+            const half = smooth(own / 0.14) * (1 - smooth((own - 0.22) / 0.22)) * curl;
+            const on = add(POSES.grip.left, theirs, POSES.grip.left, smooth((own - 0.04) / 0.2));
+            const curled = add(on, POSES.relaxed, on, half)[name];
+            // Together only once the hand is clear: sideways by the wood, a finger goes into it.
+            curled[3] = on[name][3]! + (curled[3]! - on[name][3]!) * gone;
+            return [name, curled];
+          }),
+        ) as Pose;
+        s.held = 1 - Math.max(0.0005, smooth(uw / 0.19));
       }
     }
+    // The fingers' way back on to the wood is made gentle, once more.
+    if (move === 'loadStart' || move === 'loadEnd')
+      for (const name of FINGERS)
+        for (let k = 0; k < 3; k++) {
+          const column = gentle(samples.map((s) => s.fingers.left[name][k]!), 1.4);
+          samples.forEach((s, n) => {
+            // Only near the wood: out at the pouch a load's movements join each other.
+            if (n > 0 && n < samples.length - 1 && s.held > 0 && s.held < 0.9995) s.fingers.left = { ...s.fingers.left, [name]: s.fingers.left[name].map((v, i) => (i === k ? column[n]! : v)) };
+          });
+        }
     // The right hand's fingers stay with the stock: as much of theirs as sinks no further into it.
     for (const s of samples) {
       const theirs = s.fingers.right;
@@ -439,6 +485,17 @@ const join = (to: Sample, from: Sample) => Object.assign(to, { left: from.left, 
 join(round_.at(-1)!, round_[0]!);
 join(movements.loadStart.at(-1)!, round_[0]!);
 join(movements.loadEnd[0]!, round_[0]!);
+// And their fingers come to it over a while, not in one picture.
+for (const [samples, end] of [
+  [movements.loadStart, movements.loadStart.at(-1)!.t],
+  [movements.loadEnd, 0],
+] as const)
+  for (const s of samples) {
+    const near = 1 - smooth(Math.abs(s.t - end) / 0.22);
+    if (near <= 0) continue;
+    const theirs = s.fingers.left;
+    s.fingers.left = Object.fromEntries(FINGERS.map((name) => [name, theirs[name].map((v, i) => v + (round_[0]!.fingers.left[name][i]! - v) * near)])) as Pose;
+  }
 
 // --- Written down -------------------------------------------------------------------------
 

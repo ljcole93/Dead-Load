@@ -19,8 +19,7 @@ function shotAt(rate: number): Frame[] {
   const motion = createMotion('hold');
   for (let i = 0; i < rate / 2; i++) motion.advance(1 / rate, still);
   motion.fire();
-  // The pump now comes later in the shot, so the gun takes a little longer to settle.
-  return Array.from({ length: rate * 1.5 }, () => motion.advance(1 / rate, still));
+  return Array.from({ length: rate }, () => motion.advance(1 / rate, still));
 }
 
 const degrees = (radians: number) => (radians * 180) / Math.PI;
@@ -39,7 +38,7 @@ test('a shot kicks the same at 30 and at 120 pictures a second', () => {
   });
 });
 
-test('the gun goes back first, then the muzzle climbs and comes back to rest without going far under', () => {
+test('the gun goes back first, then the muzzle climbs, dips past where it was and comes to rest', () => {
   const frames = shotAt(240);
   const rest = frames.at(-1)!;
   const first = shotAt(60)[0]!;
@@ -52,8 +51,7 @@ test('the gun goes back first, then the muzzle climbs and comes back to rest wit
   expect(climb).toBeGreaterThan(back + 0.04);
   expect(climb).toBeLessThan(0.2);
   expect(Math.max(...frames.map(up)) - up(rest)).toBeGreaterThan(8);
-  // The dip under its rest that there was belonged to the old pump's tilt. JUST's pump holds the gun near level.
-  expect(Math.min(...frames.map(up)) - up(rest)).toBeGreaterThan(-2);
+  expect(Math.min(...frames.map(up)) - up(rest)).toBeLessThan(-0.5);
 });
 
 test("the head's jolt is over in a quarter of a second, and no shot moves the aim", () => {
@@ -102,8 +100,7 @@ test('the pump can be worked from outside with no shot', () => {
   motion.advance(0.5, still);
   motion.pump();
   const frames = Array.from({ length: 60 }, () => motion.advance(1 / 60, still));
-  // It turns at its back stop with no wait, so a picture may fall just short of it.
-  expect(Math.max(...frames.map((f) => f.pump))).toBeCloseTo(data.pump.travel, 2);
+  expect(Math.max(...frames.map((f) => f.pump))).toBeCloseTo(data.pump.travel, 3);
   expect(frames.at(-1)!.shot).toBe(0);
 });
 
@@ -156,18 +153,28 @@ const arms = (frame: Frame) =>
       ['left', frame.hand, frame.handTurn],
       ['right', frame.rightWrist, frame.rightTurn],
     ] as const
-  ).map(([side, wrist, turned]) => ({ side, wrist, turned, ...arm(side, wrist, turned, frame.back, side === 'left' ? frame.lead : undefined) }));
+  ).map(([side, wrist, turned]) => ({ side, wrist, turned, ...arm(side, wrist, turned, frame.back, side === 'left' ? frame.lead : frame.rightLead, side === 'left' ? frame.give : frame.rightGive, side === 'left' ? frame.trail : frame.rightTrail) }));
 
-test('the left hand is fixed to the fore-end whenever it holds it: the same place and the same turn', () => {
+test('the left hand stays on the fore-end whenever it holds it, rolling and sliding no more than a hand does', () => {
   for (const frames of everything()) {
     frames.forEach((frame, i) => {
       // Loading, it has hold at the very start of the first movement and the very end of the last.
       if (loading(frame)) return;
       const on = grip.at.clone().add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);
-      // A picture part way between two steps is a hair off.
-      expect(frame.hand.distanceTo(on), `${frame.move} place at ${i}`).toBeLessThan(0.002);
-      expect(degrees(frame.handTurn.angleTo(frame.gunTurn.clone().multiply(grip.turn))), `${frame.move} turn at ${i}`).toBeLessThan(0.1);
-      expect(frame.fingers.left, `${frame.move} fingers at ${i}`).toEqual(POSES.grip.left);
+      // 6 mm off the wood to move, and 5 mm along it.
+      expect(frame.hand.distanceTo(on), `${frame.move} place at ${i}`).toBeLessThan(0.012);
+      expect(degrees(frame.handTurn.angleTo(frame.gunTurn.clone().multiply(grip.turn))), `${frame.move} turn at ${i}`).toBeLessThan(6.5);
+      // Its fingers lift and close again, and never press further than the grip does.
+      for (const name of FINGERS)
+        frame.fingers.left[name].forEach((angle, k) => {
+          // The thumb's first and a long finger's last are the way across, which is not a bend.
+          const held = POSES.grip.left[name][k]!;
+          if (name !== 'thumb' && k === 3) expect(angle).toBeCloseTo(held, 6);
+          else {
+            expect(angle, `${frame.move} ${name} ${k} at ${i}`).toBeLessThan(held + 1e-6);
+            expect(angle, `${frame.move} ${name} ${k} at ${i}`).toBeGreaterThan(held - 30);
+          }
+        });
     });
   }
 });

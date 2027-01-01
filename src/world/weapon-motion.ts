@@ -9,6 +9,7 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import data from '../data/weapon.json' with { type: 'json' };
 import { type Clip, pumpTimes, read, secondsOf, turnAt, vectorAt } from './hand-moves.ts';
 import { FINGERS, POSES, type Pose, between, forearmOf, gripOf, held, shellIn } from './hands.ts';
+import { fingersIdle, fingersIn, lengthOf, lifted, timeIn, timeOf, track, unlifted } from './weapon-life.ts';
 import { chances } from './weapon-shot.ts';
 import type { Walker } from './walker.ts';
 
@@ -18,7 +19,7 @@ export type Move = 'hold' | Clip;
 export const MOVES: Move[] = ['raise', 'hold', 'fire', 'loadStart', 'loadShell', 'loadEnd', 'lower'];
 
 const RADIANS = Math.PI / 180;
-const { recoil, camera, pump, eject, load, carry, arms, weight, trigger } = data;
+const { recoil, camera, pump, eject, load, carry, arms, weight, trigger, life } = data;
 const STEP = 1 / data.rate;
 
 const vector = (v: readonly number[]) => new Vector3(v[0], v[1], v[2]);
@@ -65,6 +66,12 @@ export interface Frame {
   /** Which way each elbow is drawn, from where it hangs at rest. */
   lead: Vector3;
   rightLead: Vector3;
+  /** How far each wrist gives back, in radians: the hand stays, and its forearm swings. */
+  give: number;
+  rightGive: number;
+  /** How far each elbow is behind its hand, or ahead of it, in metres. */
+  trail: Vector3;
+  rightTrail: Vector3;
   /** The angle of every joint of both hands. */
   fingers: { left: Pose; right: Pose };
   rightWrist: Vector3;
@@ -96,6 +103,10 @@ const blend = (a: Frame, b: Frame, t: number): Frame => ({
   hand: mix(a.hand, b.hand, t),
   lead: mix(a.lead, b.lead, t),
   rightLead: mix(a.rightLead, b.rightLead, t),
+  give: a.give + (b.give - a.give) * t,
+  rightGive: a.rightGive + (b.rightGive - a.rightGive) * t,
+  trail: mix(a.trail, b.trail, t),
+  rightTrail: mix(a.rightTrail, b.rightTrail, t),
   handTurn: a.handTurn.clone().slerp(b.handTurn, t),
   thumb: a.thumb + (b.thumb - a.thumb) * t,
   fingers: { left: between(a.fingers.left, b.fingers.left, t), right: between(a.fingers.right, b.fingers.right, t) },
@@ -111,7 +122,12 @@ const blend = (a: Frame, b: Frame, t: number): Frame => ({
 });
 
 const [LEFT, RIGHT] = [gripOf('left'), gripOf('right')];
-const PUMPS = { fire: pumpTimes('fire'), raise: pumpTimes('raise') };
+/** When each pump starts back, stops there and is home again, as it is played. */
+const pumpsOf = (clip: 'fire' | 'raise') => {
+  const { from, back, home } = pumpTimes(clip);
+  return { from: timeOf(clip, from), back: timeOf(clip, back), home: timeOf(clip, home) };
+};
+const PUMPS = { fire: pumpsOf('fire'), raise: pumpsOf('raise') };
 
 const posed = (v: number[]): Pose => Object.fromEntries(FINGERS.map((name, i) => [name, v.slice(i * 4, i * 4 + 4)])) as Pose;
 
@@ -123,7 +139,7 @@ interface Part {
   seconds: number;
 }
 
-const LENGTHS = Object.fromEntries(MOVES.map((move) => [move, move === 'hold' ? data.moves.hold : secondsOf(move)])) as Record<Move, number>;
+const LENGTHS = Object.fromEntries(MOVES.map((move) => [move, move === 'hold' ? data.moves.hold : lengthOf(move)])) as Record<Move, number>;
 
 /** What is asked for, over and over: see playing. */
 function sequence(name: string): Part[] {
@@ -132,6 +148,8 @@ function sequence(name: string): Part[] {
   if (name === 'raise') return [part('raise'), part('hold')];
   if (name === 'hold') return [part('hold')];
   if (name === 'fire') return [{ move: 'hold', seconds: 0.6 }, part('fire')];
+  // Two shots, the second as soon as the pump is home and the gun is back.
+  if (name === 'double') return [{ move: 'hold', seconds: 0.6 }, part('fire'), part('fire'), { move: 'hold', seconds: 0.5 }];
   if (name === 'lower') return [{ move: 'hold', seconds: 0.6 }, part('lower'), part('raise')];
   if (name === 'load' || name.startsWith('load')) return [{ move: 'hold', seconds: 0.6 }, ...loading, { move: 'hold', seconds: 0.6 }];
   return [part('raise'), part('hold'), part('fire'), { move: 'hold', seconds: 0.5 }, part('fire'), { move: 'hold', seconds: 0.7 }, ...loading, { move: 'hold', seconds: 0.6 }, part('lower')];
@@ -199,7 +217,7 @@ export function createMotion(asked = ''): Motion {
     const none = { at: new Vector3(), turn: new Quaternion(), lowered: 0 };
     if (part.move === 'hold') return none;
     const clip = part.move;
-    const u = (t / part.seconds) * secondsOf(clip);
+    const u = timeIn(clip, (t / part.seconds) * lengthOf(clip));
     // A shot's kick is our own: theirs is only taken from the pump on.
     const share = clip === 'fire' ? smooth((t - Math.max(PUMPS.fire.from - 0.2, began)) / 0.18) : 1;
     return {
@@ -227,6 +245,13 @@ export function createMotion(asked = ''): Motion {
     );
     at.add(theirs.at);
     turned.premultiply(theirs.turn);
+    // The body's own part: into the shoulder and out, and what a free hand leaves the other to carry.
+    if (part.move !== 'hold') {
+      const clip = part.move;
+      const into = (t / part.seconds) * lengthOf(clip);
+      at.add(new Vector3(0, track(clip, 'gunUp', into), track(clip, 'gunBack', into)));
+      turned.multiply(turn(track(clip, 'gunPitch', into), track(clip, 'gunYaw', into), track(clip, 'gunRoll', into)));
+    }
     // The blow moves it back along its barrel, and turns it about the butt.
     const kicked = new Quaternion().setFromEuler(new Euler(rise.at, slew.at, twist.at, 'YXZ'));
     const pivot = vector(recoil.pivot);
@@ -236,7 +261,9 @@ export function createMotion(asked = ''): Motion {
   };
 
   /** How far back the fore-end is, in metres. */
-  const pumped = (part: Part, t: number) => (part.move === 'hold' ? 0 : pump.travel * read(part.move, 'pump', (t / part.seconds) * secondsOf(part.move), true)[0]!);
+  const pumped = (part: Part, t: number) => (part.move === 'hold' ? 0 : pump.travel * read(part.move, 'pump', timeIn(part.move, (t / part.seconds) * lengthOf(part.move)), true)[0]!);
+  /** Where the gun has been of late, which the forearms follow. */
+  const been: Vector3[] = [];
 
   const passed = (t: number, at: number) => t <= at && t + STEP > at;
 
@@ -308,7 +335,7 @@ export function createMotion(asked = ''): Motion {
     back.step(0, 0, back.speed < 0 ? recoil.shoulder.return : recoil.shoulder.damping);
     let lift = shoulder * recoil.rise;
 
-    if (part.move === 'loadShell' && passed(t, length * (load.click / LENGTHS.loadShell))) {
+    if (part.move === 'loadShell' && passed(t, length * (timeOf('loadShell', load.click) / LENGTHS.loadShell))) {
       tug([-0.35, -0.5]);
       say('shellIn');
     }
@@ -388,18 +415,51 @@ export function createMotion(asked = ''): Motion {
     let shellTurn = gunTurn.clone();
     let shellSeen = false;
 
+    let [give, rightGive] = [0, 0];
+    const view = new Vector3();
+    // The elbows follow the gun a moment late.
+    been.push(gun.clone());
+    if (been.length > Math.round(life.elbow.follow * data.rate) + 1) been.shift();
+    const trail = been[0]!.clone().sub(gun);
+    const rightTrail = trail.clone();
+    let lifts = part.move === 'hold' ? fingersIdle(clock) : unlifted();
+
     if (part.move !== 'hold') {
       const clip = part.move;
-      /** How far into the movement's own time. */
-      const u = (t / part.seconds) * secondsOf(clip);
+      /** How far into the movement as it is played, and into its own time in hand-moves.json. */
+      const into = (t / part.seconds) * lengthOf(clip);
+      const u = timeIn(clip, into);
       const holds = read(clip, 'held', u, true)[0]!;
+      const loads = clip.startsWith('load');
       const at = vectorAt(clip, 'leftAt', u);
       at.z += back_ * holds;
-      handTurn = gunTurn.clone().multiply(turnAt(clip, 'leftTurn', u));
-      left = holds === 1 ? POSES.grip.left : held(posed(read(clip, 'leftFingers', u, true)));
-      right = held(posed(read(clip, 'rightFingers', u, true)));
+      // On the wood the hand is never quite fixed: it rolls round it and slides along it a little.
+      const [roll, slide] = [track(clip, 'roll', into), track(clip, 'slide', into)];
+      const round = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * RADIANS);
+      const axis = new Vector3(life.axis.at[0], life.axis.at[1], at.z);
+      at.sub(axis).applyQuaternion(round).add(axis);
+      // The unrest runs on unbroken from one movement of a load into the next.
+      const unrest = (clip === 'loadShell' || clip === 'loadEnd' ? 1 : smooth(into / 0.06)) * (clip === 'loadShell' || clip === 'loadStart' ? 1 : smooth((lengthOf(clip) - into) / 0.08));
+      // To roll or slide it comes off the wood a hair, or the ribs would be in the glove.
+      at.add(at.clone().sub(axis).normalize().multiplyScalar(Math.min(life.axis.off, life.axis.least * unrest + life.axis.perDegree * Math.abs(roll) + life.axis.perMetre * Math.abs(slide)) * holds));
+      at.z += slide;
+      // And the fingers ease to let it.
+      const slack = Math.min(life.axis.slack, life.axis.slackPerDegree * Math.abs(roll) + life.axis.slackPerMetre * Math.abs(slide)) * holds;
+      at.y -= track(clip, 'handDown', into);
+      handTurn = gunTurn.clone().multiply(round.multiply(turnAt(clip, 'leftTurn', u)));
+      // Fingers come last, a moment after the wrist.
+      const late = timeIn(clip, into - life.fingersLast * (1 - holds) ** 3);
+      left = holds === 1 ? POSES.grip.left : held(posed(read(clip, 'leftFingers', late, true)));
+      right = held(posed(read(clip, 'rightFingers', late, true)));
       lead.copy(vectorAt(clip, 'leftElbow', u));
       rightLead.copy(vectorAt(clip, 'rightElbow', u));
+      // A hand on its way somewhere is led by its elbow.
+      if (loads) trail.add(vectorAt(clip, 'leftAt', timeIn(clip, into + life.elbow.lead)).sub(vectorAt(clip, 'leftAt', u)).applyQuaternion(gunTurn));
+      lifts = fingersIn(clip, into, clock, unrest, clip === 'loadShell' ? loaded : 0);
+      for (const name of FINGERS) lifts.left[name] += slack;
+      give = track(clip, 'giveLeft', into) * RADIANS;
+      rightGive = track(clip, 'giveRight', into) * RADIANS;
+      view.set(track(clip, 'viewPitch', into), track(clip, 'viewYaw', into), 0).multiplyScalar(RADIANS);
       touch = holds > 0.999;
       // No two shells go the same way: off on the way to the port and back from it, and true at both ends.
       const stray = new Vector3();
@@ -426,6 +486,10 @@ export function createMotion(asked = ''): Motion {
       }
       hand = onGun(at.add(stray));
     }
+    left = lifted('left', left, lifts.left);
+    right = lifted('right', right, lifts.right);
+    trail.clampLength(0, life.elbow.most);
+    rightTrail.clampLength(0, life.elbow.most);
     const pulled = drawing(drawn(part, t));
     right = { ...right, index: pulled.index };
 
@@ -455,6 +519,10 @@ export function createMotion(asked = ''): Motion {
       touch,
       lead,
       rightLead,
+      give,
+      rightGive,
+      trail,
+      rightTrail,
       fingers: { left, right },
       rightWrist: onGun(RIGHT.at.clone()),
       rightTurn: gunTurn.clone().multiply(RIGHT.turn),
@@ -464,7 +532,7 @@ export function createMotion(asked = ''): Motion {
       spent: flying ? spent!.from.clone().addScaledVector(spent!.speed, flown).add(new Vector3(0, (-eject.gravity / 2) * flown * flown, 0)) : new Vector3(),
       spentTurn: flying ? spent!.turn.clone().multiply(new Quaternion().setFromAxisAngle(spent!.spin.clone().normalize(), spent!.spin.length() * flown)) : new Quaternion(),
       spentSeen: flying,
-      camera: new Vector3(headUp.at, headAside.at, headRoll.at).add(vector(camera.shake.angle.map((most, i) => most * shaken[i]! * force * RADIANS))),
+      camera: new Vector3(headUp.at, headAside.at, headRoll.at).add(view).add(vector(camera.shake.angle.map((most, i) => most * shaken[i]! * force * RADIANS))),
       shake: vector(camera.shake.place.map((most, i) => most * shaken[i + 3]! * force)),
       back: back.at,
       shot,
@@ -561,11 +629,17 @@ export function cuff(side: 'left' | 'right', turned: Quaternion, forearm: Vector
  * hand stays where it is put: the elbow swings, and the shoulder follows, as far
  * as it takes for the wrist to bend no further than a wrist does.
  */
-export function arm(side: 'left' | 'right', wrist: Vector3, turned: Quaternion, back: number, lead?: Vector3): { elbow: Vector3; top: Vector3 } {
+export function arm(side: 'left' | 'right', wrist: Vector3, turned: Quaternion, back: number, lead?: Vector3, give = 0, trail?: Vector3): { elbow: Vector3; top: Vector3 } {
   const at = shoulder(side, back);
   const out = vector(arms[side].out);
   if (lead) out.add(lead);
   let way = elbow(at, wrist, out).sub(wrist).normalize();
+  if (trail) way.multiplyScalar(arms.fore).add(trail).normalize();
+  // A wrist that gives back leaves its forearm on the palm's side.
+  if (give) {
+    const palm = new Vector3(0, -1, 0).applyQuaternion(turned);
+    way.applyAxisAngle(way.clone().cross(palm).normalize(), give);
+  }
   const { share, most, along } = strain(side, turned, way);
   if (share > 1) way = along.clone().applyAxisAngle(along.clone().cross(way).normalize(), most);
   const bent = way.multiplyScalar(arms.fore).add(wrist);

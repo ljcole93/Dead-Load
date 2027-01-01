@@ -181,8 +181,8 @@ export interface Bone {
 }
 
 export const armsOf = (frame: Frame) => ({
-  L: arm('left', frame.hand, frame.handTurn, frame.back, frame.lead),
-  R: arm('right', frame.rightWrist, frame.rightTurn, frame.back, frame.rightLead),
+  L: arm('left', frame.hand, frame.handTurn, frame.back, frame.lead, frame.give, frame.trail),
+  R: arm('right', frame.rightWrist, frame.rightTurn, frame.back, frame.rightLead, frame.rightGive, frame.rightTrail),
 });
 
 /** Where every bone is in one picture, as weapon.ts puts them. */
