@@ -18,7 +18,7 @@ from shapes import Model
 
 
 # The gauge faces, signs and names, which the game draws.
-PLATES = Plates('boiler-house.json')
+PLATES = Plates('boiler-house.json', slim=True)
 
 
 def painted(m, at, way, wide, name, pins=0.0):
