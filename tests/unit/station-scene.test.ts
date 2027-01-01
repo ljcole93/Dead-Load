@@ -187,7 +187,8 @@ const nameOn = (word: string | (string | number)[]): string => {
 
 test('the names on the turbine hall’s machines are of things the station has', () => {
   const { dials, signs, words } = turbine.plates;
-  expect(dials.length).toBeLessThanOrEqual(4);
+  // Gauges go four to a row, and the art finds each by its unit.
+  expect(new Set(dials.map((d) => d.unit)).size).toBe(dials.length);
   expect(signs.length).toBeLessThanOrEqual(4);
   expect(new Set(words.map(String)).size).toBe(words.length);
   const machines = STATION.EQUIPMENT.filter((e) => hallOf(e) === 'turbine').map((e) => e.name.replace(/ [AB]$/, '').toLowerCase());

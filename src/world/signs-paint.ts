@@ -14,8 +14,10 @@ interface SignPlan {
 
 const SHAPES = kit.shapes as unknown as Record<string, [number, number]>;
 const SIGNS = kit.signs as Record<string, SignPlan>;
-/** Where the signs start in a room's picture, under the gauges, and how wide the picture is. */
-const TOP = 256;
+/** How high a row of gauges is, and how many are in one. */
+const DIAL_ROW = 256;
+const DIALS_ACROSS = 4;
+/** How wide a room's picture is. */
 const ACROSS = 1024;
 
 /** A cell of a room's picture: left, top, width and height in pixels. */
@@ -37,9 +39,10 @@ export const signTall = (name: string): number => {
  * Where each of a room's signs is in its picture, shape by shape in the kit's
  * order and row by row, and where the nameplates start under them.
  */
-export function signCells(names: readonly string[]): { cells: Map<string, Cell>; end: number } {
+export function signCells(names: readonly string[], dials = DIALS_ACROSS): { cells: Map<string, Cell>; end: number } {
   const cells = new Map<string, Cell>();
-  let top = TOP;
+  // The signs start under the gauges, which take a row for every four.
+  let top = Math.max(1, Math.ceil(dials / DIALS_ACROSS)) * DIAL_ROW;
   for (const [shape, [w, h]] of Object.entries(SHAPES)) {
     const some = names.filter((name) => signPlan(name).shape === shape);
     const inRow = Math.floor(ACROSS / w);

@@ -320,7 +320,7 @@ def pump(name, w, h, d, bottom):
     m.tube([(0, 0.6, 0.34), (0, 0.6, -0.78)], 0.02, PIPE, sides=5, caps=False)
     flange(m, (0, 0.6, -0.78), NORTH, 0.27, thick=0.05)
     m.tube([(0, 0.95, 0.48), (0, 1.11, 0.48)], 0.03, PIPE, sides=8)
-    PLATES.dial(m, (0, 1.11, 0.53), SOUTH, 0.072, 'bar')
+    PLATES.dial(m, (0, 1.11, 0.53), SOUTH, 0.072, 'psi')
     PLATES.word(m, (-0.431, 0.6, 0.47), WEST, 0.34, 'Cooling water')
     return m
 

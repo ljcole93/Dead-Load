@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import room from '../data/control-room.json' with { type: 'json' };
+import units from '../data/units.json' with { type: 'json' };
 import type { Rect } from './collision.ts';
 import type { Lamps, Room } from './lamps.ts';
 import { emergencyLamp, lightFrom } from './emergency.ts';
@@ -100,7 +101,7 @@ export function buildControlRoom(lamps: Lamps): ControlRoom {
     face: matte({ map: paintedSteel('#8d978c', 62) }),
     dark: material({ color: 0x25282a, roughness: 0.4, metalness: 0.5 }),
     chrome: material({ color: 0xc3c7c9, roughness: 0.25, metalness: 0.85 }),
-    dial: matte({ map: dials() }),
+    dial: matte({ map: dials(units.controlRoomDials) }),
     windows: matte({ map: annunciator(room.alarmWindows) }),
     chart: matte({ map: chart() }),
     clock: matte({ map: clockFace() }),

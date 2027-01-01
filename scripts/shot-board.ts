@@ -12,6 +12,55 @@ export const SIZES = [[640, 360], [667, 375], [780, 360], [844, 390]] as const;
 const SMALLEST_BUTTON = 44;
 const PAGES = ['Alarms', 'Boiler', 'Controls', 'Machines'] as const;
 
+/** The longest each reading can be, by the word over it. The rest read a percentage. */
+const LONGEST: Record<string, string> = {
+  'Drum level': '100%',
+  'Steam pressure': '720 psi',
+  Pressure: '720 psi',
+  Load: '3.0 MW',
+  'Bed temp': '2000°F',
+  Draft: '-0.8 in',
+  Steam: '44 klb/h',
+  Feedwater: '53 klb/h',
+  'To the town': '2.5 MW',
+};
+
+/** Fills every reading on the board and the handheld with the most it can say, and lists those cut off, touching or on top of other words. */
+export const crowdedReadings = (page: Page): Promise<string[]> =>
+  page.evaluate((longest) => {
+    const found: string[] = [];
+    const sent = document.querySelector<HTMLElement>('#board .town .label:last-child');
+    if (sent) sent.textContent = '30.0 MWh sent';
+    for (const box of document.querySelectorAll<HTMLElement>('#board .gauge, #board .reading, #board .town, #handheld .readout')) {
+      if (box.offsetParent === null) continue;
+      const label = box.querySelector<HTMLElement>('.label')!;
+      const value = box.querySelector<HTMLElement>('.value')!;
+      value.textContent = longest[label.textContent!] ?? '100%';
+    }
+    /** Where the letters themselves are, which the elements round them need not show. */
+    const inked = (el: Element): DOMRect => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect();
+    };
+    const words = [...document.querySelectorAll<HTMLElement>('#board .label, #board .value, #board .chart span, #board #fps, #handheld .label, #handheld .value')].filter(
+      (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.textContent !== '',
+    );
+    words.forEach((el, i) => {
+      const a = inked(el);
+      const box = el.closest('.panel, #handheld')?.getBoundingClientRect();
+      if (box && (a.left < box.left + 2 || a.right > box.right - 2)) found.push(`"${el.textContent}" runs out of its box`);
+      for (const other of words.slice(i + 1)) {
+        const b = inked(other);
+        // A line's box has room above and below its letters, so only side by side needs a gap.
+        const across = Math.max(a.left - b.right, b.left - a.right);
+        const down = Math.max(a.top - b.bottom, b.top - a.bottom);
+        if (across < 3 && down < -2) found.push(`"${el.textContent}" touches "${other.textContent}"`);
+      }
+    });
+    return found;
+  }, LONGEST);
+
 /** What is too small to press, too close to its neighbor or cut off on the page now open. */
 const badFits = (page: Page): Promise<string[]> =>
   page.evaluate((smallest) => {
@@ -20,8 +69,6 @@ const badFits = (page: Page): Promise<string[]> =>
     const found: string[] = [];
     // The longest each can say. The game puts them back within a second.
     for (const value of shown('#board .setting .value')) value.textContent = value.textContent!.replace(/\d+%/, value.closest('.boiler') ? '100%' : '150%');
-    const longest: Record<string, string> = { 'Bed temp': '1850°F', Draft: '-0.5 in', Feedwater: '150%' };
-    for (const gauge of shown('#board .gauge')) gauge.querySelector('.value')!.textContent = longest[gauge.querySelector('.label')!.textContent!] ?? '100%';
     const buttons = shown('#board button');
     const boxes = buttons.map((button) => button.getBoundingClientRect());
     boxes.forEach((a, i) => {
@@ -86,7 +133,8 @@ export async function workBoard(stage: Stage, errors: string[]): Promise<string>
     await stage.resize(width, height);
     for (const name of PAGES) {
       await tap(name);
-      for (const problem of await badFits(page)) errors.push(`On a screen ${width} by ${height}: ${problem}`);
+      for (const problem of [...(await crowdedReadings(page)), ...(await badFits(page))]) errors.push(`On a screen ${width} by ${height}: ${problem}`);
+      await stage.picture(`board-${name.toLowerCase()}-${width}`);
       // The smallest phone is where things crowd, so it gets its own pictures.
       if (width === SIZES[0][0]) {
         await wait(1);

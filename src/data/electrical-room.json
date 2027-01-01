@@ -21,7 +21,12 @@
   "marking": { "away": 0.35, "wide": 0.07, "color": [0.4, 0.41, 0.38] },
   "wornPaintMetres": 1.7,
   "plates": {
-    "dials": [{ "unit": "V", "reading": 0.62 }, { "unit": "A", "reading": 0.38 }, { "unit": "°C", "reading": 0.31 }, { "unit": "%", "reading": 0.5 }],
+    "dials": [
+      { "unit": "V", "top": 200, "step": 50, "reading": 124 },
+      { "unit": "A", "top": 200, "step": 50, "reading": 76 },
+      { "unit": "°F", "top": 300, "step": 100, "reading": 180 },
+      { "unit": "MW", "top": 0.6, "step": 0.2, "reading": 0.38 }
+    ],
     "signs": [
       "No open flame", "High voltage", "Arc flash", "Fire extinguisher", "Eye wash", "Battery acid",
       "Eye protection", "Hearing protection", "Hot surface", "LP-1 circuits", "LP-2 circuits", "LP-3 circuits"

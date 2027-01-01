@@ -90,14 +90,15 @@ def dial(m, at, way, radius, on=lambda u, v: (u, v)):
     m.face(points, (1, 1, 1), 'dial', uvs=uvs)
 
 
-def sign_cells(names):
+def sign_cells(names, dials):
     """
     Where each of a room's signs is in its picture, and where the nameplates start
     under them. The game lays them out the same way, in src/world/signs-paint.ts.
     """
     with open(os.path.join(ROOT, 'src/data/safety-signs.json')) as f:
         kit = json.load(f)
-    cells, top = {}, 256
+    # The signs start under the gauges, which take a row for every four.
+    cells, top = {}, 256 * max(1, math.ceil(dials / 4))
     for shape, (w, h) in kit['shapes'].items():
         some = [name for name in names if kit['signs'][name]['shape'] == shape]
         across = 1024 // w
@@ -120,7 +121,7 @@ class Plates:
         # than tall its plate is: 4, unless it says otherwise.
         self.words = [(word, 4) if isinstance(word, str) else tuple(word) for word in self.list['words']]
         self.wide = 1024
-        self.signs, self.below = sign_cells(self.list['signs'])
+        self.signs, self.below = sign_cells(self.list['signs'], len(self.list['dials']))
         self.tall = self.below + 64 * math.ceil(len(self.list['words']) / 4)
 
     def cell(self, x, y, w, h):
@@ -129,7 +130,7 @@ class Plates:
 
     def dial(self, m, at, way, radius, unit):
         i = [face['unit'] for face in self.list['dials']].index(unit)
-        dial(m, at, way, radius, self.cell(i * 256, 0, 256, 256))
+        dial(m, at, way, radius, self.cell(i % 4 * 256, i // 4 * 256, 256, 256))
 
     def _flat(self, m, at, way, wide, tall, on):
         # Just inside the cell, so that its neighbors never show at the edge.

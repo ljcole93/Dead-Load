@@ -1,0 +1,24 @@
+{
+  "about": "What the plant's shares are in real units. All of it is invented. full is what a share of 1 reads: load is the generator, and town is what reaches the town at full load, after the plant has run itself. places is how many decimals are shown. The dials are faces that no room's own data file lists: top and step are the end of the scale and the space between its numbers, ticks the marks to a step, and reading where the painted needle stands in normal running. boilerHouseDials.machines says which of the two faces a machine's dial shows, if not the first.",
+  "full": {
+    "load": { "amount": 3, "unit": "MW", "places": 1 },
+    "town": { "amount": 2.5, "unit": "MW", "places": 1 },
+    "pressure": { "amount": 600, "unit": "psi", "places": 0 },
+    "steam": { "amount": 35, "unit": "klb/h", "places": 0 },
+    "feedwater": { "amount": 35, "unit": "klb/h", "places": 0 },
+    "steamTemperature": { "amount": 750, "unit": "°F", "places": 0 }
+  },
+  "controlRoomDials": [
+    { "unit": "psi", "top": 800, "step": 200, "reading": 600 },
+    { "unit": "MW", "top": 3.5, "step": 0.5, "ticks": 5, "reading": 2 },
+    { "unit": "klb/h", "top": 40, "step": 10, "reading": 24.5 },
+    { "unit": "°F", "top": 1000, "step": 250, "reading": 750 }
+  ],
+  "boilerHouseDials": {
+    "faces": [
+      { "unit": "°F", "top": 300, "step": 100, "reading": 200 },
+      { "unit": "psi", "top": 1000, "step": 250, "reading": 750 }
+    ],
+    "machines": { "Chemical feed tank and pump": 1 }
+  }
+}

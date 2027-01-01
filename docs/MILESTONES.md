@@ -16,6 +16,8 @@ the next starts.
    won or lost, and you want to replay it. If it isn't fun, fix that before
    adding anything. Planned in docs/MILESTONE-4.md.
 5. Loop: day phase, economy, fuel deliveries, town and plant upgrades, saves.
+   The town's steps in docs/DESIGN.md are the dawn payout, and the fuel piles
+   grow to about four times as big, as they hold about 15 tons as drawn.
    Done when three nights play through.
 6. Android shell: the same game installed on a phone as an app. Done when saves
    survive closing it and it runs in airplane mode.

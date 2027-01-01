@@ -27,8 +27,28 @@ Platform:
 ## Core loop
 1. Day: repair equipment, spend scrap, assign survivors, meet the fuel truck.
 2. Night: run the plant, answer casualties and defend the station in real time.
-3. Dawn: the town pays in ammo, parts and food based on power delivered.
+3. Dawn: the town pays in ammo, parts and food based on power delivered. What
+   it can pay goes up in the steps under "The town".
 4. Repeat: wear accumulates and the hordes get bigger.
+
+## The town
+All of these numbers are invented.
+
+- **Plant:** 3 MW flat out. Up to 0.5 MW runs its own fans, pumps, fence and
+  lights, so 2.5 MW reaches the town.
+- **Burn:** about 2 short tons of chipped wood a megawatt-hour, so about 50 tons
+  on a typical night at 2 MW and 73 flat out. The diesel tank holds 1,500 gallons.
+- **People:** about 2,500 in 1,000 homes before. Now about 300 live behind a wall,
+  and it can grow to about 900. About 150 can work, and 40 of them gather and
+  chip wood, which is why more power brings more fuel.
+- **Guards:** one or two at first, up to about six.
+
+| Power to the town | What it runs | What comes back |
+| --- | --- | --- |
+| 0.5 MW | Water, clinic, cold storage, radio, wall lights | The town survives, and the least load of wood arrives |
+| 1 MW | Sewage, kitchens, rationed power to homes | Food, and more survivors |
+| 1.7 MW | Machine shop, ammo reloading, sawmill, chipper | Ammo, parts, more wood |
+| 2.5 MW | Greenhouses, heated halls, full workshops | Surplus, upgrades, guards to spare |
 
 ## Systems
 Every system competes for the same things: attention, time to walk there, and
@@ -48,13 +68,14 @@ station. docs/BEHAVIORS.md says how the plant must react.
 
 ## Fuel
 The plant burns chipped waste wood that the town gathers from trees, pallets and
-wrecked houses. It gets wet, jams and leaves ash.
+wrecked houses. It gets wet, jams and leaves ash. A typical night takes about 50
+tons.
 
 - **Delivery:** by day, a town truck comes in through the gate and drives around
   the building to the fuel yard.
 - **How much:** the more power sent to the town the night before, the more fuel
-  arrives. There is always a minimum load, so one bad night can't leave
-  the plant with nothing to burn.
+  arrives, as more of the town can gather and chip wood. There is always a
+  minimum load, so one bad night can't leave the plant with nothing to burn.
 - **Wet or dry:** loads that come in the rain go on the wet pile. The rest go on
   the dry pile.
 - **At night:** the conveyor feeds the bin by itself and the pile shrinks, faster
@@ -140,9 +161,11 @@ overlooks the turbine hall. A walkway leads from it to the boiler house, where
 the drum platform is higher still. Railings stop falls.
 
 ## Progression
-Power sent to the town becomes resources. With scrap, they buy more reliable
-electronics and automation (a better level controller, then automatic firing),
-armed guards, better equipment, a steadier grid, repairs, spares and defenses.
+Power sent to the town becomes resources at dawn, in the four steps under "The
+town": survival, then food and people, then ammo and parts, then surplus. With
+scrap, they buy more reliable electronics and automation (a better level
+controller, then automatic firing), armed guards (one or two at first, up to
+about six), better equipment, a steadier grid, repairs, spares and defenses.
 Special events include storms, grid demand spikes and instrument failures that
 lie to you.
 

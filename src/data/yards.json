@@ -24,7 +24,9 @@
     }
   ],
   "plates": {
-    "dials": [{ "unit": "bar", "reading": 0.42 }],
+    "dials": [
+      { "unit": "psi", "top": 100, "step": 25, "reading": 60 }
+    ],
     "signs": ["Live parts", "No flames"],
     "words": ["Main transformer", "Cooling water", "Fuel conveyor"]
   },
