@@ -5,7 +5,7 @@ Every image, sound and font gets a row before it merges.
 | File | Made by | License or source |
 | --- | --- | --- |
 | Area and exit signs (drawn by the game, no file) | This project, `src/world/between-rooms.ts` | Original. Uses the device's own sans-serif font |
-| Name plates, screens and their figures, ammeters and lamps of the motor controllers (drawn by the game, no file) | This project, `src/world/controllers.ts` and `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
+| Tag plates, keypads and their screens, small plates, warning signs and lamps of the drive cabinets (drawn by the game, no file) | This project, `src/world/controllers.ts` and `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
 | Feed pumps' outlet pressure gauges, face, needle and case (drawn by the game, no file) | This project, `src/world/discharge.ts` and `src/world/textures.ts` | Original. Uses the device's own sans-serif font |
 | Handles of the motor breakers in the switchgear (drawn by the game, no file) | This project, `src/world/breakers.ts` | Original |
 | `src/assets/textures/Concrete049_1K-JPG_*.jpg` (Color, NormalGL) | ambientCG | CC0 1.0. Unchanged files from [Concrete049](https://ambientcg.com/view?id=Concrete049), 1K JPG |
@@ -17,8 +17,9 @@ Every image, sound and font gets a row before it merges.
 | Drum gauge faces and needles, and the water in the sight glass (drawn by the game, no file) | This project, `src/world/textures.ts` and `src/world/gauges.ts` | Original. Uses the device's own sans-serif font |
 | Steam and smoke puffs (drawn by the game, no file) | This project, `src/world/textures.ts` | Original |
 | The town's lights on the horizon (drawn by the game, no file) | This project, `src/world/town.ts` and `src/data/signs.json` | Original. An invented town, and no real skyline |
-| Fan hum, pump whine, safety valve roar and alarm tone (made by the game, no file) | This project, `src/world/sound.ts` and `src/data/sounds.json` | Original. Nothing recorded or copied |
-| `src/assets/models/boiler-house.glb` (22 models) | This project, `art/boiler_house.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |
+| Fan hum, pump whine, safety valve roar, alarm tone, and the burner oil pump, burners' roar, lighting thump and stop (made by the game, no file) | This project, `src/world/sound.ts` and `src/data/sounds.json` | Original. Nothing recorded or copied |
+| The flame in the burners' sight ports and its light on the casing (drawn by the game, no file) | This project, `src/world/flame.ts` and `src/data/signs.json` | Original |
+| `src/assets/models/boiler-house.glb` (25 models) | This project, `art/boiler_house.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |
 | `src/assets/models/fittings.glb` (10 valves and other fittings) | This project, `art/fittings.py` | Original. Made in Blender from the script |
 | `src/assets/models/electrical-room.glb` (21 models) | This project, `art/electrical_room.py` | Original. Made in Blender from the script |
 | `src/assets/models/pump-room.glb` (8 models) | This project, `art/pump_room.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |

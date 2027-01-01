@@ -1,17 +1,29 @@
 {
-  "about": "What is on the door of a drive's cabinet, the same on all four, as [left, bottom, width, height] in metres from the middle of the cabinet's foot, seen from in front. art/parts.py builds the cases, collars, button, handle, vents and studs from these, and src/world/controllers.ts draws the rest inside them. There is at least 2 cm between any two and 3 cm from the door's edge, and a test holds it there. Nothing is put on warningSign: it is left bare for a sign.",
+  "about": "What is on the door of a drive's cabinet, the same on every one, as [left, bottom, width, height] in metres from the middle of the cabinet's foot, seen from in front. art/parts.py builds the case, frame, collars, knobs, button, latch, hinges and inlet from these, and src/world/controllers.ts draws the painted things inside them. There is at least 2 cm between any two and 3 cm from the door's edge, and a test holds it there. keypad is the sunken frame, and keypadFace the keypad in it. tags is each cabinet's tag plate: the name, then the line under it.",
   "door": [-0.4, 0.11, 0.8, 1.76],
   "items": {
-    "namePlate": [-0.36, 1.63, 0.72, 0.18],
-    "ammeter": [-0.318, 1.352, 0.236, 0.236],
-    "screen": [-0.05, 1.355, 0.38, 0.23],
-    "lamp": [-0.218, 1.122, 0.136, 0.136],
-    "lampName": [-0.27, 1.04, 0.24, 0.06],
-    "reset": [0.1, 1.14, 0.1, 0.1],
-    "handle": [0.318, 0.9, 0.04, 0.18],
-    "warningSign": [-0.05, 0.7, 0.2, 0.24],
-    "vents": [-0.25, 0.31, 0.5, 0.3],
-    "studLeft": [-0.31, 0.15, 0.02, 0.02],
-    "studRight": [0.29, 0.15, 0.02, 0.02]
+    "namePlate": [-0.36, 1.68, 0.4, 0.14],
+    "disconnect": [0.09, 1.5, 0.26, 0.32],
+    "keypad": [-0.36, 1.2, 0.285, 0.45],
+    "lampPower": [-0.034, 1.381, 0.068, 0.068],
+    "lampRun": [0.101, 1.381, 0.068, 0.068],
+    "lampOverload": [0.236, 1.381, 0.068, 0.068],
+    "platePower": [-0.055, 1.3296, 0.11, 0.0304],
+    "plateRun": [0.08, 1.3296, 0.11, 0.0304],
+    "plateOverload": [0.215, 1.3296, 0.11, 0.0304],
+    "selectorPlate": [-0.055, 1.262, 0.21, 0.036],
+    "selector": [0.008, 1.153, 0.084, 0.084],
+    "reset": [0.229, 1.159, 0.072, 0.072],
+    "plateReset": [0.215, 1.1046, 0.1, 0.0304],
+    "warningSign": [-0.36, 0.86, 0.22, 0.27],
+    "latch": [0.3, 0.86, 0.05, 0.2],
+    "inlet": [-0.3, 0.24, 0.6, 0.46]
+  },
+  "keypadFace": [-0.345, 1.2096, 0.255, 0.4284],
+  "tags": {
+    "Feed pump A": ["FEED PUMP A", "P-1A drive · 480 V · from SG1"],
+    "Feed pump B": ["FEED PUMP B", "P-1B drive · 480 V · from SG1"],
+    "Primary air fan": ["PRIMARY AIR FAN", "F-1 drive · 480 V · from SG1"],
+    "ID fan": ["ID FAN", "F-2 drive · 480 V · from SG1"]
   }
 }

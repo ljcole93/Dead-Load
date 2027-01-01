@@ -2,6 +2,7 @@
 // stack's smoke and the town's lights. Everything they are comes from readings.
 import { Group } from 'three';
 import type { Readings } from '../sim/plant.ts';
+import { createFlame } from './flame.ts';
 import type { Lamps } from './lamps.ts';
 import { type Motion, createMotion } from './motion.ts';
 import type { Place } from './sight.ts';
@@ -22,8 +23,9 @@ export function createSigns(lamps: Lamps): Signs {
   const motion = createMotion();
   const stack = createStack(lamps);
   const town = createTown();
+  const flame = createFlame();
   const group = new Group();
-  group.add(stack.group, town.points);
+  group.add(stack.group, town.points, flame.mesh);
   let reading: Readings | undefined;
   return {
     motion,
@@ -31,11 +33,13 @@ export function createSigns(lamps: Lamps): Signs {
     watch(now) {
       reading = now;
       stack.pour(smokeFrom(now));
+      flame.watch(now);
     },
     update(seconds, seen, eye) {
       if (!reading) return;
       motion.step(reading, seconds);
       stack.update(seconds, seen);
+      flame.update(seconds, seen.has('boiler'), eye.y);
       const lit = townLit(reading);
       town.light(lit.lights, lit.brightness);
       town.points.position.set(eye.x, eye.y, eye.z);

@@ -9,11 +9,39 @@
     "feederA": { "shakes": ["Fuel feeder A"], "turns": { "on": "Fuel feeder A", "model": "Fuel feeder turning", "at": [0.5, 0.4], "along": "x", "revsPerSecond": 0.5 } },
     "feederB": { "shakes": ["Fuel feeder B"], "turns": { "on": "Fuel feeder B", "model": "Fuel feeder turning", "at": [0.5, 0.4], "along": "x", "revsPerSecond": 0.5 } },
     "turbine": { "shakes": ["Turbine", "Generator", "Coupling"], "turns": { "on": "Coupling", "model": "Coupling turning", "at": [0, 0.8], "along": "z", "revsPerSecond": 1 } },
-    "backupGenerator": { "shakes": ["Backup generator"] }
+    "backupGenerator": { "shakes": ["Backup generator"] },
+    "oilPump": { "shakes": ["Oil pump"] }
+  },
+  "needle": {
+    "about": "The pressure gauge on the oil pump. With the pump running and diesel in the tank it reads what its face in units.json says is normal. easeSeconds is how long the needle takes to get most of the way. at is the middle of its face, metres east and up from the middle of the pump's foot, on a face that looks north.",
+    "on": "Oil pump",
+    "model": "Oil pump needle",
+    "easeSeconds": 0.3,
+    "at": [0.05, 0.84]
+  },
+  "flame": {
+    "about": "What is seen of the fire through the sight ports beside the burners. A port's at is the middle of its glass on the burner's model: metres across, up and out from the middle of its foot, turned the way the burner faces. casing is how far behind it the metal is that the light spills onto. glass is the port's radius, and spill the rings round it as radius and brightness. A burner's flame flickers while the bed is cold: by this share of its light, less as the bed nears the heat that lights wood, and not at all from there, or from steadyBelowF under it. hz are the two rates that make up the flicker. Colors are linear, and wood's is the glow once the wood is alight. The ports are under the boiler's middle, so from an eye above seenBelow neither can be seen, and nothing is drawn.",
+    "ports": [
+      { "on": "Burner A", "burner": "burnerA", "at": [0.4, 0.5, -0.243] },
+      { "on": "Burner B", "burner": "burnerB", "at": [0.4, 0.5, -0.243] }
+    ],
+    "casing": 0.054,
+    "glass": 0.082,
+    "spill": [[0.13, 0.5], [0.22, 0.2], [0.42, 0]],
+    "color": [1, 0.48, 0.12],
+    "wood": [0.62, 0.22, 0.05],
+    "flicker": 0.55,
+    "steadyBelowF": 250,
+    "seenBelow": 11,
+    "hz": [6.7, 10.9]
   },
   "drive": {
-    "about": "A motor controller's screen shows the motor's speed, and its ammeter follows it: this far round its scale at top speed.",
-    "ammeterAtTopSpeed": 0.8
+    "about": "What a drive's keypad reads at 100% speed, and the volts on its DC bus while it has power. Torque goes with the square of the speed, and the current rises with torque from what the motor draws just turning. All of it is invented.",
+    "topRpm": 1800,
+    "topHz": 60,
+    "idleAmps": 48,
+    "fullAmps": 180,
+    "busVolts": 655
   },
   "gauge": {
     "about": "The live discharge gauge on each feed pump. fullPressure is the end of its scale, in the plant's units, and normal is the green band. easeSeconds is how long the needle takes to get most of the way. at is its face, metres east, up and south of the middle of the pump's foot, and faces is degrees anticlockwise from south, seen from above, toward where the pump is started. tap is where its small pipe goes from behind the case into the pump's outlet end. Each was put where no pipe, valve, flange or other dial is behind or in front of it from the aisle between the pumps. From the motor end of pump B a pipe crosses it.",

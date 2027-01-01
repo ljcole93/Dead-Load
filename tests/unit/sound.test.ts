@@ -81,7 +81,7 @@ test('the alarm can be heard in every hall and both yards', () => {
 
 test('everything sounding at once still fits, wherever it is heard from', () => {
   const now = { ...readPlant(running()), safetyValves: 1 };
-  const all = { primaryAirFan: 1, idFan: 1, feedPumpA: 1, feedPumpB: 1 };
+  const all = { primaryAirFan: 1, idFan: 1, feedPumpA: 1, feedPumpB: 1, oilPump: 1, burnerA: 1, burnerB: 1 };
   const spins = { ...all, speeds: all };
   const alarms = stepAlarms(NO_ALARMS, { ...now, stationPowered: false });
   for (const ear of [AT_BOARD, IN_YARD, ...VOICES.map((v) => SOURCES[v])]) {

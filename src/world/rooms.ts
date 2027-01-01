@@ -40,7 +40,7 @@ export const outdoors = (x: number, z: number): boolean => x < BUILDING.minX || 
 
 /** The big rooms, which are all built the same way. */
 export const HALLS = {
-  boiler: hall(boilerHouse.area),
+  boiler: hall(boilerHouse.area, boilerHouse.top),
   pump: hall(pumpRoom.area),
   electrical: hall(electricalRoom.area, electricalRoom.top),
   turbine: hall(turbineHall.area),

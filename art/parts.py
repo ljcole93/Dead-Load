@@ -31,22 +31,29 @@ NEWER = (0.35, 0.385, 0.385)
 EAST, WEST, SOUTH, NORTH, UP = (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)
 
 
-def hatch(m, at, way, wide, tall, tint=WORN, dogs=2):
-    """A bolted access door on a wall, with hinges and clamps."""
+def hatch(m, at, way, wide, tall, tint=WORN, dogs=2, backed=True, plain=False):
+    """
+    A bolted access door on a wall, with hinges and clamps. backed False leaves
+    out the faces against the wall, and plain the hinges and clamps, for one too
+    high to make them out.
+    """
     x, y, z = at
     facing_x = abs(way[0]) > 0
     s = way[0] + way[2]
 
     def slab(a0, a1, b0, b1, c0, c1, paint, bevel=0.0):
         lo, hi = sorted((s * c0, s * c1))
+        against = '' if backed else ('west' if s > 0 else 'east') if facing_x else ('north' if s > 0 else 'south')
         if facing_x:
-            m.box((x + lo, y + b0, z + a0), (x + hi, y + b1, z + a1), paint, bevel=bevel)
+            m.box((x + lo, y + b0, z + a0), (x + hi, y + b1, z + a1), paint, bevel=bevel, skip=against)
         else:
-            m.box((x + a0, y + b0, z + lo), (x + a1, y + b1, z + hi), paint, bevel=bevel)
+            m.box((x + a0, y + b0, z + lo), (x + a1, y + b1, z + hi), paint, bevel=bevel, skip=against)
 
     w, h = wide / 2, tall / 2
     slab(-w - 0.05, w + 0.05, -h - 0.05, h + 0.05, 0, 0.03, STEEL)
     slab(-w, w, -h, h, 0.03, 0.07, tint)
+    if plain:
+        return
     for b in (-h * 0.6, h * 0.6):
         slab(-w - 0.045, -w + 0.09, b - 0.02, b + 0.02, 0.07, 0.085, DARK)
     for i in range(dogs):
@@ -119,7 +126,7 @@ class Plates:
             self.list = json.load(f)['plates']
         # A name is its words, with "|" between lines, and how many times wider
         # than tall its plate is: 4, unless it says otherwise.
-        self.words = [(word, 4) if isinstance(word, str) else tuple(word) for word in self.list['words']]
+        self.words = [(word, 4) if isinstance(word, str) else tuple(word[:2]) for word in self.list['words']]
         self.wide = 1024
         self.signs, self.below = sign_cells(self.list['signs'], len(self.list['dials']))
         self.tall = self.below + 64 * math.ceil(len(self.list['words']) / 4)
@@ -129,7 +136,7 @@ class Plates:
         return lambda u, v: ((x + u * w) / self.wide, 1 - (y + (1 - v) * h) / self.tall)
 
     def dial(self, m, at, way, radius, unit):
-        i = [face['unit'] for face in self.list['dials']].index(unit)
+        i = [face.get('key', face['unit']) for face in self.list['dials']].index(unit)
         dial(m, at, way, radius, self.cell(i % 4 * 256, i // 4 * 256, 256, 256))
 
     def _flat(self, m, at, way, wide, tall, on):
@@ -162,16 +169,18 @@ def slats(m, at, way, wide, tall, count, tint, out=0.014):
 
 def controller(name, w, h, d, bottom):
     """
-    A motor's variable speed drive, with its overload inside: one tall door like those of
-    the motor cabinets, a button to reset it and the conduit on top. The game
-    draws the name plate, the screen, the ammeter's face and the lamp, where
-    src/world/controllers.ts says. Made facing south.
+    A motor's variable speed drive, with its overload inside: one tall door with
+    a disconnect, a keypad in a sunken frame, lamps, a selector and a reset
+    button, a filtered inlet low down, a fan outlet on the roof and conduit. The
+    game draws what is painted on it, where src/world/controllers.ts says. Made
+    facing south.
     """
     m = Model(name)
     back, front = -d / 2 + 0.005, d / 2 - 0.09
     door = tuple(c * 1.13 for c in NEWER)
+    top = 1.9
     m.box((-w / 2 + 0.05, 0, back), (w / 2 - 0.05, 0.08, front - 0.03), DARK, step=0.5, skip='bottom north')
-    m.box((-w / 2 + 0.02, 0.08, back), (w / 2 - 0.02, 1.9, front), NEWER, step=0.6, skip='bottom north')
+    m.box((-w / 2 + 0.02, 0.08, back), (w / 2 - 0.02, top, front), NEWER, step=0.6, skip='bottom north')
     m.panel((0, 0.99, front), SOUTH, w - 0.1, 1.76, 0.022, door)
     face = front + 0.022
     # Where everything on the door goes, which the game draws by too.
@@ -179,24 +188,43 @@ def controller(name, w, h, d, bottom):
         items = json.load(f)['items']
     middle = lambda name: (items[name][0] + items[name][2] / 2, items[name][1] + items[name][3] / 2)
     corners = lambda name, out: ((items[name][0], items[name][1], face), (items[name][0] + items[name][2], items[name][1] + items[name][3], face + out))
-    # Hinges on the left, and the handle that holds it shut on the right.
-    for y in (0.34, 0.99, 1.66):
-        m.tube([(-w / 2 + 0.05, y - 0.05, face), (-w / 2 + 0.05, y + 0.05, face)], 0.016, DARK, sides=6)
-    m.box(*corners('handle', 0.025), DARK, skip='north')
-    x, y = middle('handle')
-    m.box((x - 0.01, y - 0.08, face + 0.025), (x + 0.01, y + 0.04, face + 0.045), WORN, skip='north')
-    slats(m, (*middle('vents'), face), SOUTH, items['vents'][2], items['vents'][3], 6, door)
-    # The ammeter's case, the drive's screen beside it, the lamp's collar and the button to reset it.
-    m.tube([(*middle('ammeter'), face), (*middle('ammeter'), face + 0.02)], items['ammeter'][2] / 2, DARK, sides=14, caps=False)
-    m.box(*corners('screen', 0.016), DARK, skip='north')
-    m.tube([(*middle('lamp'), face), (*middle('lamp'), face + 0.018)], items['lamp'][2] / 2, DARK, sides=10, caps=False)
+    # Hinges on the left, and the latch that holds it shut on the right.
+    for y in (0.3, 1.0, 1.71):
+        m.tube([(-w / 2 + 0.04, y - 0.05, face), (-w / 2 + 0.04, y + 0.05, face)], 0.012, DARK, sides=6)
+    m.box(*corners('latch', 0.02), DARK, skip='north')
+    x, y = middle('latch')
+    m.box((x - 0.01, y - 0.085, face + 0.02), (x + 0.01, y + 0.045, face + 0.04), WORN, skip='north')
+    # The air comes in low down through a grille with a filter behind it.
+    m.box(*corners('inlet', 0.008), STEEL, skip='north')
+    slats(m, (*middle('inlet'), face + 0.008), SOUTH, items['inlet'][2] - 0.05, items['inlet'][3] - 0.04, 13, door)
+    # The disconnect, set to ON.
+    m.box(*corners('disconnect', 0.03), WORN, skip='north')
+    x, y = middle('disconnect')
+    y -= 0.01
+    m.tube([(x, y, face + 0.03), (x, y, face + 0.045)], 0.05, DARK, sides=14)
+    m.box((x - 0.013, y - 0.075, face + 0.045), (x + 0.013, y + 0.075, face + 0.062), STEEL, skip='north')
+    # A frame stands round the keypad, so that it sits sunk in it.
+    left, low, wide, tall = items['keypad']
+    rim = 0.014
+    for x0, y0, x1, y1 in ((left, low, left + wide, low + rim), (left, low + tall - rim, left + wide, low + tall),
+                           (left, low + rim, left + rim, low + tall - rim), (left + wide - rim, low + rim, left + wide, low + tall - rim)):
+        m.box((x0, y0, face), (x1, y1, face + 0.018), WORN, skip='north')
+    for lamp in ('lampPower', 'lampRun', 'lampOverload'):
+        m.tube([(*middle(lamp), face), (*middle(lamp), face + 0.012)], items[lamp][2] / 2, DARK, sides=10)
+    # The selector, its bar turned to the right, which is remote.
+    x, y = middle('selector')
+    m.tube([(x, y, face), (x, y, face + 0.02)], items['selector'][2] / 2, DARK, sides=14)
+    dx, dy = math.sin(math.radians(40)) * 0.034, math.cos(math.radians(40)) * 0.034
+    m.tube([(x - dx, y - dy, face + 0.027), (x + dx, y + dy, face + 0.027)], 0.008, WORN, sides=6)
     m.tube([(*middle('reset'), face), (*middle('reset'), face + 0.014)], items['reset'][2] / 2, DARK, sides=10)
-    m.tube([(*middle('reset'), face + 0.014), (*middle('reset'), face + 0.05)], 0.033, GRIP, sides=10)
-    for stud in ('studLeft', 'studRight'):
-        m.stud((*middle(stud), face), SOUTH, items[stud][2] / 2, DARK)
-    # The gland the conduit leaves by.
-    m.tube([(0, 1.9, back + 0.08), (0, 1.94, back + 0.08)], 0.055, STEEL, sides=8)
-    m.tube([(0, 1.94, back + 0.08), (0, h, back + 0.08)], 0.026, STEEL, sides=8, caps=False)
+    m.tube([(*middle('reset'), face + 0.014), (*middle('reset'), face + 0.035)], 0.026, GRIP, sides=10)
+    # The fan that draws the heat out, on the roof, and beside it the conduit.
+    m.box((-0.3, top, back + 0.01), (0.3, top + 0.09, front - 0.02), NEWER, skip='bottom north')
+    for k in range(5):
+        y = top + 0.012 + k * 0.014
+        m.flat((0, y + 0.003, front - 0.019), SOUTH, 0.54, 0.006, DARK)
+    m.tube([(0.37, top, back + 0.08), (0.37, top + 0.03, back + 0.08)], 0.04, STEEL, sides=8)
+    m.tube([(0.37, top + 0.03, back + 0.08), (0.37, h, back + 0.08)], 0.025, STEEL, sides=8, caps=False)
     return m
 
 

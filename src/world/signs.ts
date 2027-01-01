@@ -3,6 +3,7 @@
 import plant from '../data/plant.json' with { type: 'json' };
 import data from '../data/signs.json' with { type: 'json' };
 import sounds from '../data/sounds.json' with { type: 'json' };
+import units from '../data/units.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import type { Motor, Readings } from '../sim/plant.ts';
 
@@ -65,11 +66,55 @@ const driveLive = ({ stationPowered, motorBreakerTripped }: Readings, motor: Mot
 /** The lamp on a motor controller. It needs power, so in a blackout or with the breaker out it is dark whatever has tripped. */
 export const overloadLit = (now: Readings, motor: Motor): boolean => driveLive(now, motor) && now.overloadTripped[motor];
 
-/** The number on a drive's screen, the motor's speed in percent. Nothing at all on a dead one. */
-export const driveScreen = (now: Readings, motor: Motor): number | undefined => (driveLive(now, motor) ? Math.round(now.motorSpeed[motor] * 100) : undefined);
+/** What a drive's keypad reads. Percent is of top speed. */
+export interface DriveReadout {
+  state: 'run' | 'ready' | 'fault';
+  percent: number;
+  rpm: number;
+  hz: number;
+  amps: number;
+  torque: number;
+  busVolts: number;
+}
 
-/** How far round its scale a controller's ammeter stands, from 0 to 1. It is a sign of life, not a measurement. */
-export const ammeterShare = (now: Readings, motor: Motor): number => now.motorSpeed[motor] * data.drive.ammeterAtTopSpeed;
+/** What the keypad reads for the speed the plant has. Nothing at all on a dead one. */
+export function driveReadout(now: Readings, motor: Motor): DriveReadout | undefined {
+  if (!driveLive(now, motor)) return undefined;
+  const speed = now.motorSpeed[motor];
+  const { topRpm, topHz, idleAmps, fullAmps, busVolts } = data.drive;
+  const torque = speed * speed;
+  return {
+    state: now.overloadTripped[motor] ? 'fault' : speed > 0 ? 'run' : 'ready',
+    percent: Math.round(speed * 100),
+    rpm: Math.round(speed * topRpm),
+    hz: speed * topHz,
+    amps: speed > 0 ? Math.round(idleAmps + (fullAmps - idleAmps) * torque) : 0,
+    torque: Math.round(torque * 100),
+    busVolts,
+  };
+}
+
+/** The face of the oil pump's pressure gauge. */
+export const OIL_FACE = units.boilerHouseDials.faces[units.boilerHouseDials.machines[data.needle.on as keyof typeof units.boilerHouseDials.machines]]!;
+
+/** What that gauge should read, in psi: its normal pressure, or none. */
+export const oilPsi = ({ running, diesel }: Readings): number => (running.oilPump && diesel > 0 ? OIL_FACE.reading : 0);
+
+type Burner = 'burnerA' | 'burnerB';
+
+/**
+ * How brightly a burner's sight port glows, from 0 to 1: its own flame, or the
+ * wood's, and the flame's color. seconds only moves the flicker on.
+ */
+export function portGlow({ running, fireLit, bedTemp }: Readings, burner: Burner, seconds: number): { light: number; color: readonly number[] } {
+  const { color, wood, flicker, steadyBelowF, hz } = data.flame;
+  // With no burner on, a flame in the furnace is the wood's, which lights both ports.
+  if (!running[burner]) return { light: fireLit && !running.burnerA && !running.burnerB ? 1 : 0, color: wood };
+  const cold = share((plant.woodLights - bedTemp) / steadyBelowF);
+  const beat = burner === 'burnerA' ? 0 : 2.3;
+  const wave = hz.reduce((sum, rate) => sum + Math.sin(Math.PI * 2 * rate * seconds + beat), 0) / hz.length;
+  return { light: 1 - flicker * cold * (0.5 + 0.5 * wave), color };
+}
 
 /** How far round its scale a feed pump's discharge gauge stands, from 0 to 1. It needs no power. */
 export const dischargeShare = (now: Readings, pump: 'feedPumpA' | 'feedPumpB'): number => share(now.dischargePressure[pump] / data.gauge.fullPressure);

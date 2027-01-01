@@ -1,6 +1,7 @@
 // Which rooms can be seen from where the player stands, going by the doors that
 // are shut. Whatever is out of sight need not be drawn.
 import controlRoom from '../data/control-room.json' with { type: 'json' };
+import player from '../data/player.json' with { type: 'json' };
 import type { Door } from './doors.ts';
 import { STATION } from './layout.ts';
 import { BUILDING, type Box, CONTROL_ROOM, HALLS, type HallName, hallAt, outdoors, within } from './rooms.ts';
@@ -15,6 +16,8 @@ const placeAt = (x: number, y: number, z: number, margin = 0): Place | undefined
 /** The places that something there is in: one as a rule, and in a doorway, whose wall is between them, those on both sides. */
 export function placesAt(x: number, y: number, z: number): Place[] {
   const inside = placeAt(x, y, z);
+  // What is over the boiler house's walls can be seen from the yards too.
+  if (inside === 'boiler' && y > STATION.WALL_HEIGHT) return [inside, 'open'];
   if (inside) return [inside];
   if (outdoors(x, z)) return ['open'];
   // In the thickness of a wall. A doorway is as deep as a cell.
@@ -39,6 +42,8 @@ export const SIDES: readonly [Place, Place][] = STATION.DOORS.map((door) => {
 export function inSight(at: Corner, doors: readonly Door[], glass = true): ReadonlySet<Place> {
   const start = placeAt(at.x, at.y + 0.1, at.z) ?? placeAt(at.x, at.y + 0.1, at.z, 0.6) ?? 'open';
   const seen = new Set<Place>([start]);
+  // Up on the boiler the eyes are over the walls, with the yards all round below.
+  if (start === 'boiler' && at.y + player.eyeHeight > STATION.WALL_HEIGHT) seen.add('open');
   const links = [...(glass ? [['control', 'turbine'] as const] : []), ...SIDES.filter((_, i) => (doors[i]?.amount ?? 0) > 0)];
   for (const place of seen) {
     for (const [a, b] of links) {

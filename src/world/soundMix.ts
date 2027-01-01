@@ -44,7 +44,8 @@ function roomsAt({ x, y, z }: Point): Room[] {
   return rooms.length ? rooms : ['outside'];
 }
 
-type Fan = 'primaryAirFan' | 'idFan' | 'feedPumpA' | 'feedPumpB';
+/** What runs up and down: the fans and pumps, and the burners' flames. */
+type Fan = 'primaryAirFan' | 'idFan' | 'feedPumpA' | 'feedPumpB' | 'oilPump' | 'burnerA' | 'burnerB';
 
 /**
  * Whether each machine is turning, from 0, stopped, to 1, run up, which is how
@@ -57,15 +58,25 @@ const each = (value: (name: Fan) => number): Record<Fan, number> => ({
   idFan: value('idFan'),
   feedPumpA: value('feedPumpA'),
   feedPumpB: value('feedPumpB'),
+  oilPump: value('oilPump'),
+  burnerA: value('burnerA'),
+  burnerB: value('burnerB'),
 });
 
-export const spinsNow = ({ running, motorSpeed }: Readings): Spins => ({ ...each((name) => Number(running[name])), speeds: each((name) => motorSpeed[name]) });
+export const spinsNow = ({ running, motorSpeed }: Readings): Spins => ({
+  ...each((name) => Number(running[name])),
+  // What has no drive goes flat out or not at all.
+  speeds: each((name) => (name in motorSpeed ? motorSpeed[name as keyof typeof motorSpeed] : Number(running[name]))),
+});
 
 /** A machine takes a moment to run up, and longer to run down. */
 export function stepSpins(spins: Spins, now: Readings, seconds: number): Spins {
   const target = spinsNow(now);
-  const step = (from: number, to: number): number => (to > from ? Math.min(to, from + seconds / data.runUpSeconds) : Math.max(to, from - seconds / data.runDownSeconds));
-  return { ...each((name) => step(spins[name], target[name])), speeds: each((name) => step(spins.speeds[name], target.speeds[name])) };
+  const step = (name: Fan, from: number, to: number): number => {
+    const { upSeconds = data.runUpSeconds, downSeconds = data.runDownSeconds }: Voicing = data.voices[name];
+    return to > from ? Math.min(to, from + seconds / upSeconds) : Math.max(to, from - seconds / downSeconds);
+  };
+  return { ...each((name) => step(name, spins[name], target[name])), speeds: each((name) => step(name, spins.speeds[name], target.speeds[name])) };
 }
 
 export interface Voice {
@@ -85,6 +96,8 @@ interface Voicing {
   falloff?: number;
   wallGain?: number;
   wallHz?: number;
+  upSeconds?: number;
+  downSeconds?: number;
 }
 
 export type Mix = Record<VoiceName, Voice>;
@@ -100,9 +113,44 @@ function levels(spins: Spins, now: Readings, alarms: Alarms): Record<VoiceName, 
     idFan: spins.idFan,
     feedPumpA: spins.feedPumpA,
     feedPumpB: spins.feedPumpB,
+    oilPump: spins.oilPump,
+    burnerA: spins.burnerA,
+    burnerB: spins.burnerB,
     safetyValves: open > 0 ? data.leastOpen + (1 - data.leastOpen) * open : 0,
     alarm: alarmSounding(now, alarms) ? 1 : 0,
   };
+}
+
+/** How much of a voice's sound reaches a spot in these rooms, and how dulled. */
+function carried(name: VoiceName, ear: Point, rooms: readonly Room[]): { gain: number; cutoff: number } {
+  // A voice can carry in its own way.
+  const voice: Voicing = data.voices[name];
+  const at = SOURCES[name];
+  const away = Math.hypot(ear.x - at.x, ear.y - at.y, ear.z - at.z);
+  const full = voice.nearMetres ?? data.nearMetres;
+  const near = (full / Math.max(full, away)) ** (voice.falloff ?? data.falloff);
+  const clear = rooms.some((room) => voice.clearIn.includes(room));
+  return { gain: near * (clear ? 1 : (voice.wallGain ?? data.wallGain)), cutoff: clear ? data.openHz : (voice.wallHz ?? data.wallHz) };
+}
+
+export type ShotName = keyof typeof data.shots;
+export const SHOTS = Object.keys(data.shots) as ShotName[];
+
+export interface Shot {
+  name: ShotName;
+  gain: number;
+  cutoff: number;
+}
+
+const BURNERS = ['burnerA', 'burnerB'] as const;
+
+/** What is heard once as the plant goes from one reading to the next: a burner lighting, or going out. */
+export function shotsAt(before: Readings, now: Readings, ear: Point): Shot[] {
+  return BURNERS.filter((burner) => before.running[burner] !== now.running[burner]).map((burner) => {
+    const name = now.running[burner] ? 'light' : 'stop';
+    const { gain, cutoff } = carried(burner, ear, roomsAt(ear));
+    return { name, gain: data.shots[name].volume * gain, cutoff };
+  });
 }
 
 /** What is heard at this spot, usually the player's eyes. */
@@ -110,19 +158,13 @@ export function mixAt(spins: Spins, now: Readings, alarms: Alarms, ear: Point): 
   const rooms = roomsAt(ear);
   const level = levels(spins, now, alarms);
   const voices = VOICES.map((name) => {
-    // A voice can carry in its own way.
-    const voice: Voicing = data.voices[name];
-    const at = SOURCES[name];
-    const away = Math.hypot(ear.x - at.x, ear.y - at.y, ear.z - at.z);
-    const full = voice.nearMetres ?? data.nearMetres;
-    const near = (full / Math.max(full, away)) ** (voice.falloff ?? data.falloff);
-    const clear = rooms.some((room) => voice.clearIn.includes(room));
+    const { gain, cutoff } = carried(name, ear, rooms);
     const speed = name in spins.speeds ? spins.speeds[name as Fan] : 1;
     return {
       name,
-      gain: voice.volume * level[name] * near * (clear ? 1 : (voice.wallGain ?? data.wallGain)),
+      gain: data.voices[name].volume * level[name] * gain,
       pitch: data.slowPitch + (1 - data.slowPitch) * speed,
-      cutoff: clear ? data.openHz : (voice.wallHz ?? data.wallHz),
+      cutoff,
     };
   });
   // Everything peaking together must still fit, so the lot is turned down if it would not.

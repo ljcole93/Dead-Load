@@ -75,7 +75,7 @@ export interface BetweenRooms {
   /** How far round the matching dial's needle is, in turns from the top, and how full the drum is, from 0 to 1. */
   set(outOfStep: number, drumLevel: number): void;
   /**
-   * Lights the lamps, moves the drives' screens, ammeters and pumps' gauges and
+   * Lights the lamps, moves the drives' screens and pumps' gauges and
    * sets the breaker handles by what the plant reads, this long after last time.
    */
   watch(now: Readings, seconds?: number): void;
@@ -224,7 +224,6 @@ export function createBetweenRooms(occluders: readonly Rect[]): BetweenRooms {
       breakers.watch(now);
     },
     burn({ station, emergency: batteries }) {
-      controllers.burn(station);
       lights.lampPower.value = station;
       lights.sparePower.value = batteries;
       glass.color.set(GLASS).multiplyScalar(Math.max(GLASS_OUT, batteries));
