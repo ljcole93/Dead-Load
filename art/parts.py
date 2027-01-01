@@ -177,6 +177,30 @@ class Plates:
         else:
             self.word(m, at, way, wide, name, tall)
 
+    def leaning(self, m, at, way, wide, name, foot, lean=50):
+        """
+        A nameplate tipped back, to be read by someone standing over it, on two
+        legs down to foot. at is the middle of its face.
+        """
+        tall = wide / dict(self.words)[name]
+        s, c = math.sin(math.radians(lean)), math.cos(math.radians(lean))
+        right = (way[2], 0, -way[0])
+        out = (way[0] * c, s, way[2] * c)
+        up = (-way[0] * s, c, -way[2] * s)
+        spot = lambda u, v, back: tuple(at[i] + right[i] * u + up[i] * v - out[i] * back for i in range(3))
+        ring = lambda w, h, back: [spot(a * w / 2, b * h / 2, back) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        front, rear = ring(wide + 0.016, tall + 0.016, 0.002), ring(wide + 0.016, tall + 0.016, 0.012)
+        m.face(front, STEEL)
+        m.face([rear[1], rear[0], rear[3], rear[2]], STEEL)
+        for i in range(4):
+            j = (i + 1) % 4
+            m.face([rear[i], rear[j], front[j], front[i]], STEEL)
+        on = self.cell(*self._cell_of(name, wide / tall))
+        m.face(ring(wide, tall, 0), (1, 1, 1), 'dial', uvs=[on(u, v) for u, v in ((0.01, 0.02), (0.99, 0.02), (0.99, 0.98), (0.01, 0.98))])
+        for u in (-wide * 0.35, wide * 0.35):
+            top = spot(u, 0, 0.012)
+            m.tube([(top[0], foot, top[2]), top], 0.007, DARK, sides=4, caps=False)
+
     def word(self, m, at, way, wide, name, tall=None):
         """A nameplate, a quarter as tall as it is wide unless tall says how tall."""
         tall = tall or wide / 4

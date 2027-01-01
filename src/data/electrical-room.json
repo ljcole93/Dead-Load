@@ -62,9 +62,9 @@
     ]
   },
   "wallSigns": [
-    { "sign": "Hearing protection", "x": 28, "z": 24.5, "height": 1.6, "wide": 0.3, "faces": "west" },
-    { "sign": "Battery acid", "x": 18.2, "z": 30, "height": 1.6, "wide": 0.3, "faces": "north" },
-    { "sign": "Eye protection", "x": 18.6, "z": 30, "height": 1.6, "wide": 0.3, "faces": "north" },
+    { "sign": "Hearing protection", "x": 28, "z": 24.5, "height": 1.57, "wide": 0.3, "faces": "west" },
+    { "sign": "Battery acid", "x": 18.2, "z": 30, "height": 1.57, "wide": 0.3, "faces": "north" },
+    { "sign": "Eye protection", "x": 18.6, "z": 30, "height": 1.57, "wide": 0.3, "faces": "north" },
     { "sign": "LP-1 circuits", "x": 28, "z": 18.05, "height": 1.5, "wide": 0.24, "faces": "west" },
     { "sign": "LP-2 circuits", "x": 28, "z": 19.45, "height": 1.5, "wide": 0.24, "faces": "west" },
     { "sign": "LP-3 circuits", "x": 28, "z": 22.35, "height": 1.5, "wide": 0.24, "faces": "west" }

@@ -142,7 +142,7 @@ def conveyor(name, w, h, d, bottom):
         for x in (1.02, 1.1, 1.18, 1.26):
             m.tube([(x, 0.6, 0), (x + 0.025, 0.6, 0)], 0.245, MOTOR, sides=12, caps=False)
         # The hopper's sides slope, so the name has a flat board between the legs.
-        PLATES.plate(m, (-0.55, 0.55, 0.9), SOUTH, 0.9, 'Fuel conveyor CV-1|Fed from MCC1', flat=True, board=1.46)
+        PLATES.plate(m, (-0.55, 0.55, 0.9), SOUTH, 0.9, 'Fuel conveyor|CV-1|Fed from MCC1', flat=True, board=1.46)
         return m
     half = d / 2
     for z in [-half + 0.25 + i * (d - 0.5) / 5 for i in range(6)]:
@@ -292,7 +292,7 @@ def intake(name, w, h, d, bottom):
     for x in [-4.6 + i * 0.3 for i in range(32)]:
         m.box((x - 0.015, h * 0.3, -0.62), (x + 0.015, h, -0.58), DARK, skip='bottom')
     m.box((-4.7, h - 0.02, -0.65), (4.7, h, -0.55), STEEL)
-    PLATES.word(m, (-w / 2 - 0.001, 0.36, -0.9), WEST, 0.6, 'Traveling screens SC-1|Fed from MCC1')
+    PLATES.word(m, (-w / 2 - 0.001, 0.36, -0.9), WEST, 0.6, 'Traveling screens|SC-1|Fed from MCC1')
     return m
 
 
@@ -328,7 +328,7 @@ def pump(name, w, h, d, bottom):
     m.tube([(0, 0.95, 0.48), (0, 1.11, 0.48)], 0.03, PIPE, sides=8)
     PLATES.dial(m, (0, 1.11, 0.53), SOUTH, 0.072, 'psi')
     for s, way in ((-1, WEST), (1, EAST)):
-        PLATES.plate(m, (s * 0.436, 0.6, 0.47), way, 0.48, f'Circulating water pump {unit} P-3{unit}|Fed from MCC1')
+        PLATES.plate(m, (s * 0.436, 0.6, 0.47), way, 0.48, f'Circulating water pump {unit}|P-3{unit}|Fed from MCC1')
     return m
 
 

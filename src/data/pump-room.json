@@ -39,8 +39,8 @@
     "words": []
   },
   "wallSigns": [
-    { "sign": "High voltage", "x": 22.6, "z": 14, "height": 1.6, "wide": 0.3, "faces": "north" },
-    { "sign": "Authorized only", "x": 22.2, "z": 14, "height": 1.6, "wide": 0.3, "faces": "north" },
+    { "sign": "High voltage", "x": 22.6, "z": 14, "height": 1.57, "wide": 0.3, "faces": "north" },
+    { "sign": "Authorized only", "x": 22.2, "z": 14, "height": 1.57, "wide": 0.3, "faces": "north" },
     { "sign": "Hearing protection", "x": 28, "z": 5.5, "height": 1.6, "wide": 0.3, "faces": "west" }
   ],
   "trays": [

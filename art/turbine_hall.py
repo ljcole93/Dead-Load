@@ -213,7 +213,7 @@ def turbine(name, w, h, d, bottom):
     m.disc((0.67, 0.86, 1.85), UP, 0.17, 0.025, STEEL, sides=14)
     m.box((0.77, 0.98, 1.78), (0.87, 1.14, 1.92), MOTOR, bevel=0.01)
     wheel(m, (0.67, 1.34, 1.85), UP, 0.09)
-    PLATES.word(m, (0.845, 0.62, 1.85), EAST, 0.3, 'Turning gear TG-1|Fed from MCC1', 0.1)
+    PLATES.word(m, (0.845, 0.62, 1.85), EAST, 0.3, 'Turning gear|TG-1|Fed from MCC1', 0.1)
     # Oil to and from the bearings.
     for z in (-2.44, 2.44):
         s = -1 if z < 0 else 1
@@ -511,7 +511,8 @@ def end_pump(m, sx, mx, cy, top, r, wide, bore=0.07, up=0.06, tint=PIPE, drive=M
     m.box((-mx, 0, -wide), (sx * 0.62, 0.09, wide), KERB, bevel=0.018)
     low = cy - r
     m.box((-mx + 0.05, 0.09, -wide * 0.72), (sx * 0.5, min(0.13, low), wide * 0.72), STEEL, bevel=0.008)
-    for x in (-mx + 0.08, sx * 0.5 - 0.03):
+    # Near the ends, to leave the sides of the skid to the name.
+    for x in (-mx + 0.065, sx * 0.5 - 0.02):
         for z in (-wide * 0.84, wide * 0.84):
             m.stud((x, 0.09, z), UP, 0.014, DARK)
     # The casing, on its foot, then the way in and the way out.
@@ -538,7 +539,7 @@ def condensate_pump(name, w, h, d, bottom):
     m.turned(-90)
     unit = name.split()[2]
     for s, way in ((-1, WEST), (1, EAST)):
-        PLATES.plate(m, (s * 0.288, 0.075, -0.1), way, 0.36, f'Condensate pump {unit} P-2{unit}|Fed from MCC1', back=0.018)
+        PLATES.leaning(m, (s * 0.208, 0.152, -0.1), way, 0.42, f'Condensate pump {unit}|P-2{unit}|Fed from MCC1', 0.09)
     # Pressure at the way out.
     m.tube([(0.07, 0.8, 0), (0.17, 0.8, 0), (0.17, 0.87, 0)], 0.01, WORN, sides=5, caps=False)
     PLATES.dial(m, (0.17, 0.93, -0.025), NORTH, 0.06, 'psi')
@@ -550,18 +551,18 @@ def makeup_pump(name, w, h, d, bottom):
     end_pump(m, 0.72, 0.38, 0.4, 0.66, 0.17, 0.27)
     m.turned(0, (-0.2, 0, 0))
     m.tube([(0.2, 0, 0), (0.2, 0.33, 0)], 0.03, STEEL, sides=8, caps=False)
-    PLATES.plate(m, (-0.17, 0.075, 0.288), SOUTH, 0.4, 'Makeup water pump P-4|Fed from MCC1', back=0.018)
+    PLATES.leaning(m, (-0.18, 0.152, 0.208), SOUTH, 0.42, 'Makeup water pump|P-4|Fed from MCC1', 0.09)
     return m
 
 
-def oil_pump(label, wide, drive):
+def oil_pump(label, drive):
     def make(name, w, h, d, bottom):
         m = Model(name)
         end_pump(m, 0.34, 0.385, 0.4, 0.83, 0.16, 0.25, bore=0.05, up=0.05, tint=OIL, drive=drive)
         m.turned(180)
         m.box((-0.36, 0.0, -0.33), (0.36, 0.03, 0.33), IRON)
-        PLATES.plate(m, (0.0, 0.1, 0.268), SOUTH, wide, label)
-        PLATES.plate(m, (0.0, 0.1, -0.268), NORTH, wide, label)
+        for z, way in ((0.188, SOUTH), (-0.188, NORTH)):
+            PLATES.leaning(m, (0.085, 0.152, z), way, 0.4, label, 0.09)
         m.tube([(0.05, 0.62, 0), (0.12, 0.62, 0), (0.12, 0.7, 0)], 0.009, WORN, sides=5, caps=False)
         PLATES.dial(m, (0.145, 0.75, 0.0), EAST, 0.055, 'psi')
         return m
@@ -596,7 +597,7 @@ def air_pump(name, w, h, d, bottom):
     m.tube([(0.3, 0.15, 0.3), (0.3, 0.17, 0.3), (0.3, 0.6, 0.3), (0.3, 0.64, 0.3)], [0.1, 0.11, 0.11, 0.05], TANK, sides=12)
     m.tube([(0.3, 0.25, 0.3), (0.18, 0.25, 0.3)], 0.018, PIPE, sides=6, caps=False)
     for s, way in ((-1, WEST), (1, EAST)):
-        PLATES.plate(m, (s * 0.433, 0.075, 0.1), way, 0.4, 'Vacuum pump P-5|Fed from MCC1', back=0.013)
+        PLATES.leaning(m, (s * 0.358, 0.162, -0.1), way, 0.42, 'Vacuum pump|P-5|Fed from MCC1', 0.1)
     m.tube([(-0.06, 0.66, 0), (-0.16, 0.66, 0), (-0.16, 0.72, 0)], 0.009, WORN, sides=5, caps=False)
     PLATES.dial(m, (-0.185, 0.77, 0.0), WEST, 0.06, 'inHg')
     return m
@@ -764,8 +765,9 @@ def crane(name, w, h, d, bottom):
             m.tube([(x, 0.15, 0.39), (x + 0.21, 0.04, 0.39), (x + 0.64, 0.04, 0.39), (x + 0.85, 0.15, 0.39)], 0.009, DARK, sides=4, caps=False)
         # Each in a bay between two stiffeners.
         for s, way in ((-1, NORTH), (1, SOUTH)):
-            PLATES.word(m, (2.4, 0.36, s * 0.308), way, 1.04, 'RATED LOAD 10 t')
-            PLATES.word(m, (-2.4, 0.36, s * 0.308), way, 1.04, 'Bridge crane CR-1|Fed from MCC1')
+            # Out past the flanges: the rating is read from the floor.
+            PLATES.plate(m, (2.8, 0.36, s * 0.376), way, 1.8, 'RATED LOAD 10 t', back=0.01, pins=0.06)
+            PLATES.word(m, (-2.4, 0.36, s * 0.308), way, 1.04, 'Bridge crane|CR-1|Fed from MCC1')
         return m
     m.box((-0.5, 0.5, -0.42), (0.5, 0.6, 0.42), CRANE, bevel=0.01)
     for x in (-0.36, 0.36):
@@ -939,8 +941,8 @@ MAKERS = {
     'Makeup water pump': makeup_pump,
     'Vacuum pump': air_pump,
     'Lube oil tank': oil_tank,
-    'Main oil pump': oil_pump('Main oil pump P-6|Fed from MCC1', 0.4, MOTOR),
-    'Emergency oil pump': oil_pump('Emergency oil pump P-7|125 V DC · Fed from DP-1', 0.46, (0.17, 0.165, 0.15)),
+    'Main oil pump': oil_pump('Main oil pump|P-6|Fed from MCC1', MOTOR),
+    'Emergency oil pump': oil_pump('Emergency oil pump|P-7|125 V DC · Fed from DP-1', (0.17, 0.165, 0.15)),
     'Oil cooler': oil_cooler,
     'Bridge crane': crane,
     'Steam isolation valve': isolation_valve,

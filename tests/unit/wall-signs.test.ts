@@ -8,6 +8,8 @@ import yards from '../../src/data/yards.json' with { type: 'json' };
 import { STATION } from '../../src/world/layout.ts';
 import { TURN } from '../../src/world/models.ts';
 import { signTall } from '../../src/world/signs-paint.ts';
+import { FORMWORK, plateLetters } from '../../src/world/textures.ts';
+import finishes from '../../src/data/finish.json' with { type: 'json' };
 
 // The rules of src/data/doors.json, for the signs painted straight on a wall:
 // next to doors, switches, pipes and whatever else hangs or stands there.
@@ -144,6 +146,49 @@ function faults(s: WallSign, hung: readonly Box[]): string[] {
   }
   return found;
 }
+
+/** What of a concrete wall's seams and tie holes a sign lies across. The yards' walls are sheet steel. */
+function marks(s: WallSign): string[] {
+  const panel = finishes.panelMetres;
+  const metres = (pixels: number) => (pixels / FORMWORK.size) * panel;
+  const flat = box(s, 0);
+  const axis = Math.round(Math.sin(TURN[s.faces]!)) ? 2 : 0;
+  const along: [number, number] = [flat.min[axis]!, flat.max[axis]!];
+  const up: [number, number] = [flat.min[1]!, flat.max[1]!];
+  /** True if a mark repeated every panel comes within the gap of a stretch. */
+  const crosses = ([lo, hi]: [number, number], from: number, to: number) =>
+    Math.floor((hi + gap - from) / panel) >= Math.ceil((lo - gap - to) / panel);
+  const found: string[] = [];
+  if (crosses(along, 0, metres(FORMWORK.seam))) found.push('lies across a wall seam');
+  // The picture's top is the top of each panel, so its seam is just under it.
+  if (crosses(up, -metres(FORMWORK.seam), 0)) found.push('lies across a pour line');
+  const r = metres(FORMWORK.hole);
+  for (const x of FORMWORK.across) {
+    for (const y of FORMWORK.down) {
+      const [a, h] = [metres(x), panel - metres(y)];
+      if (crosses(along, a - r, a + r) && crosses(up, h - r, h + r)) found.push('covers a tie hole');
+    }
+  }
+  return found;
+}
+
+test.each(rooms.filter((room) => room.name !== 'yards'))('the wall signs of the $name are clear of the concrete’s seams and tie holes', ({ plan }) => {
+  for (const s of walled(plan)) expect(marks(s), `${called(s)} at ${s.x}, ${s.z}`).toEqual([]);
+});
+
+test('on every plate that says its source, that line is never larger than the name or tag', () => {
+  const plates = [electrical, pump, turbine, yards]
+    .flatMap((plan): readonly (string | readonly (string | number)[])[] => plan.plates.words)
+    .map((w) => (typeof w === 'string' ? [w, 4] : w) as [string, number])
+    .filter(([words]) => /(Fed|Supply) from /.test(words));
+  expect(plates.length).toBeGreaterThan(20);
+  for (const [words, shape] of plates) {
+    const lines = words.split('|');
+    // A letter taken to be 0.58 as wide as it is high.
+    const sizes = plateLetters(lines, (line, size) => Math.min(size, (64 * shape - 14) / (line.length * 0.58)));
+    for (const other of sizes.slice(0, -1)) expect(sizes.at(-1), words).toBeLessThanOrEqual(other);
+  }
+});
 
 test.each(rooms)('the wall signs of the $name keep clear of everything', ({ plan, models }) => {
   const hung = fixtures(plan, models);

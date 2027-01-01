@@ -478,6 +478,26 @@ export interface PlateList {
 /** How big each line of a plate is written, in a cell 64 high, for one, two and three lines. */
 export const PLATE_LETTERS = [[33], [29, 25], [22, 17, 17]] as const;
 
+/** A line that says what feeds something. */
+const SOURCE = /(Fed|Supply) from /;
+/** A line that is a tag and nothing else, as P-3A or TG-1. */
+const TAG = /^[A-Z]{1,3}-\d+[A-Z]?$/;
+
+/**
+ * How big each line of a plate is written: what there is room for in the cell,
+ * and on a plate that says its source, that line never larger than the name or
+ * the tag. Under a name with its tag on a line of its own, the tag is biggest.
+ */
+export function plateLetters(lines: readonly string[], fit: (line: string, size: number) => number): number[] {
+  const source = lines.length > 1 && SOURCE.test(lines.at(-1)!);
+  const tagged = source && lines.length === 3 && TAG.test(lines[1]!);
+  const pair = source && lines.length === 2;
+  const most: readonly number[] = tagged ? [19, 27, 15] : pair ? [32, 21] : PLATE_LETTERS[lines.length - 1]!;
+  const sizes = lines.map((line, i) => fit(line, most[i]!));
+  if (source) sizes[sizes.length - 1] = Math.min(sizes.at(-1)!, (tagged || pair ? 0.8 : 1) * Math.min(...sizes.slice(0, -1)));
+  return sizes;
+}
+
 /** Everything written in one room, in one picture: gauges along the top, then signs, then nameplates. art/parts.py finds its way round it by the same rules. */
 export const plates = ({ dials: faces, signs, words, weathered }: PlateList) => {
   const { cells, end } = signCells(signs, faces.length);
@@ -485,13 +505,6 @@ export const plates = ({ dials: faces, signs, words, weathered }: PlateList) => 
     gauges(pen, faces);
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
-    /** Writes a line as large as fits, up to a size. */
-    const write = (text: string, x: number, y: number, wide: number, size: number) => {
-      pen.font = `bold ${size}px sans-serif`;
-      const fits = Math.min(size, (size * wide) / pen.measureText(text).width);
-      pen.font = `bold ${fits}px sans-serif`;
-      pen.fillText(text, x, y);
-    };
     for (const [name, cell] of cells) paintSign(pen, name, cell);
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
@@ -516,14 +529,21 @@ export const plates = ({ dials: faces, signs, words, weathered }: PlateList) => 
         pen.fill();
       }
       pen.fillStyle = '#1c1d1d';
-      // The name is the biggest line; what stands under it is a little smaller.
       const lines = text.split('|');
-      const sizes = PLATE_LETTERS[lines.length - 1]!;
+      // A plate with no screws has more of its width for its words.
+      const margin = rivets === 'no rivets' ? 14 : Math.min(52, wide * 0.18 + (lines.length === 2 && SOURCE.test(lines[1]!) ? 10 : 0));
+      const sizes = plateLetters(lines, (line, size) => {
+        pen.font = `bold ${size}px sans-serif`;
+        return Math.min(size, (size * (wide - margin)) / pen.measureText(line).width);
+      });
       const room = sizes.reduce((sum, size) => sum + size, 0);
-      let top = 32 - room / 2;
+      // Lines that had to be shrunk share out what is left of the height.
+      const between = (Math.min(58, room * 1.2) - room) / lines.length;
+      let top = 32 - (room + between * lines.length) / 2;
       lines.forEach((line, n) => {
-        write(line, wide / 2, top + sizes[n]! / 2 + 1, wide - Math.min(52, wide * 0.18), sizes[n]!);
-        top += sizes[n]!;
+        pen.font = `bold ${sizes[n]}px sans-serif`;
+        pen.fillText(line, wide / 2, top + (sizes[n]! + between) / 2 + 1);
+        top += sizes[n]! + between;
       });
       pen.restore();
     });
@@ -654,6 +674,12 @@ export const clockFace = () =>
     hand(0.11, 96, 7);
   });
 
+/**
+ * Where the marks are in a panel of concrete, in pixels of its picture: how wide
+ * the seam along its top and left is, and the tie holes' middles and size.
+ */
+export const FORMWORK = { size: 512, seam: 5, across: [96, 416], down: [128, 384], hole: 5 } as const;
+
 /** Concrete cast against boards: one panel with its seams, tie holes and streaks. Light, to be tinted. */
 export const formwork = (metres: number) => {
   const map = canvas(512, 512, (pen) => {
@@ -679,11 +705,11 @@ export const formwork = (metres: number) => {
     pen.fillRect(0, 0, 3, 512);
     pen.fillStyle = 'rgba(255,255,255,0.12)';
     pen.fillRect(0, 3, 512, 2);
-    for (const x of [96, 416]) {
-      for (const y of [128, 384]) {
+    for (const x of FORMWORK.across) {
+      for (const y of FORMWORK.down) {
         pen.fillStyle = 'rgba(15,15,14,0.6)';
         pen.beginPath();
-        pen.arc(x, y, 5, 0, Math.PI * 2);
+        pen.arc(x, y, FORMWORK.hole, 0, Math.PI * 2);
         pen.fill();
       }
     }

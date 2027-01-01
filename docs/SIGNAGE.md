@@ -39,6 +39,11 @@ a wall, it goes under `wallSigns` (a nameplate under `wallPlates`) in the room's
 data, where `tests/unit/wall-signs.test.ts` checks it. Then run the room's art
 script again, as the plates move when signs are added.
 
+A nameplate reads name, then tag, then what feeds it. A long name takes three
+lines, the tag the biggest, and the feed line is never larger than either. Low
+on a skid it is tipped back with `PLATES.leaning`. On a concrete wall a sign
+keeps clear of the seams and tie holes.
+
 ## Doors
 Each kind of door has one layout: the name plate alone at the top, meters with
 lamps, then the switch or handle, a warning sign on bare metal and never over a
