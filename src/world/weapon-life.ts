@@ -23,7 +23,8 @@ export type Track =
   | 'giveRight'
   | 'roll'
   | 'slide'
-  | 'handDown';
+  | 'handDown'
+  | 'sag';
 
 interface Lift {
   hand: string;

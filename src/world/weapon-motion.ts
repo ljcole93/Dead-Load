@@ -251,6 +251,15 @@ export function createMotion(asked = ''): Motion {
       const into = (t / part.seconds) * lengthOf(clip);
       at.add(new Vector3(0, track(clip, 'gunUp', into), track(clip, 'gunBack', into)));
       turned.multiply(turn(track(clip, 'gunPitch', into), track(clip, 'gunYaw', into), track(clip, 'gunRoll', into)));
+      // Hanging in one hand: no two times quite alike.
+      const hangs = track(clip, 'sag', into);
+      if (hangs) {
+        const next = chances(loaded + 400);
+        const some = () => 1 + (next() - 0.5) * 2 * load.sag.vary;
+        const way = loaded % 2 ? 1 : -1;
+        at.y -= load.sag.drop * some() * hangs;
+        turned.multiply(turn(load.sag.pitch * some() * hangs, way * load.sag.yaw * some() * hangs, way * load.sag.roll * some() * hangs));
+      }
     }
     // The blow moves it back along its barrel, and turns it about the butt.
     const kicked = new Quaternion().setFromEuler(new Euler(rise.at, slew.at, twist.at, 'YXZ'));

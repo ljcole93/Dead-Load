@@ -66,6 +66,7 @@
     "spread": 0.1,
     "vary": [0.013, 7],
     "click": 0.42,
+    "sag": { "about": "While a hand is away for a shell the gun hangs in the other: its muzzle sags so many degrees, it rolls and drops so far, and drifts, then comes up to meet the shell. How much of that, through a shell's movement, is the sag track. One shell differs from the next by up to vary, as a share.", "pitch": -3.6, "roll": 3.5, "yaw": 1.2, "drop": 0.01, "vary": 0.25 },
     "shellSeated": [0, -0.022, -0.222],
     "port": {
       "about": "For art/just_fit.ts: the left hand at the loading port. A shell comes up pinched between the thumb's pad and the curled first two fingers, the thumb pushes its base in and straightens after it while the fingers brace under the receiver, and the hand folds into a loose fist on the way down. Each pose is at a time of the shell's movement; thumb is where the thumb's end goes, and shell where the middle of the shell goes, on the gun. The hand is moved so that the thumb gets there.",
@@ -171,6 +172,7 @@
           "viewYaw": [[0, -0.5], [0.8, -0.5]],
           "giveRight": [[0, 5], [0.2, 8], [0.38, 3], [0.53, 10], [0.65, 3], [0.8, 5]],
           "giveLeft": [[0, 0], [0.12, 7], [0.3, -3], [0.4, 0], [0.5, -10], [0.58, 2], [0.66, 8], [0.8, 0]],
+          "sag": [[0, 0], [0.07, 0.2], [0.2, 1], [0.27, 0.92], [0.4, -0.08], [0.47, 0], [0.8, 0]],
           "handDown": [[0, 0.006], [0.1, 0], [0.66, 0], [0.76, 0.007], [0.8, 0.006]]
         }
       },
