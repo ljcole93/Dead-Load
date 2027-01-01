@@ -292,7 +292,7 @@ def intake(name, w, h, d, bottom):
     for x in [-4.6 + i * 0.3 for i in range(32)]:
         m.box((x - 0.015, h * 0.3, -0.62), (x + 0.015, h, -0.58), DARK, skip='bottom')
     m.box((-4.7, h - 0.02, -0.65), (4.7, h, -0.55), STEEL)
-    PLATES.word(m, (-w / 2 - 0.001, 0.36, -0.9), WEST, 0.6, 'Traveling screens|SC-1|Fed from MCC1')
+    PLATES.word(m, (-w / 2 - 0.001, 0.36, -0.9), WEST, 0.6, 'Traveling screens|SC-1|Fed from MCC1', 0.214)
     return m
 
 

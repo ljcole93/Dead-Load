@@ -66,7 +66,7 @@ BAYS = (
 
 # What the plate on each of the switchgear's upper doors says: the name, and what the board can't tell.
 CUBICLES = {
-    'Primary air fan': 'Primary|air fan|F-1',
+    'Primary air fan': 'Primary air fan|F-1',
     'Secondary air fan': 'Secondary|air fan F-3',
     'FGR fan': 'FGR fan|F-4',
     'Relays': 'Relays',
@@ -828,7 +828,7 @@ def distribution_board(name, tag):
                 m.flat(((lo + hi) / 2, foot + 0.045, face + 0.006), SOUTH, hi - lo, 0.09, CABLE)
                 toggle = s * (0.085 if (i * 7 + s) % 5 else 0.06)
                 m.box((toggle - 0.014, foot + 0.031, face + 0.006), (toggle + 0.014, foot + 0.059, face + 0.025), PALE, skip='north')
-    word(door, 'name', f'Lighting panel {tag}|208Y/120 V|Fed from T3')
+    word(door, 'name', f'Lighting panel {tag}|208Y/120 V · Fed from T3')
     x, y, _ = door.at('latch')
     wide, tall = door.size('latch')
     with door.item('latch'):

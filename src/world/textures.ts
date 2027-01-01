@@ -483,19 +483,42 @@ const SOURCE = /(Fed|Supply) from /;
 /** A line that is a tag and nothing else, as P-3A or TG-1. */
 const TAG = /^[A-Z]{1,3}-\d+[A-Z]?$/;
 
+/** How high a plate's cell is, and what is left clear above and below its lines. */
+export const PLATE_CELL = { tall: 64, clear: 5 } as const;
+
 /**
- * How big each line of a plate is written: what there is room for in the cell,
- * and on a plate that says its source, that line never larger than the name or
- * the tag. Under a name with its tag on a line of its own, the tag is biggest.
+ * Where a plate's lines are written, in a cell 64 high: each line's size and its
+ * middle, and how wide a line may be. measure says how wide a line is at a size.
+ * A line is as large as there is room for. On a plate that says its source, that
+ * line is never larger than the name or the tag, and under a name with its tag on
+ * a line of its own, the tag is biggest.
  */
-export function plateLetters(lines: readonly string[], fit: (line: string, size: number) => number): number[] {
+export function plateLayout(lines: readonly string[], shape: number, rivets: boolean, measure: (line: string, size: number) => number): { sizes: number[]; middles: number[]; wide: number } {
+  const across = PLATE_CELL.tall * shape;
+  // Room for the two screws, and at least a twentieth of the plate clear at each end.
+  const pair = lines.length === 2 && SOURCE.test(lines[1]!);
+  const margin = rivets ? Math.max(across * 0.1, Math.min(52, across * 0.18 + (pair ? 10 : 0))) : across * 0.12;
+  const wide = across - margin;
   const source = lines.length > 1 && SOURCE.test(lines.at(-1)!);
   const tagged = source && lines.length === 3 && TAG.test(lines[1]!);
-  const pair = source && lines.length === 2;
   const most: readonly number[] = tagged ? [19, 27, 15] : pair ? [32, 21] : PLATE_LETTERS[lines.length - 1]!;
-  const sizes = lines.map((line, i) => fit(line, most[i]!));
+  const sizes = lines.map((line, i) => Math.min(most[i]!, (most[i]! * wide) / measure(line, most[i]!)));
   if (source) sizes[sizes.length - 1] = Math.min(sizes.at(-1)!, (tagged || pair ? 0.8 : 1) * Math.min(...sizes.slice(0, -1)));
-  return sizes;
+
+  // All of them together have to fit between the top and the foot.
+  const room = PLATE_CELL.tall - 2 * PLATE_CELL.clear;
+  const least = 1.5 * (lines.length - 1);
+  const sum = sizes.reduce((total, size) => total + size, 0);
+  const scale = Math.min(1, (room - least) / sum);
+  const between = lines.length > 1 ? Math.min(5, (room - sum * scale) / (lines.length - 1)) : 0;
+  let top = (PLATE_CELL.tall - sum * scale - between * (lines.length - 1)) / 2;
+  const middles = sizes.map((size, i) => {
+    sizes[i] = size * scale;
+    const middle = top + sizes[i]! / 2;
+    top += sizes[i]! + between;
+    return middle;
+  });
+  return { sizes, middles, wide };
 }
 
 /** Everything written in one room, in one picture: gauges along the top, then signs, then nameplates. art/parts.py finds its way round it by the same rules. */
@@ -530,20 +553,13 @@ export const plates = ({ dials: faces, signs, words, weathered }: PlateList) => 
       }
       pen.fillStyle = '#1c1d1d';
       const lines = text.split('|');
-      // A plate with no screws has more of its width for its words.
-      const margin = rivets === 'no rivets' ? 14 : Math.min(52, wide * 0.18 + (lines.length === 2 && SOURCE.test(lines[1]!) ? 10 : 0));
-      const sizes = plateLetters(lines, (line, size) => {
+      const { sizes, middles, wide: most } = plateLayout(lines, shape, shape >= 2 && rivets !== 'no rivets', (line, size) => {
         pen.font = `bold ${size}px sans-serif`;
-        return Math.min(size, (size * (wide - margin)) / pen.measureText(line).width);
+        return pen.measureText(line).width;
       });
-      const room = sizes.reduce((sum, size) => sum + size, 0);
-      // Lines that had to be shrunk share out what is left of the height.
-      const between = (Math.min(58, room * 1.2) - room) / lines.length;
-      let top = 32 - (room + between * lines.length) / 2;
       lines.forEach((line, n) => {
         pen.font = `bold ${sizes[n]}px sans-serif`;
-        pen.fillText(line, wide / 2, top + (sizes[n]! + between) / 2 + 1);
-        top += sizes[n]! + between;
+        pen.fillText(line, wide / 2, middles[n]!, most);
       });
       pen.restore();
     });

@@ -8,7 +8,7 @@ import yards from '../../src/data/yards.json' with { type: 'json' };
 import { STATION } from '../../src/world/layout.ts';
 import { TURN } from '../../src/world/models.ts';
 import { signTall } from '../../src/world/signs-paint.ts';
-import { FORMWORK, plateLetters } from '../../src/world/textures.ts';
+import { FORMWORK, PLATE_CELL, plateLayout } from '../../src/world/textures.ts';
 import finishes from '../../src/data/finish.json' with { type: 'json' };
 
 // The rules of src/data/doors.json, for the signs painted straight on a wall:
@@ -176,16 +176,35 @@ test.each(rooms.filter((room) => room.name !== 'yards'))('the wall signs of the 
   for (const s of walled(plan)) expect(marks(s), `${called(s)} at ${s.x}, ${s.z}`).toEqual([]);
 });
 
+const everyPlate = [electrical, pump, turbine, yards]
+  .flatMap((plan): readonly (string | readonly (string | number)[])[] => plan.plates.words)
+  .map((w) => (typeof w === 'string' ? [w, 4] : w) as [words: string, shape: number, rivets?: string]);
+/** A letter taken to be 0.58 as wide as it is high. */
+const measure = (line: string, size: number) => line.length * size * 0.58;
+
+test('every plate keeps its lines clear of its edges', () => {
+  expect(everyPlate.length).toBeGreaterThan(100);
+  for (const [words, shape, rivets] of everyPlate) {
+    const { sizes, middles, wide } = plateLayout(words.split('|'), shape, shape >= 2 && rivets !== 'no rivets', measure);
+    // 6% of the height above the top line and below the bottom one.
+    expect(middles[0]! - sizes[0]! / 2, words).toBeGreaterThanOrEqual(0.06 * PLATE_CELL.tall);
+    expect(middles.at(-1)! + sizes.at(-1)! / 2, words).toBeLessThanOrEqual(0.94 * PLATE_CELL.tall);
+    // No line runs into the one under it, and a twentieth of the width is clear at each end.
+    sizes.slice(1).forEach((size, i) => expect(middles[i + 1]! - size / 2, words).toBeGreaterThanOrEqual(middles[i]! + sizes[i]! / 2));
+    expect(wide, words).toBeLessThanOrEqual(0.9 * PLATE_CELL.tall * shape + rounding);
+    words.split('|').forEach((line, i) => expect(measure(line, sizes[i]!), words).toBeLessThanOrEqual(wide + rounding));
+  }
+});
+
+test('a plate of three lines is tall enough for them', () => {
+  for (const [words, shape] of everyPlate) if (words.split('|').length === 3) expect(shape, words).toBeLessThanOrEqual(3);
+});
+
 test('on every plate that says its source, that line is never larger than the name or tag', () => {
-  const plates = [electrical, pump, turbine, yards]
-    .flatMap((plan): readonly (string | readonly (string | number)[])[] => plan.plates.words)
-    .map((w) => (typeof w === 'string' ? [w, 4] : w) as [string, number])
-    .filter(([words]) => /(Fed|Supply) from /.test(words));
-  expect(plates.length).toBeGreaterThan(20);
-  for (const [words, shape] of plates) {
-    const lines = words.split('|');
-    // A letter taken to be 0.58 as wide as it is high.
-    const sizes = plateLetters(lines, (line, size) => Math.min(size, (64 * shape - 14) / (line.length * 0.58)));
+  const sourced = everyPlate.filter(([words]) => /(Fed|Supply) from /.test(words));
+  expect(sourced.length).toBeGreaterThan(20);
+  for (const [words, shape, rivets] of sourced) {
+    const { sizes } = plateLayout(words.split('|'), shape, shape >= 2 && rivets !== 'no rivets', measure);
     for (const other of sizes.slice(0, -1)) expect(sizes.at(-1), words).toBeLessThanOrEqual(other);
   }
 });

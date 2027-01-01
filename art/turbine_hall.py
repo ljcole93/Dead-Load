@@ -213,7 +213,7 @@ def turbine(name, w, h, d, bottom):
     m.disc((0.67, 0.86, 1.85), UP, 0.17, 0.025, STEEL, sides=14)
     m.box((0.77, 0.98, 1.78), (0.87, 1.14, 1.92), MOTOR, bevel=0.01)
     wheel(m, (0.67, 1.34, 1.85), UP, 0.09)
-    PLATES.word(m, (0.845, 0.62, 1.85), EAST, 0.3, 'Turning gear|TG-1|Fed from MCC1', 0.1)
+    PLATES.word(m, (0.845, 0.62, 1.85), EAST, 0.3, 'Turning gear|TG-1|Fed from MCC1', 0.11)
     # Oil to and from the bearings.
     for z in (-2.44, 2.44):
         s = -1 if z < 0 else 1
@@ -767,7 +767,7 @@ def crane(name, w, h, d, bottom):
         for s, way in ((-1, NORTH), (1, SOUTH)):
             # Out past the flanges: the rating is read from the floor.
             PLATES.plate(m, (2.8, 0.36, s * 0.376), way, 1.8, 'RATED LOAD 10 t', back=0.01, pins=0.06)
-            PLATES.word(m, (-2.4, 0.36, s * 0.308), way, 1.04, 'Bridge crane|CR-1|Fed from MCC1')
+            PLATES.plate(m, (-2.4, 0.36, s * 0.376), way, 0.8, 'Bridge crane|CR-1|Fed from MCC1', back=0.01, pins=0.06)
         return m
     m.box((-0.5, 0.5, -0.42), (0.5, 0.6, 0.42), CRANE, bevel=0.01)
     for x in (-0.36, 0.36):
