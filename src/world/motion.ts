@@ -6,7 +6,7 @@ import data from '../data/signs.json' with { type: 'json' };
 import turbineHall from '../data/turbine-hall.json' with { type: 'json' };
 import type { Readings } from '../sim/plant.ts';
 import { STATION } from './layout.ts';
-import { AT_REST, MOVERS, type Mover, type Speeds, TURNING_FROM, jitter, shakeMetres, speedsNow, stepAngles, stepSpeeds } from './signs.ts';
+import { AT_REST, MOVERS, type Mover, OIL_FACE, type Speeds, TURNING_FROM, jitter, oilPsi, shakeMetres, speedsNow, stepAngles, stepSpeeds } from './signs.ts';
 
 interface Turns {
   on: string;
@@ -17,8 +17,14 @@ interface Turns {
 
 const movers = data.movers as Record<Mover, { shakes: string[]; turns?: Turns }>;
 const turning = MOVERS.filter((name) => movers[name].turns);
-/** Slot 0 never moves. Then comes one for each machine that shakes, then one for each shaft. */
-const SLOTS = TURNING_FROM + turning.length;
+const needle = data.needle;
+/** Slot 0 never moves. Then comes one for each machine that shakes, one for each shaft, and one for the gauge needle. */
+const NEEDLE = TURNING_FROM + turning.length;
+const SLOTS = NEEDLE + 1;
+/** The painted scale goes three quarters of the way round. */
+const SWEEP = Math.PI * 1.5;
+/** The mover that the needle's own machine trembles with. */
+const needleShakes = MOVERS.findIndex((mover) => movers[mover].shakes.includes(needle.on));
 
 /** Where an axle runs through, going by the machine or fixture it is on. */
 function axle({ on, at, along }: Turns): { pivot: Vector3; way: Vector3 } {
@@ -50,9 +56,14 @@ export function createMotion(): Motion {
   let speeds: Speeds | undefined;
   let angles = AT_REST;
   let clock = 0;
+  let psi: number | undefined;
+  const gauge = STATION.EQUIPMENT.find((e) => e.name === needle.on)!;
+  const hub = new Vector3((gauge.minX + gauge.maxX) / 2 + needle.at[0]!, gauge.bottom + needle.at[1]!, 0);
+  const faceOn = new Vector3(0, 0, 1);
   return {
     shaking: (name) => MOVERS.findIndex((mover) => movers[mover].shakes.includes(name)) + 1,
     turns(name) {
+      if (name === needle.on) return { model: needle.model, slot: NEEDLE };
       const found = turning.findIndex((mover) => movers[mover].turns!.on === name);
       return found < 0 ? undefined : { model: movers[turning[found]!].turns!.model, slot: TURNING_FROM + found };
     },
@@ -89,6 +100,11 @@ export function createMotion(): Motion {
         back.makeTranslation(-pivot.x, -pivot.y, -pivot.z);
         uniform.value[TURNING_FROM + i]!.multiplyMatrices(uniform.value[1 + MOVERS.indexOf(name)]!, move).multiply(back);
       });
+      psi = psi === undefined ? oilPsi(now) : psi + (oilPsi(now) - psi) * Math.min(1, seconds / needle.easeSeconds);
+      // Up the scale is clockwise to whoever reads it, from the north.
+      move.makeRotationAxis(faceOn, (SWEEP * psi) / OIL_FACE.top).setPosition(hub);
+      back.makeTranslation(-hub.x, -hub.y, -hub.z);
+      uniform.value[NEEDLE]!.multiplyMatrices(uniform.value[1 + needleShakes]!, move).multiply(back);
     },
   };
 }

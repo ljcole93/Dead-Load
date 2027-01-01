@@ -24,8 +24,8 @@
       ]
     }
   ],
-  "boxCasters": { "Boiler": 0.15 },
-  "casings": ["Boiler"],
+  "boxCasters": { "Boiler": 0.15, "Oil": 0.1 },
+  "casings": ["Boiler", "Burner", "Oil"],
   "conduits": { "ID fan controller": 4.4, "Primary air fan controller": 4.4 },
   "drains": [
     { "x": 8.7, "z": 2.8, "along": "x", "length": 1 },

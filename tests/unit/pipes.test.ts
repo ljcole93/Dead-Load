@@ -245,8 +245,19 @@ test('the backup generator’s fuel comes from its tank through a valve, and wha
   expect(reached).not.toContain('Lube oil tank');
   const pipes = reached.filter((name) => name.startsWith('pipe')).map((name) => runs[Number(name.slice(5))]!);
   expect(pipes.filter((p) => outdoors(p.points.at(-1)!) && p.points.at(-1)!.y > 3.6).length).toBe(1);
-  // The valve to the engine is the only one there is.
-  expect(pipes.flatMap((p) => p.valves).length).toBe(1);
+  // The valve to the engine is the only one on its own side of the tank.
+  const engine = [...lines, ...pipes.filter((p) => joins(p, p.points.at(-1)!).includes('Fuel fill box') || outdoors(p.points.at(-1)!))];
+  expect(new Set(engine).size).toBeGreaterThanOrEqual(4);
+  expect([...new Set(engine)].flatMap((p) => p.valves).length).toBe(1);
+});
+
+test('the burners’ oil comes from the same tank through the pump, by a hand valve there and two at each burner', () => {
+  const suction = between('Fuel day tank', 'pipe').find((p) => p.valves.length === 1 && p.points.at(-1)!.x === 15.5)!;
+  expect(suction.valves.map((v) => v.kind)).toEqual(['gate']);
+  expect([...piped('Fuel day tank', 'oil')]).toContain('Oil pump');
+  expect([...piped('Oil pump', 'oil')]).toEqual(expect.arrayContaining(['Burner A', 'Burner B']));
+  const feed = (burner: string) => runs.find((p) => p.carries === 'oil' && joins(p, p.points.at(-1)!).includes(burner))!;
+  for (const burner of ['Burner A', 'Burner B']) expect(feed(burner).valves.map((v) => v.kind), burner).toEqual(['gate', 'cock']);
 });
 
 test('no pipe runs through another, a duct or a machine that it doesn’t join', () => {

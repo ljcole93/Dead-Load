@@ -1,5 +1,5 @@
 {
-  "about": "What the plant's shares are in real units. All of it is invented. full is what a share of 1 reads: load is the generator, and town is what reaches the town at full load, after the plant has run itself. places is how many decimals are shown. The dials are faces that no room's own data file lists: top and step are the end of the scale and the space between its numbers, ticks the marks to a step, and reading where the painted needle stands in normal running. boilerHouseDials.machines says which of the two faces a machine's dial shows, if not the first.",
+  "about": "What the plant's shares are in real units. All of it is invented. full is what a share of 1 reads: load is the generator, and town is what reaches the town at full load, after the plant has run itself. places is how many decimals are shown. The dials are faces that no room's own data file lists: top and step are the end of the scale and the space between its numbers, ticks the marks to a step, and reading where the painted needle stands in normal running. A live one has no needle painted, as the game turns it to there while its machine runs. boilerHouseDials.machines says which of the two faces a machine's dial shows, if not the first.",
   "full": {
     "load": { "amount": 3, "unit": "MW", "places": 1 },
     "town": { "amount": 2.5, "unit": "MW", "places": 1 },
@@ -17,8 +17,9 @@
   "boilerHouseDials": {
     "faces": [
       { "unit": "°F", "top": 300, "step": 100, "reading": 200 },
-      { "unit": "psi", "top": 1000, "step": 250, "reading": 750 }
+      { "unit": "psi", "top": 1000, "step": 250, "reading": 750 },
+      { "unit": "psi", "top": 200, "step": 50, "reading": 120, "live": true }
     ],
-    "machines": { "Chemical feed tank and pump": 1 }
+    "machines": { "Chemical feed tank and pump": 1, "Oil pump": 2 }
   }
 }

@@ -18,7 +18,7 @@ export function fitted(at: Spot, along: Spot, faces: Spot, size = 1): Matrix4 {
 export const pipeColor = (carries: string): Color => new Color(pipes.colors[carries as keyof typeof pipes.colors] ?? pipes.colors.air);
 
 /** Enough sides to look round, and no more. */
-export const pipeSides = (radius: number): number => (radius > 0.5 ? 20 : radius > 0.12 ? 14 : radius > 0.055 ? 10 : 8);
+export const pipeSides = (radius: number): number => (radius > 0.5 ? 20 : radius > 0.12 ? 14 : radius > 0.055 ? 10 : radius > 0.02 ? 8 : 5);
 
 /**
  * A round pipe, bent smoothly at its corners. Each length is a shape of its own,

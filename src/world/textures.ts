@@ -105,6 +105,8 @@ export interface DialFace {
   step: number;
   ticks?: number;
   reading: number;
+  /** The game turns its needle, so none is painted. */
+  live?: boolean;
 }
 
 const AMMETER: DialFace = { unit: 'A', top: 200, step: 50, reading: 0 };
@@ -183,7 +185,7 @@ export const pressureFace = ([from, to]: [number, number]) =>
   });
 
 function gauges(pen: Pen, faces: readonly DialFace[], needles = true): void {
-  faces.forEach(({ unit, top, step, ticks = 10, reading }, i) => {
+  faces.forEach(({ unit, top, step, ticks = 10, reading, live }, i) => {
     const x = 128 + (i % 4) * 256;
     pen.save();
     pen.translate(0, Math.floor(i / 4) * 256);
@@ -243,7 +245,7 @@ function gauges(pen: Pen, faces: readonly DialFace[], needles = true): void {
     if (unit === 'Match') return pen.restore();
     // Under the ends of the scale on a level gauge, where it is clear of the numbers.
     pen.fillText(unit === 'Level' ? 'LEVEL %' : unit, x, unit === 'Level' ? 212 : 198);
-    if (unit === 'Level' || !needles) return pen.restore();
+    if (unit === 'Level' || !needles || live) return pen.restore();
     const needle = Math.PI * (0.75 + (reading / top) * 1.5);
     pen.lineWidth = 6;
     pen.beginPath();

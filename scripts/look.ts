@@ -17,6 +17,12 @@ import { preview } from 'vite';
 // Steam blows at those called steam, and those that end in open have their door open.
 const SPOTS: Record<string, string> = {
   'boiler-entrance': '0.7,14.7,0,-86,4',
+  // The burners from the aisle under the boiler's middle, the oil pump and its pipe.
+  'burner-a': '4.2,14,0,-22,30',
+  'burner-b': '6,14.8,0,147,30',
+  'oil-pump': '13,27.4,0,-153,-24',
+  'oil-pipe': '18.6,27.6,0,-100,22',
+  'oil-tank': '24.6,26.6,0,-142,14',
   'boiler-east': '11.6,28.6,0,14,6',
   'boiler-fan': '9.6,1.4,0,84,14',
   'boiler-air': '5.6,26.2,0,62,2',

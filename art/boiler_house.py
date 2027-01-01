@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from parts import CASING, CHIPS, DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, controller, dial, flange, hatch, make_room, wheel
+from parts import CASING, CHIPS, DARK, EAST, GLASS, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, controller, dial, flange, hatch, make_room, wheel
 from shapes import Model
 
 
@@ -109,11 +109,14 @@ def boiler(name, w, h, d, bottom=0):
         for y in OVERFIRE:
             for i in range(5):
                 port(m, (sx * cx, y, -2.4 + i * 1.2), way)
-    # A lighting-up burner over the aisle, tipped down at the bed: a round plate, its cone and its tail.
-    at = (0.55, BURNERS, cz)
-    flange(m, at, SOUTH, 0.4, STEEL, bolts=12, sides=18)
-    m.tube([(0.55, BURNERS, cz + 0.02), (0.55, BURNERS + 0.025, cz + 0.09)], [0.25, 0.16], WORN, sides=16)
-    m.tube([(0.55, BURNERS + 0.04, cz + 0.06), (0.55, BURNERS + 0.11, cz + 0.095)], 0.055, DARK, sides=8)
+    # Heads of the bed temperature probes: two over the aisle and one on each side.
+    for at, way in (((-0.35, 2.22, cz), SOUTH), ((1.75, 2.22, cz), SOUTH), ((cx + 0.09, 2.08, 0.55), EAST), ((-cx - 0.09, 2.08, -0.55), WEST)):
+        # The ones on the sides stand out from the windbox's top.
+        base = tuple(p - w * (0.09 if way[0] else 0) for p, w in zip(at, way))
+        step = lambda out: tuple(p + w * out for p, w in zip(base, way))
+        m.tube([step(0), step(0.08)], 0.028, STEEL, sides=5, caps=False)
+        head = step(0.11)
+        m.box(tuple(c - 0.04 for c in head), tuple(c + 0.04 for c in head), MOTOR, skip='north' if way == SOUTH else 'west' if way == EAST else 'east')
     # Pipes up the faces, held off by clips, from the windbox to the top.
     for sx in (1, -1):
         for dz, r, paint in ((-0.66, 0.055, LAGGING), (-0.52, 0.035, PIPE), (3.02, 0.055, LAGGING)):
@@ -618,6 +621,76 @@ def lamp(name):
     return m
 
 
+def burner(name, w, h, d, bottom=0):
+    """
+    A startup oil burner on the casing behind it, to the north, firing down into
+    the bed, with its igniter, its flame scanner and beside it a sight port. The
+    game lights the port. Where it and the oil pipe meet it is in the map.
+    """
+    m = Model(name)
+    back = -d / 2
+    ax, port = -0.2, 0.4
+    mid = 0.5
+    flange(m, (ax, mid, back), SOUTH, 0.24, STEEL, bolts=0, thick=0.04, sides=10)
+    # The barrel, tipped so that its nose looks down at the bed.
+    nose, tail = (ax, 0.46, back + 0.06), (ax, 0.68, back + 0.4)
+    m.tube([nose, tail], 0.1, WORN, sides=8, caps=False)
+    lean = [(b - a) for a, b in zip(nose, tail)]
+    size = math.sqrt(sum(v * v for v in lean))
+    way = tuple(v / size for v in lean)
+    m.disc(tail, way, 0.13, 0.04, STEEL, sides=8)
+    # The igniter on top and the flame scanner to one side, each with its cable to the casing.
+    m.box((ax - 0.07, 0.72, back + 0.14), (ax + 0.07, 0.84, back + 0.28), MOTOR, skip='bottom')
+    m.tube([(ax, 0.84, back + 0.18), (ax, 0.93, back + 0.12), (ax, 0.93, back + 0.014)], 0.012, DARK, sides=3, caps=False)
+    m.tube([(ax - 0.16, 0.5, back + 0.03), (ax - 0.16, 0.6, back + 0.2)], 0.035, MOTOR, sides=6)
+    m.tube([(ax - 0.16, 0.6, back + 0.2), (ax - 0.22, 0.72, back + 0.14), (ax - 0.22, 0.72, back + 0.012)], 0.01, DARK, sides=3, caps=False)
+    # The sight port: a bolted ring round a dark glass.
+    flange(m, (port, mid, back), SOUTH, 0.13, STEEL, bolts=0, thick=0.05, sides=10)
+    m.disc((port, mid, back + 0.05), SOUTH, 0.085, 0.004, GLASS, sides=10)
+    return m
+
+
+def oil_pump(name, w, h, d, bottom=0):
+    """
+    The burners' oil pump on its base: the motor, the pump it drives, the
+    strainer on the way in and a pressure gauge on the way out. The game turns
+    its needle. Made facing south, the oil coming in from the west end.
+    """
+    m = Model(name)
+    x, z = w / 2, d / 2
+    m.box((-x + 0.03, 0, -z + 0.04), (x - 0.03, 0.1, z - 0.04), KERB, bevel=0.02)
+    axis, line = 0.36, -0.075
+    # The motor, ribbed, on the east end.
+    m.tube([(0.14, axis, line), (0.55, axis, line)], 0.17, MOTOR, sides=12)
+    for i in range(4):
+        m.tube([(0.2 + i * 0.08, axis, line), (0.22 + i * 0.08, axis, line)], 0.185, MOTOR, sides=12, caps=False)
+    m.box((0.18, 0.1, line - 0.13), (0.5, 0.22, line + 0.13), STEEL, skip='bottom')
+    m.box((0.27, 0.52, line - 0.07), (0.42, 0.6, line + 0.07), STEEL, skip='bottom')
+    # The guard over the coupling, and the gear pump.
+    m.box((0.02, 0.28, line - 0.07), (0.14, 0.44, line + 0.07), WORN, skip='bottom')
+    m.box((-0.15, 0.1, line - 0.1), (0.02, 0.48, line + 0.1), STEEL, bevel=0.02, skip='bottom')
+    # In through the strainer, a pot with a lid to lift out its basket.
+    m.tube([(-0.6, 0.45, line), (-0.15, 0.45, line)], 0.024, PIPE, sides=6, caps=False)
+    m.tube([(-0.42, 0.22, line), (-0.42, 0.52, line)], 0.08, PIPE, sides=10)
+    m.tube([(-0.42, 0.52, line), (-0.42, 0.56, line)], 0.095, STEEL, sides=10)
+    m.tube([(-0.42, 0.1, line), (-0.42, 0.22, line)], 0.03, STEEL, sides=6, caps=False)
+    # Out of the top of the pump, with the gauge on a stub toward whoever starts it.
+    m.tube([(-0.05, 0.48, line), (-0.05, 0.84, line)], 0.024, PIPE, sides=6, caps=False)
+    m.tube([(-0.05, 0.72, line), (-0.05, 0.72, line + 0.1), (-0.05, 0.76, line + 0.1)], 0.012, WORN, sides=4, caps=False)
+    dial(m, (-0.05, 0.84, line + 0.13), SOUTH, 0.085)
+    return m
+
+
+def oil_pump_needle(name):
+    """The gauge's needle at no pressure, where the pump's own gauge is. The game turns it about the middle of the face."""
+    m = Model(name)
+    a = math.radians(225)
+    way, across = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    spot = lambda out, side: (-0.05 + way[0] * out + across[0] * side, 0.84 + way[1] * out + across[1] * side, -0.075 + 0.13 + 0.006)
+    m.face([spot(-0.018, -0.008), spot(0.07, 0), spot(-0.018, 0.008)], DARK)
+    return m
+
+
 MAKERS = {
     'Motor controller': controller,
     'Boiler': boiler,
@@ -637,6 +710,9 @@ MAKERS = {
     'Blowdown tank': blowdown_tank,
     'Sample cooler': sample_cooler,
     'Chemical feed tank and pump': chemical_feed,
+    'Burner A': burner,
+    'Burner B': burner,
+    'Oil pump': oil_pump,
 }
 
 
@@ -647,4 +723,5 @@ if __name__ == '__main__':
         'Primary air fan turning': fan_turning(1.6),
         'ID fan turning': fan_turning(2.0),
         'Fuel feeder turning': feeder_turning,
+        'Oil pump needle': oil_pump_needle,
     })

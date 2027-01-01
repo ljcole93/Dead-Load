@@ -1,5 +1,5 @@
 {
-  "about": "Signs you can hear, made in code until milestone 8 replaces them. Each voice is a loop of loopSeconds built from steady tones [Hz, amount], a hiss between two pitches, a throb, or beeps [start seconds, seconds, Hz]. Tones, throbs and beeps must fit the loop a whole number of times. volume is its peak at the machine, out of 1. a voice can have its own nearMetres, falloff, wallGain and wallHz, to carry in its own way. at is the machine's name on the map, and clearIn the places with no wall between: a dressed room, or outside. Distances are metres.",
+  "about": "Signs you can hear, made in code until milestone 8 replaces them. Each voice is a loop of loopSeconds built from steady tones [Hz, amount], a hiss between two pitches, a throb, or beeps [start seconds, seconds, Hz]. Tones, throbs and beeps must fit the loop a whole number of times. volume is its peak at the machine, out of 1. a voice can have its own nearMetres, falloff, wallGain and wallHz, to carry in its own way. at is the machine's name on the map, and clearIn the places with no wall between: a dressed room, or outside. Distances are metres. upSeconds and downSeconds are how long a voice takes to come and go, if not as the machines do. A shot is heard once, from where the voice it is named for comes from: tones and hiss as a loop has them, rising over attack seconds and dying away by half every halfLife seconds.",
   "loopSeconds": 2,
   "loopRate": 24000,
   "nearMetres": 4,
@@ -56,6 +56,35 @@
       "hiss": { "amount": 1, "from": 250, "to": 3000 },
       "throb": { "hz": 23, "depth": 0.15 }
     },
+    "oilPump": {
+      "at": "Oil pump",
+      "clearIn": ["boiler"],
+      "volume": 0.24,
+      "wallGain": 0.2,
+      "tones": [[145, 0.6], [290, 0.35], [870, 0.2]],
+      "hiss": { "amount": 0.12, "from": 600, "to": 2200 },
+      "throb": { "hz": 24, "depth": 0.25 }
+    },
+    "burnerA": {
+      "at": "Burner A",
+      "clearIn": ["boiler"],
+      "volume": 0.4,
+      "upSeconds": 0.5,
+      "downSeconds": 0.6,
+      "tones": [[64, 0.25]],
+      "hiss": { "amount": 1, "from": 60, "to": 420 },
+      "throb": { "hz": 13, "depth": 0.3 }
+    },
+    "burnerB": {
+      "at": "Burner B",
+      "clearIn": ["boiler"],
+      "volume": 0.4,
+      "upSeconds": 0.5,
+      "downSeconds": 0.6,
+      "tones": [[71, 0.25]],
+      "hiss": { "amount": 1, "from": 65, "to": 450 },
+      "throb": { "hz": 17, "depth": 0.3 }
+    },
     "alarm": {
       "at": "Alarm panel",
       "clearIn": ["control"],
@@ -65,5 +94,9 @@
       "wallHz": 2000,
       "beeps": [[0, 0.16, 1320], [0.24, 0.16, 990]]
     }
+  },
+  "shots": {
+    "light": { "seconds": 0.7, "volume": 0.55, "attack": 0.03, "halfLife": 0.1, "tones": [[52, 1], [78, 0.5]], "hiss": { "amount": 0.9, "from": 40, "to": 320 } },
+    "stop": { "seconds": 0.6, "volume": 0.3, "attack": 0.01, "halfLife": 0.12, "tones": [], "hiss": { "amount": 1, "from": 200, "to": 900 } }
   }
 }

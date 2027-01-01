@@ -560,7 +560,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     const sides = pipeSides(pipe.radius);
     if (!pipe.belt) {
       put('paint', false, ...pipeLengths(pipe.points, pipe.radius, sides, 1.5).map((shape) => tinted(shape, color)));
-      shadows.push(...pipeLengths(pipe.points, pipe.radius, pipe.radius > 0.1 ? 6 : 4, Infinity));
+      // The thinnest throw no shadow that is worth its cost.
+      if (pipe.radius > 0.02) shadows.push(...pipeLengths(pipe.points, pipe.radius, pipe.radius > 0.1 ? 6 : 4, Infinity));
     }
     pipe.points.slice(1).forEach((end, i) => {
       const start = pipe.points[i]!;
@@ -748,7 +749,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       const half = min.z + max.z < minZ + maxZ ? 'north' : 'south';
       const side = max.x - min.x > (maxX - minX) / 2 ? 'across' : min.x + max.x < minX + maxX ? 'west' : 'east';
       const over = !plan.ceiling && max.y > WALL_HEIGHT + 0.5;
-      const split = kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      // A hall with no plates of its own has so few gauge faces that they are drawn as one.
+      const split = kind === 'dial' && !plan.plates ? 'across' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
       const where = min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : over ? (shape.userData['casing'] ? `casing ${half}` : `above ${split}`) : split;
       parts.set(where, [...(parts.get(where) ?? []), plain(shape)]);
     }
