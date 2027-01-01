@@ -9,13 +9,14 @@ It is built in four pull requests:
 1. How it behaves, and the board (done).
 2. A taller furnace, with room for overfire air (done).
 3. Burners, oil pump and pipe, flame and sound (done).
-4. The secondary and FGR fans: models, ducts, drives and breakers.
+4. The secondary and FGR fans: models, ducts, drives and breakers (done). The
+   two fuel feeders got drives and breakers too (owner, 2027-01-01).
 
-The board alone runs the oil pump and both burners, and until 4 the secondary
-and FGR fans. None of them has a job, drive or breaker or can break down. When 4
-gives
-the two fans drives, add them to `Motor` and `Equipment` in `src/sim/plant.ts`,
-and to `CASUALTIES` in `casualties.ts`.
+The board alone runs the oil pump and both burners. The two fans and the two
+feeders are started and stopped at their drives or the board, and trip by
+overload or breaker as the other motors do. Each feeder's drive stands on the
+firing floor near it, and its breaker is the door of its name in the motor
+control center.
 
 ## Heights
 
@@ -34,7 +35,7 @@ Inside, from the bottom: windbox 0.4 to 1.6, bed 1.6 to 2.6, oil burners at
 about 3.4 on the two faces over the aisle, angled down onto the bed, secondary
 overfire air ports in a row at 4.5, tertiary ports in a row at 6.6, and the rest
 is room for the gas to finish burning, about 2 seconds of it. The ports are on
-the east and west faces and stay shut until the fans have models.
+the east and west faces, and stand open.
 
 Each way up is two flights and a landing: beside the walkway to 8.4 m, then
 back along the boiler's face to the platform. The fuel belt goes round the south

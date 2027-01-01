@@ -734,7 +734,7 @@ async function worst(say: Say): Promise<void> {
  * is stopped and started at the board, and the chute cleared under it.
  */
 async function casualty(say: Say): Promise<void> {
-  const stage = await open(`${RUNNING}&seed=48&at=24.5,23.5,4,-90,0`, { breakdowns: true, step: 0.1 });
+  const stage = await open(`${RUNNING}&seed=170&at=24.5,23.5,4,-90,0`, { breakdowns: true, step: 0.1 });
   const { page } = stage;
   const { goTo, face } = walkerOn(stage, say);
   const panel = page.locator('#job .words');
