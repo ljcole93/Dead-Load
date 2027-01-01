@@ -21,8 +21,6 @@ export type Track =
   | 'viewYaw'
   | 'giveLeft'
   | 'giveRight'
-  | 'roll'
-  | 'slide'
   | 'handDown'
   | 'sag';
 
@@ -33,6 +31,8 @@ interface Lift {
   hold?: number;
   fall: number;
   degrees: number;
+  /** Seconds from one finger to the next, where not the usual stagger. */
+  apart?: number;
   fingers?: string[];
 }
 const movesOf = (clip: Clip) => life.moves[clip] as unknown as { time: number[][]; lifts: Lift[]; tracks: Partial<Record<Track, number[][]>> };
@@ -80,12 +80,10 @@ const raise_ = (into: Lifted, side: Side, name: Finger, degrees: number) => void
 const rises = (t: number, rise: number, hold: number, fall: number) => smooth(t / rise) * (1 - smooth((t - rise - hold) / fall));
 
 /**
- * The fingers in a movement, t seconds into it. The same hand never moves them
- * all at once, and for one seed (a shell) they go in an order of their own.
- * clock keeps the small unrest going from one movement into the next, and share
- * is how much of that there is.
+ * The fingers in a movement, t seconds into it: off the grip outwards and back,
+ * one after another, and for one seed (a shell) in an order of their own.
  */
-export function fingersIn(clip: Clip, t: number, clock: number, share: number, seed = 0, leftShare = share): Lifted {
+export function fingersIn(clip: Clip, t: number, seed = 0): Lifted {
   const out = unlifted();
   const order = [...ORDER];
   if (seed) {
@@ -98,21 +96,14 @@ export function fingersIn(clip: Clip, t: number, clock: number, share: number, s
   for (const lift of movesOf(clip).lifts) {
     const which = order.filter((name) => !lift.fingers || lift.fingers.includes(name));
     which.forEach((name, i) => {
-      const much = rises(t - lift.at - i * life.stagger, lift.rise, lift.hold ?? 0, lift.fall);
+      const much = rises(t - lift.at - i * (lift.apart ?? life.stagger), lift.rise, lift.hold ?? 0, lift.fall);
       if (much > 0) raise_(out, lift.hand as Side, name, lift.degrees * much);
     });
   }
-  // On top of those, so that a finger held off the gun is not held stiff.
-  const { degrees, rate, phases } = life.ripple;
-  for (const side of ['left', 'right'] as const)
-    FINGERS.forEach((name, i) => {
-      const phase = phases[i]! + (side === 'right' ? 0.43 : 0);
-      out[side][name] += (side === 'left' ? leftShare : share) * life.ripple.shares[side][i]! * degrees * (0.5 - 0.5 * Math.cos(Math.PI * 2 * (clock * rate + phase)));
-    });
   return out;
 }
 
-/** The fingers while it is only held: now and then one or two of them shift. */
+/** The fingers while it is only held: now and then a few of one hand's take a new hold. */
 export function fingersIdle(clock: number): Lifted {
   const out = unlifted();
   const { every, degrees, rise, fall } = life.idle;
@@ -123,21 +114,20 @@ export function fingersIdle(clock: number): Lifted {
     // The right forefinger is the trigger's.
     const free = FINGERS.filter((name) => side === 'left' || name !== 'index');
     const first = Math.floor(next() * free.length);
-    const names = next() < 0.5 ? [free[first]!] : [free[first]!, free[(first + 1) % free.length]!];
+    const names = Array.from({ length: next() < 0.5 ? 2 : 3 }, (_, i) => free[(first + i) % free.length]!);
     const much = between(degrees);
     names.forEach((name, i) => raise_(out, side, name, much * rises(clock - at - i * life.stagger * 2, rise, 0, fall)));
   }
   return out;
 }
 
-/** A hand's pose with its fingers lifted so far. The right forefinger stays by its trigger. */
+/** A hand's pose with its fingers lifted so far. */
 export function lifted(side: Side, pose: Pose, by: Record<Finger, number>): Pose {
   return held(
     Object.fromEntries(
       FINGERS.map((name) => {
         const shares = name === 'thumb' ? life.thumbShares[side] : life.shares;
-        const much = side === 'right' && name === 'index' ? 0 : by[name];
-        return [name, pose[name].map((v, i) => v - much * (shares[i] ?? 0))];
+        return [name, pose[name].map((v, i) => v - by[name] * (shares[i] ?? 0))];
       }),
     ) as Pose,
   );

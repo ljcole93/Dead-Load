@@ -442,20 +442,8 @@ export function createMotion(asked = ''): Motion {
       const loads = clip.startsWith('load');
       const at = vectorAt(clip, 'leftAt', u);
       at.z += back_ * holds;
-      // On the wood the hand is never quite fixed: it rolls round it and slides along it a little.
-      const [roll, slide] = [track(clip, 'roll', into), track(clip, 'slide', into)];
-      const round = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * RADIANS);
-      const axis = new Vector3(life.axis.at[0], life.axis.at[1], at.z);
-      at.sub(axis).applyQuaternion(round).add(axis);
-      // The unrest runs on unbroken from one movement of a load into the next.
-      const unrest = (clip === 'loadShell' || clip === 'loadEnd' ? 1 : smooth(into / 0.06)) * (clip === 'loadShell' || clip === 'loadStart' ? 1 : smooth((lengthOf(clip) - into) / 0.08));
-      // To roll or slide it comes off the wood a hair, or the ribs would be in the glove.
-      at.add(at.clone().sub(axis).normalize().multiplyScalar(Math.min(life.axis.off, life.axis.least * unrest + life.axis.perDegree * Math.abs(roll) + life.axis.perMetre * Math.abs(slide)) * holds));
-      at.z += slide;
-      // And the fingers ease to let it.
-      const slack = Math.min(life.axis.slack, life.axis.slackPerDegree * Math.abs(roll) + life.axis.slackPerMetre * Math.abs(slide)) * holds;
       at.y -= track(clip, 'handDown', into);
-      handTurn = gunTurn.clone().multiply(round.multiply(turnAt(clip, 'leftTurn', u)));
+      handTurn = gunTurn.clone().multiply(turnAt(clip, 'leftTurn', u));
       // Fingers come last, a moment after the wrist.
       // Not at the port, where they must be where the gun is at that moment.
       const late = clip === 'loadShell' ? u : timeIn(clip, into - life.fingersLast * (1 - holds) ** 3);
@@ -467,10 +455,7 @@ export function createMotion(asked = ''): Motion {
       rightLead.copy(vectorAt(clip, 'rightElbow', u));
       // A hand on its way somewhere is led by its elbow.
       if (loads) trail.add(vectorAt(clip, 'leftAt', timeIn(clip, into + life.elbow.lead)).sub(vectorAt(clip, 'leftAt', u)).applyQuaternion(gunTurn));
-      // Under the port the left hand's fingers are against the gun: no unrest there.
-      const braced = clip === 'loadShell' ? smooth((u - 0.12) / 0.08) * (1 - smooth((u - load.click) / 0.08)) : 0;
-      lifts = fingersIn(clip, into, clock, unrest, clip === 'loadShell' ? loaded : 0, unrest * (1 - braced));
-      for (const name of FINGERS) lifts.left[name] += slack;
+      lifts = fingersIn(clip, into, clip === 'loadShell' ? loaded : 0);
       give = track(clip, 'giveLeft', into) * RADIANS;
       rightGive = track(clip, 'giveRight', into) * RADIANS;
       view.set(track(clip, 'viewPitch', into), track(clip, 'viewYaw', into), 0).multiplyScalar(RADIANS);
@@ -500,12 +485,14 @@ export function createMotion(asked = ''): Motion {
       }
       hand = onGun(at.add(stray));
     }
-    left = lifted('left', left, lifts.left);
-    right = lifted('right', right, lifts.right);
     trail.clampLength(0, life.elbow.most);
     rightTrail.clampLength(0, life.elbow.most);
     const pulled = drawing(drawn(part, t));
-    right = { ...right, index: pulled.index };
+    left = lifted('left', left, lifts.left);
+    right = lifted('right', { ...right, index: pulled.index }, lifts.right);
+    const breath = life.breathing.degrees * RADIANS * Math.sin((Math.PI * 2 * clock) / life.breathing.seconds);
+    give += breath;
+    rightGive += breath;
 
     // The empty shell flies on its own once it is out.
     if (spent) spent.flown += STEP;

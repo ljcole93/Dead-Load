@@ -454,17 +454,25 @@ function keyed(keys: [number, number[]][], t: number): number[] {
 function atPort(samples: Sample[]): void {
   const port = weapon.load.port;
   const poses = port.poses as Record<string, Pose>;
-  const fingers = (port.at as [number, string][]).map(([t, name]): [number, number[]] => [t, FINGERS.flatMap((f) => poses[name]![f])]);
+  const posed = (keys: unknown) => (keys as [number, string][]).map(([t, name]): [number, number[]] => [t, FINGERS.flatMap((f) => poses[name]![f])]);
+  // The fingers that are seen, and those the wrist is placed by, which are
+  // slower to fold: the wrist does not chase a thumb that has done its work.
+  const [fingers, steer] = [posed(port.at), posed(port.steer)];
   const share = (keys: number[][], t: number) => keyed(keys.map(([at, v]): [number, number[]] => [at!, [v!]]), t)[0]!;
   const places = (keys: unknown, t: number) => vector(keyed(keys as [number, number[]][], t));
   for (const s of samples) {
     const much = share(port.fingers, s.t);
-    const ours = keyed(fingers, s.t);
-    s.fingers.left = Object.fromEntries(FINGERS.map((name, f) => [name, s.fingers.left[name].map((v, i) => v + (ours[f * 4 + i]! - v) * much)])) as Pose;
+    const theirs = s.fingers.left;
+    const posedAt = (keys: [number, number[]][]) => {
+      const ours = keyed(keys, s.t);
+      return Object.fromEntries(FINGERS.map((name, f) => [name, theirs[name].map((v, i) => v + (ours[f * 4 + i]! - v) * much)])) as Pose;
+    };
+    s.fingers.left = posedAt(steer);
     const tip = (name: Finger) => joints('left', s.fingers.left, name)[3]!.applyQuaternion(s.left.turn).add(s.left.at);
     // The hand goes so that the thumb's end is where it should be.
     const moved = places(port.thumb, s.t).sub(tip('thumb')).multiplyScalar(share(port.hand, s.t));
     s.left.at = s.left.at.clone().add(moved);
+    s.fingers.left = posedAt(fingers);
     // The shell is between the thumb and the first two fingers, and then goes on into the tube.
     const pinched = tip('index').add(tip('middle')).multiplyScalar(0.5).add(tip('thumb')).multiplyScalar(0.5);
     const held = s.shell!.at.clone().lerp(pinched, much);
@@ -506,16 +514,20 @@ const movements = Object.fromEntries(
         if (theirTurn.dot(way ?? GRIPS.left.turn) < 0) theirTurn.set(-theirTurn.x, -theirTurn.y, -theirTurn.z, -theirTurn.w);
         way = theirTurn;
         // The palm stays to the gun until the hand is well clear of it.
-        s.left.turn = round_about(GRIPS.left.turn, theirTurn, move === 'loadStart' ? smooth((uw - 0.14) / 0.3) : smooth((uw - 0.03) / (edge - apart * (order.length - 1) - 0.04)));
+        // On the way back it keeps nearer the grip's turn, until close to the pouch.
+        const far = edge - apart * (order.length - 1);
+        s.left.turn = round_about(GRIPS.left.turn, theirTurn, move === 'loadStart' ? smooth((uw - 0.14) / 0.3) : 0.35 * smooth((uw - 0.03) / (far - 0.04)) + 0.65 * smooth((uw - far + 0.12) / 0.12));
         // On the way down the palm would be held up to the eyes: rolled about
         // the fingers until it faces on and away.
         const held_ = s.gun.turn.clone().multiply(PLACE.turn);
         const seen = held_.clone().multiply(s.left.turn);
         const [palm, along] = [new Vector3(0, -1, 0).applyQuaternion(seen), new Vector3(0, 0, -1).applyQuaternion(seen)];
-        const want = new Vector3(0, 0.35, -1).addScaledVector(along, -new Vector3(0, 0.35, -1).dot(along)).normalize();
+        // Going, the palm faces on and away; coming back, over to the gun.
+        const to = move === 'loadStart' ? new Vector3(0, 0.35, -1) : new Vector3(1, 0.6, -0.2);
+        const want = to.addScaledVector(along, -to.dot(along)).normalize();
         const angle = Math.atan2(palm.clone().cross(want).dot(along), palm.dot(want));
         // Gone again before the movement's other end, which is shared with the next.
-        const rolled = move === 'loadStart' ? 0.85 * smooth(uw / 0.19) * (1 - smooth((uw - 0.2) / 0.31)) : 0.5 * smooth(uw / 0.13) * (1 - smooth((uw - 0.13) / (edge - apart * (order.length - 1) - 0.13)));
+        const rolled = move === 'loadStart' ? 0.85 * smooth(uw / 0.19) * (1 - smooth((uw - 0.2) / 0.31)) : 0.9 * smooth(uw / 0.12) * (1 - smooth((uw - far + 0.14) / 0.14));
         s.left.turn = held_.invert().multiply(new Quaternion().setFromAxisAngle(along, angle * rolled)).multiply(seen);
         // Half curled and together as it goes and as it comes, and one finger
         // after another: the little finger lets go first, and closes first.
@@ -527,7 +539,8 @@ const movements = Object.fromEntries(
             const curled = add(POSES.grip.left, TRAVELLING, POSES.grip.left, smooth((own - 0.03) / 0.2) * curl)[name];
             // A little open only by the wood, to come round it.
             const by = smooth(gone / 0.06) * (1 - smooth((gone - 0.08) / 0.3));
-            return [name, curled.map((v, i) => (i === 3 && name !== 'thumb' ? v : v + (POSES.open[name][i]! - v) * 0.35 * by))];
+            // Coming back, the fingers are together: less to one side than going.
+            return [name, curled.map((v, i) => (i === 3 && name !== 'thumb' ? v * (move === 'loadEnd' ? 1 - 0.7 * smooth(gone / 0.3) : 1) : v + (POSES.open[name][i]! - v) * 0.35 * by))];
           }),
         ) as Pose;
         s.held = 1 - Math.max(0.0005, smooth(uw / 0.19));
