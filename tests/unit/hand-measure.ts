@@ -103,8 +103,12 @@ export function inside(piece: Piece, p: Vector3): boolean {
     [-0.6133, -0.3529, 0.7071],
   ].every(([x, y, z]) => {
     way.set(x!, y!, z!);
+    const square = way.lengthSq();
     let crossed = 0;
-    for (const [a, b, c] of piece.triangles) {
+    for (const { a, b, c, mid, round } of facesOf(piece)) {
+      // A ray that misses the ball round a triangle misses the triangle.
+      const along = way.dot(s.subVectors(mid, p));
+      if (s.lengthSq() - (along * along) / square > round * round * 1.001) continue;
       e1.subVectors(b, a);
       e2.subVectors(c, a);
       h.crossVectors(way, e2);
@@ -121,31 +125,60 @@ export function inside(piece: Piece, p: Vector3): boolean {
   });
 }
 
-/** How far a point is from a piece's surface. */
-export function off(piece: Piece, p: Vector3): number {
-  let best = Infinity;
-  const near = new Vector3();
-  const ab = new Vector3();
-  const ac = new Vector3();
-  const n = new Vector3();
-  for (const [a, b, c] of piece.triangles) {
-    n.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a)).normalize();
-    near.copy(p).addScaledVector(n, -n.dot(near.subVectors(p, a)));
-    const within = [
-      [a, b],
-      [b, c],
-      [c, a],
-    ].every(([from, to]) => new Vector3().crossVectors(new Vector3().subVectors(to!, from!), new Vector3().subVectors(near, from!)).dot(n) >= 0);
-    if (within) best = Math.min(best, near.distanceTo(p));
-    else
-      for (const [from, to] of [
+interface Face {
+  a: Vector3;
+  b: Vector3;
+  c: Vector3;
+  normal: Vector3;
+  /** Each side: where it starts, the way along it, its length squared, and the way in from it. */
+  sides: { from: Vector3; along: Vector3; square: number; inward: Vector3 }[];
+  /** A ball round the triangle. */
+  mid: Vector3;
+  round: number;
+}
+const FACES = new Map<Piece, Face[]>();
+/** What off() would otherwise work out again at every point: once for each piece. */
+function facesOf(piece: Piece): Face[] {
+  let found = FACES.get(piece);
+  if (!found) {
+    found = piece.triangles.map(([a, b, c]) => {
+      const normal = new Vector3().crossVectors(new Vector3().subVectors(b, a), new Vector3().subVectors(c, a)).normalize();
+      const sides = [
         [a, b],
         [b, c],
         [c, a],
-      ]) {
-        const edge = new Vector3().subVectors(to!, from!);
-        const t = Math.max(0, Math.min(1, new Vector3().subVectors(p, from!).dot(edge) / edge.lengthSq()));
-        best = Math.min(best, p.distanceTo(edge.multiplyScalar(t).add(from!)));
+      ].map(([from, to]) => {
+        const along = new Vector3().subVectors(to!, from!);
+        return { from: from!, along, square: along.lengthSq(), inward: new Vector3().crossVectors(normal, along) };
+      });
+      const mid = new Vector3().add(a).add(b).add(c).divideScalar(3);
+      return { a, b, c, normal, sides, mid, round: Math.max(mid.distanceTo(a), mid.distanceTo(b), mid.distanceTo(c)) };
+    });
+    FACES.set(piece, found);
+  }
+  return found;
+}
+
+const near = new Vector3();
+const from_ = new Vector3();
+/**
+ * How far a point is from a piece's surface. Where that is more than `under`, any
+ * number not less than `under` may come back.
+ */
+export function off(piece: Piece, p: Vector3, under = Infinity): number {
+  let best = under;
+  for (const { a, normal, sides, mid, round } of facesOf(piece)) {
+    const reach = best + round;
+    if (reach < Infinity && p.distanceToSquared(mid) >= reach * reach) continue;
+    const height = normal.dot(from_.subVectors(p, a));
+    // No nearer to a triangle than to the plane it lies in.
+    if (Math.abs(height) >= best) continue;
+    near.copy(p).addScaledVector(normal, -height);
+    if (sides.every((side) => side.inward.dot(from_.subVectors(near, side.from)) >= 0)) best = Math.abs(height);
+    else
+      for (const side of sides) {
+        const t = Math.max(0, Math.min(1, from_.subVectors(p, side.from).dot(side.along) / side.square));
+        best = Math.min(best, from_.copy(side.along).multiplyScalar(t).add(side.from).distanceTo(p));
       }
   }
   return best;
@@ -185,8 +218,30 @@ export const armsOf = (frame: Frame) => ({
   R: arm('right', frame.rightWrist, frame.rightTurn, frame.back, frame.rightLead, frame.rightGive, frame.rightTrail),
 });
 
-/** Where every bone is in one picture, as weapon.ts puts them. */
+const POSED = new WeakMap<Frame, Map<string, Bone>>();
+const CORNERS = new WeakMap<Frame, Map<number, Vector3>>();
+
+/** Where every bone is in one picture, as weapon.ts puts them. Worked out once for each picture. */
 export function posed(frame: Frame): Map<string, Bone> {
+  let found = POSED.get(frame);
+  if (!found) POSED.set(frame, (found = bonesIn(frame)));
+  return found;
+}
+
+/**
+ * Each corner of the gloves and sleeves in one picture, in the gun's own
+ * directions, where the gun's points are as the model has them. Once each.
+ */
+function cornersOf(frame: Frame): (i: number) => Vector3 {
+  const bones = posed(frame);
+  const back = frame.gunTurn.clone().invert();
+  let found = CORNERS.get(frame);
+  if (!found) CORNERS.set(frame, (found = new Map()));
+  const corners = found;
+  return (i) => corners.get(i) ?? corners.set(i, bent(i, bones).sub(frame.gun).applyQuaternion(back).add(pivot.get('gun')!)).get(i)!;
+}
+
+function bonesIn(frame: Frame): Map<string, Bone> {
   const out = new Map<string, Bone>();
   const arms = armsOf(frame);
   const forward = new Vector3(0, 0, 1);
@@ -228,21 +283,16 @@ export const bent = (i: number, bones: Map<string, Bone>) => {
   return sum;
 };
 
-const USED = [...new Set(SAMPLES.flatMap((s) => [...s.face]))];
-
 /** The deepest each glove and sleeve goes into the gun, in millimetres, and when. */
 export function deepest(frames: Frame[]) {
   const worst = Object.fromEntries(GROUPS.map((g) => [g, { deep: 0, when: 0, what: '' }])) as Record<Group, { deep: number; when: number; what: string }>;
   const sample = new Vector3();
   const local = new Vector3();
   frames.forEach((frame, n) => {
-    const bones = posed(frame);
-    const back = frame.gunTurn.clone().invert();
-    // Each corner in the gun's own directions, where the gun's points are as the model has them.
-    const corners = new Map(USED.map((i) => [i, bent(i, bones).sub(frame.gun).applyQuaternion(back).add(pivot.get('gun')!)]));
+    const corner = cornersOf(frame);
     for (const { group, face, share } of SAMPLES) {
       sample.set(0, 0, 0);
-      face.forEach((i, k) => sample.addScaledVector(corners.get(i)!, share[k]!));
+      face.forEach((i, k) => sample.addScaledVector(corner(i), share[k]!));
       for (const piece of gun) {
         local.copy(sample);
         if (piece.bone === 'pump') local.z -= frame.pump;
@@ -281,33 +331,38 @@ export function patches(end: 'L' | 'R', side: Side) {
 
 /** How far the nearest point of each patch stands off the gun, in millimetres: less than nothing inside it. */
 export function gaps(frame: Frame, of: ReturnType<typeof patches>): Record<string, number> {
-  const bones = posed(frame);
-  const back = frame.gunTurn.clone().invert();
-  const corners = new Map<number, Vector3>();
-  const corner = (i: number) => corners.get(i) ?? corners.set(i, bent(i, bones).sub(frame.gun).applyQuaternion(back).add(pivot.get('gun')!)).get(i)!;
+  const corner = cornersOf(frame);
   const sample = new Vector3();
   const local = new Vector3();
+  const boxes = gun.map((piece) => ({ piece, squared: 0, local: new Vector3() }));
   return Object.fromEntries(
     Object.entries(of).map(([name, list]) => {
       let nearest = 30;
       for (const { face, share } of list) {
         sample.set(0, 0, 0);
         face.forEach((i, k) => sample.addScaledVector(corner(i), share[k]!));
-        for (const piece of gun) {
+        // The pieces whose boxes are nearest first: most of the rest then need no look.
+        for (const box of boxes) {
           local.copy(sample);
-          if (piece.bone === 'pump') local.z -= frame.pump;
-        if (piece.bone === 'trigger') local.z -= frame.trigger;
+          if (box.piece.bone === 'pump') local.z -= frame.pump;
+          if (box.piece.bone === 'trigger') local.z -= frame.trigger;
+          box.local.copy(local);
+          const { low, high } = box.piece;
+          box.squared = local.x < low.x || local.y < low.y || local.z < low.z || local.x > high.x || local.y > high.y || local.z > high.z ? local.distanceToSquared(from_.copy(local).clamp(low, high)) : 0;
+        }
+        for (const { piece, squared, local: at } of [...boxes].sort((a, b) => a.squared - b.squared)) {
           const reach = Math.max(0, nearest) / 1000;
+          if (squared > reach * reach) break;
           const { low, high } = piece;
-          if (local.x < low.x - reach || local.y < low.y - reach || local.z < low.z - reach || local.x > high.x + reach || local.y > high.y + reach || local.z > high.z + reach) continue;
-          const far = off(piece, local) * 1000;
           // A ray can be fooled by an open piece from outside the box round it.
-          const within = local.x > low.x && local.y > low.y && local.z > low.z && local.x < high.x && local.y < high.y && local.z < high.z;
-          nearest = Math.min(nearest, within && inside(piece, local) ? -far : far);
+          const within = at.x > low.x && at.y > low.y && at.z > low.z && at.x < high.x && at.y < high.y && at.z < high.z;
+          // Once in, only a piece whose box holds it deeper can put it deeper.
+          if (nearest < 0 && !(within && Math.min(at.x - low.x, at.y - low.y, at.z - low.z, high.x - at.x, high.y - at.y, high.z - at.z) * 1000 > -nearest)) continue;
+          if (within && inside(piece, at)) nearest = Math.min(nearest, -off(piece, at) * 1000);
+          else if (nearest > 0) nearest = Math.min(nearest, off(piece, at, nearest / 1000) * 1000);
         }
       }
       return [name, nearest];
     }),
   );
 }
-
