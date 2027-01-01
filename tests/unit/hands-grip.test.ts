@@ -18,6 +18,9 @@ const REGRIPS: [move: string, from: number, to: number, side: Side, fingers: str
   ['fire', 0, 0.15, 'left', ['little', 'ring', 'middle'], 20], // the clench
   ['fire', 0, 0.15, 'right', ['little', 'ring', 'middle'], 20],
   ['fire', 0.13, 0.46, 'left', ['little', 'ring', 'middle'], 22], // the new hold before the pull
+  ['fire', 0.12, 0.36, 'left', ['thumb'], 22], // and its thumb with them
+  ['fire', 0.14, 0.38, 'right', ['thumb'], 20],
+  ['fire', 0.6, 0.82, 'right', ['thumb'], 18],
   ['fire', 0.36, 0.8, 'right', ['index'], 22], // off the trigger while the fore-end works
   ['fire', 0.55, 0.83, 'left', ['little', 'ring', 'thumb'], 18], // settling
   ['fire', 0.55, 0.85, 'right', ['little', 'ring'], 18],

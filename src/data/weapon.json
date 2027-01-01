@@ -73,11 +73,12 @@
       "poses": {
         "pinch": { "thumb": [29, 14, 33, 48], "index": [37, 70, 24, 6], "middle": [43, 76, 24, 0], "ring": [60, 72, 40, -3], "little": [65, 78, 45, -6] },
         "push": { "thumb": [16, 6, 15, 24], "index": [50, 58, 30, 4], "middle": [55, 66, 32, 0], "ring": [62, 74, 40, -3], "little": [66, 78, 45, -6] },
-        "through": { "thumb": [6, 0, 4, 4], "index": [36, 48, 22, 4], "middle": [46, 58, 28, 0], "ring": [58, 68, 36, -3], "little": [62, 74, 42, -6] },
+        "through": { "thumb": [10, 4, 14, 18], "index": [48, 58, 32, 4], "middle": [46, 58, 28, 0], "ring": [58, 68, 36, -3], "little": [62, 74, 42, -6] },
+        "passing": { "thumb": [6, 0, 4, 4], "index": [36, 48, 22, 4], "middle": [46, 58, 28, 0], "ring": [58, 68, 36, -3], "little": [62, 74, 42, -6] },
         "fist": { "thumb": [12, 10, 30, 36], "index": [52, 68, 40, 2], "middle": [58, 74, 44, 0], "ring": [62, 78, 46, -3], "little": [66, 80, 48, -6] }
       },
-      "at": [[0, "pinch"], [0.3, "pinch"], [0.38, "push"], [0.45, "through"], [0.555, "fist"]],
-      "steer": [[0, "pinch"], [0.3, "pinch"], [0.4, "push"], [0.48, "through"], [0.6, "fist"]],
+      "at": [[0, "pinch"], [0.3, "pinch"], [0.38, "push"], [0.45, "through"], [0.52, "fist"]],
+      "steer": [[0, "pinch"], [0.3, "pinch"], [0.4, "push"], [0.48, "passing"], [0.6, "fist"]],
       "fingers": [[0, 0], [0.13, 1], [0.6, 1], [0.7, 0]],
       "thumb": [[0.2, [-0.006, -0.082, -0.13]], [0.33, [0, -0.056, -0.152]], [0.38, [0, -0.049, -0.172]], [0.42, [0, -0.047, -0.189]], [0.48, [0, -0.047, -0.206]], [0.55, [-0.006, -0.055, -0.2]]],
       "hand": [[0.04, 0], [0.29, 1], [0.43, 1], [0.708, 0]],
@@ -94,7 +95,7 @@
     "leaving": { "about": "For art/just_fit.ts. Off to the pouch and back, the left hand is this share of the way to hanging half curled, and each finger is so many seconds behind the one before it.", "curl": 0.72, "travel": 0.95,
       "pose": { "thumb": [10, 20, 18, 24], "index": [46, 56, 32, 15], "middle": [52, 60, 34, 6], "ring": [56, 64, 36, -11], "little": [52, 60, 32, -15] },
       "order": ["thumb", "little", "ring", "middle", "index"], "apart": 0.01 },
-    "thumbShares": { "left": [0.6, 0.35, 0.5, 0.6], "right": [0, 0, 0.15, 0.5] },
+    "thumbShares": { "left": [0.6, 0.35, 0.5, 0.6], "right": [0, 0, 0.6, 0.75] },
     "idle": { "about": "Just holding it, two or three fingers of a hand take a new hold every so often.", "every": [3, 6], "degrees": [8, 12], "rise": 0.22, "fall": 0.4 },
     "elbow": { "about": "The forearm follows a blow this long after the hand, and the elbow goes this long ahead of a hand that is on its way somewhere. Neither moves the elbow further than most.", "follow": 0.042, "lead": 0.05, "most": 0.015 },
     "fingersLast": 0.04,
@@ -122,7 +123,11 @@
           { "hand": "left", "at": 0.13, "rise": 0.07, "fall": 0.08, "degrees": 11, "apart": 0.035, "fingers": ["little", "ring", "middle"] },
           { "hand": "right", "at": 0.36, "rise": 0.1, "hold": 0.22, "fall": 0.1, "degrees": 11, "fingers": ["index"] },
           { "hand": "left", "at": 0.56, "rise": 0.07, "fall": 0.1, "degrees": 11, "fingers": ["little", "ring"] },
-          { "hand": "right", "at": 0.55, "rise": 0.08, "fall": 0.1, "degrees": 11, "fingers": ["little", "ring"] }
+          { "hand": "right", "at": 0.55, "rise": 0.08, "fall": 0.1, "degrees": 11, "fingers": ["little", "ring"] },
+          { "hand": "left", "at": 0.12, "rise": 0.08, "hold": 0.03, "fall": 0.09, "degrees": 22, "fingers": ["thumb"] },
+          { "hand": "right", "at": 0.14, "rise": 0.08, "hold": 0.04, "fall": 0.09, "degrees": 20, "fingers": ["thumb"] },
+          { "hand": "left", "at": 0.6, "rise": 0.08, "hold": 0, "fall": 0.11, "degrees": 20, "fingers": ["thumb"] },
+          { "hand": "right", "at": 0.64, "rise": 0.08, "hold": 0, "fall": 0.11, "degrees": 18, "fingers": ["thumb"] }
         ],
         "tracks": {
           "gunBack": [[0, 0], [0.31, 0], [0.43, 0.022], [0.53, -0.008], [0.65, 0.004], [0.87, 0]],

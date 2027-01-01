@@ -581,7 +581,8 @@ for (const [samples, end] of [
   [movements.loadEnd, 0],
 ] as const)
   for (const s of samples) {
-    const near = 1 - smooth(Math.abs(s.t - end) / 0.22);
+    // Coming back they close up at once: the shell's fingers are spread for a shell.
+    const near = 1 - smooth(Math.abs(s.t - end) / (samples === movements.loadEnd ? 0.1 : 0.22));
     if (near <= 0) continue;
     const theirs = s.fingers.left;
     s.fingers.left = Object.fromEntries(FINGERS.map((name) => [name, theirs[name].map((v, i) => v + (round_[0]!.fingers.left[name][i]! - v) * near)])) as Pose;
