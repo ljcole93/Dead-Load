@@ -66,7 +66,22 @@
     "spread": 0.1,
     "vary": [0.013, 7],
     "click": 0.42,
-    "shellSeated": [0, -0.022, -0.222]
+    "shellSeated": [0, -0.022, -0.222],
+    "port": {
+      "about": "For art/just_fit.ts: the left hand at the loading port. A shell comes up pinched between the thumb's pad and the curled first two fingers, the thumb pushes its base in and straightens after it while the fingers brace under the receiver, and the hand folds into a loose fist on the way down. Each pose is at a time of the shell's movement; thumb is where the thumb's end goes, and shell where the middle of the shell goes, on the gun. The hand is moved so that the thumb gets there.",
+      "poses": {
+        "pinch": { "thumb": [29, 14, 33, 48], "index": [37, 70, 24, 6], "middle": [43, 76, 24, 0], "ring": [60, 72, 40, -3], "little": [65, 78, 45, -6] },
+        "push": { "thumb": [16, 6, 15, 24], "index": [50, 58, 30, 4], "middle": [55, 66, 32, 0], "ring": [62, 74, 40, -3], "little": [66, 78, 45, -6] },
+        "through": { "thumb": [6, 0, 4, 4], "index": [36, 48, 22, 4], "middle": [46, 58, 28, 0], "ring": [58, 68, 36, -3], "little": [62, 74, 42, -6] },
+        "fist": { "thumb": [12, 10, 30, 36], "index": [52, 68, 40, 2], "middle": [58, 74, 44, 0], "ring": [62, 78, 46, -3], "little": [66, 80, 48, -6] }
+      },
+      "at": [[0, "pinch"], [0.3, "pinch"], [0.4, "push"], [0.48, "through"], [0.6, "fist"]],
+      "fingers": [[0, 0], [0.13, 1], [0.6, 1], [0.7, 0]],
+      "thumb": [[0.2, [-0.006, -0.082, -0.13]], [0.33, [0, -0.056, -0.152]], [0.38, [0, -0.049, -0.172]], [0.42, [0, -0.047, -0.189]], [0.48, [0, -0.047, -0.206]], [0.55, [-0.008, -0.056, -0.198]]],
+      "hand": [[0.06, 0], [0.28, 1], [0.43, 1], [0.708, 0]],
+      "shell": [[0.24, 0], [0.33, 1]],
+      "path": [[0.24, [0, -0.07, -0.155]], [0.33, [0, -0.052, -0.186]], [0.38, [0, -0.037, -0.206]], [0.42, [0, -0.022, -0.222]]]
+    }
   },
   "life": {
     "about": "What a person adds to the movements of hand-moves.json: see src/world/weapon-life.ts. Every number is for the look of it. Times are seconds into a movement, and degrees and metres are on top of the movement.",
@@ -105,9 +120,9 @@
         "time": [[0, 0], [0.15, 0.24], [0.28, 0.49], [0.355, 0.59], [0.42, 0.662], [0.455, 0.672], [0.49, 0.72], [0.56, 0.805], [0.68, 0.89], [0.87, 1.0417]],
         "lifts": [
           { "hand": "left", "at": 0.005, "rise": 0.075, "fall": 0.13, "degrees": 16 },
-          { "hand": "right", "at": 0.02, "rise": 0.06, "fall": 0.12, "degrees": 7, "fingers": ["little", "ring", "middle", "thumb"] },
+          { "hand": "right", "at": 0.02, "rise": 0.06, "fall": 0.12, "degrees": 3, "fingers": ["little", "ring", "middle", "thumb"] },
           { "hand": "left", "at": 0.16, "rise": 0.1, "fall": 0.09, "degrees": 6 },
-          { "hand": "left", "at": 0.58, "rise": 0.09, "hold": 0.05, "fall": 0.11, "degrees": 34, "fingers": ["thumb"] },
+          { "hand": "left", "at": 0.58, "rise": 0.09, "hold": 0.05, "fall": 0.11, "degrees": 12, "fingers": ["thumb"] },
           { "hand": "right", "at": 0.62, "rise": 0.08, "hold": 0.02, "fall": 0.09, "degrees": 16, "fingers": ["little", "ring", "middle"] }
         ],
         "tracks": {

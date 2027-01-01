@@ -357,12 +357,14 @@ function ease(samples: Sample[]): void {
 }
 
 /** Takes each finger that is in the gun out of it, moving it no more than it takes, and gently over time. */
-function unsink(samples: Sample[]): void {
+function unsink(samples: Sample[], curls = false): void {
   for (const name of FINGERS) {
     const of = ON_FINGER.get(name)!;
     const limits = limitsOf(name);
     // Two ways out of the wood: opening, and drawing back and aside.
     const ways = [POSES.open[name], [limits[0]![0]!, POSES.open[name][1]!, POSES.open[name][2]!, limits[3]![1]!]];
+    // At the port a finger may also have to curl under the gun, not open.
+    if (curls && name !== 'thumb') ways.push([80, 95, 55, POSES.open[name][3]!], [20, 100, 70, limits[3]![1]!]);
     const moved = (s: Sample, way: number, share: number) => s.fingers.left[name].map((v, i) => clamp(v + (ways[way]![i]! - v) * share, limits[i]![0]!, limits[i]![1]!));
     const needs = samples.map((s) => {
       let [way, share, low] = [0, 0, Infinity];
@@ -370,7 +372,8 @@ function unsink(samples: Sample[]): void {
         for (let w = 0; w < ways.length; w++)
           for (const part of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1]) {
             const now = sunk(s, new Vector3(), { ...s.fingers.left, [name]: moved(s, w, part) }, of).sum;
-            if (now < low - 1e-9) [way, share, low] = [w, part, now];
+            // At the port, the way that moves it least of those as good.
+            if (now < low - 1e-9 || (curls && now <= low + 1e-9 && part < share)) [way, share, low] = [w, part, now];
           }
       return { way, share };
     });
@@ -434,6 +437,38 @@ function shells(samples: Sample[]): void {
     const seated = (s.t >= 10 / 24 ? vector(weapon.load.shellSeated) : shell.at.clone().add(portBy));
     s.shell = { at: inHand.lerp(seated, into), turn: last.clone() };
   });
+}
+
+/** A list of [time, numbers], read between its turns, which it eases into and out of. */
+function keyed(keys: [number, number[]][], t: number): number[] {
+  const next = keys.findIndex(([at]) => at > t);
+  if (next === 0) return keys[0]![1];
+  if (next < 0) return keys.at(-1)![1];
+  const [[a, from], [b, to]] = [keys[next - 1]!, keys[next]!];
+  const share = smooth((t - a) / (b - a));
+  return from.map((v, i) => v + (to[i]! - v) * share);
+}
+
+/** The shell pushed home by our own thumb: see load.port in src/data/weapon.json. */
+function atPort(samples: Sample[]): void {
+  const port = weapon.load.port;
+  const poses = port.poses as Record<string, Pose>;
+  const fingers = (port.at as [number, string][]).map(([t, name]): [number, number[]] => [t, FINGERS.flatMap((f) => poses[name]![f])]);
+  const share = (keys: number[][], t: number) => keyed(keys.map(([at, v]): [number, number[]] => [at!, [v!]]), t)[0]!;
+  const places = (keys: unknown, t: number) => vector(keyed(keys as [number, number[]][], t));
+  for (const s of samples) {
+    const much = share(port.fingers, s.t);
+    const ours = keyed(fingers, s.t);
+    s.fingers.left = Object.fromEntries(FINGERS.map((name, f) => [name, s.fingers.left[name].map((v, i) => v + (ours[f * 4 + i]! - v) * much)])) as Pose;
+    const tip = (name: Finger) => joints('left', s.fingers.left, name)[3]!.applyQuaternion(s.left.turn).add(s.left.at);
+    // The hand goes so that the thumb's end is where it should be.
+    const moved = places(port.thumb, s.t).sub(tip('thumb')).multiplyScalar(share(port.hand, s.t));
+    s.left.at = s.left.at.clone().add(moved);
+    // The shell is between the thumb and the first two fingers, and then goes on into the tube.
+    const pinched = tip('index').add(tip('middle')).multiplyScalar(0.5).add(tip('thumb')).multiplyScalar(0.5);
+    const held = s.shell!.at.clone().lerp(pinched, much);
+    s.shell!.at = held.lerp(places(port.path, s.t), share(port.shell, s.t));
+  }
 }
 
 const movements = Object.fromEntries(
@@ -568,6 +603,8 @@ for (const move of ['loadStart', 'loadShell', 'loadEnd'] as const) {
   unsink(samples);
 }
 shells(movements.loadShell);
+atPort(movements.loadShell);
+unsink(movements.loadShell, true);
 
 // --- Written down -------------------------------------------------------------------------
 
