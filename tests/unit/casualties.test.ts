@@ -49,8 +49,6 @@ function secondsToTrip(plant: Plant): number {
   return Infinity;
 }
 
-/** For the tests that play out hours of the plant a tick at a time: past Vitest's five seconds on a slow machine. */
-const SLOW = 30_000;
 
 test('every casualty leaves at least 45 seconds before a trip, except a fan trip, which is instant', () => {
   for (const load of [0.3, 0.6, 1]) {
@@ -78,7 +76,7 @@ test('a fix made 40 seconds late still saves the plant, with the level controlle
       expect(readPlant(run(p, 600))).toMatchObject({ drumLevel: expect.closeTo(0.5, 1), steamPressure: expect.closeTo(1, 1) });
     }
   }
-}, SLOW);
+});
 
 test('a tripped pump or fan is refused until it is reset, and then waits to be started', () => {
   for (const machine of TRIPPING) {
@@ -205,7 +203,7 @@ test('the four casualties are equally likely, and strike only what is running', 
     for (const e of EQUIPMENT) if (stopped(next.plant, e) && !stopped(oneFeeder, e)) left.add(e);
   }
   expect(left).toEqual(new Set(['feedPumpA', 'chuteA', 'feederA', 'primaryAirFan', 'idFan', 'secondaryAirFan', 'fgrFan']));
-}, SLOW);
+});
 
 test('the clock stops while the plant is down, but not for a casualty that is ignored', () => {
   const steady = runningPlant(0.6);
@@ -246,4 +244,4 @@ test('the scripted operator keeps the town powered through a shift of random cas
     expect(shift.powerSent, `seed ${seed}`).toBeGreaterThan(calm.powerSent * 0.3);
     expect(shift.powerSent, `seed ${seed}`).toBeLessThan(calm.powerSent);
   }
-}, SLOW);
+});
