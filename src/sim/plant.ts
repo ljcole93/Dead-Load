@@ -26,7 +26,7 @@ export type Machine =
 export type Equipment = Motor | 'feedwaterValve' | 'chuteA' | 'chuteB';
 
 /** The machines driven by a motor with a drive of its own, and an overload in it. */
-export const MOTORS = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan', 'secondaryAirFan', 'fgrFan', 'feederA', 'feederB'] as const satisfies readonly Machine[];
+export const MOTORS = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'] as const satisfies readonly Machine[];
 export type Motor = (typeof MOTORS)[number];
 
 const eachMotor = <T>(of: (motor: Motor) => T): Readonly<Record<Motor, T>> =>
@@ -217,10 +217,6 @@ const NOTHING_BROKEN: Plant['broken'] = {
   chuteB: false,
   primaryAirFan: false,
   idFan: false,
-  secondaryAirFan: false,
-  fgrFan: false,
-  feederA: false,
-  feederB: false,
 };
 
 const NO_MOTOR = eachMotor(() => false);
@@ -405,7 +401,6 @@ export function whyNot(p: Plant, step: Step): string | undefined {
       return step === 'primaryAirFan' && !p.running.idFan ? NO_DRAFT : undefined;
     case 'secondaryAirFan':
     case 'fgrFan':
-      if (motorTripped(p, step)) return 'It won’t start.';
       return p.running.idFan ? undefined : NO_DRAFT;
     case 'backupGenerator':
       return p.diesel > 0 ? undefined : NO_DIESEL;
@@ -424,7 +419,6 @@ export function whyNot(p: Plant, step: Step): string | undefined {
       return p.air < data.purgeAir ? 'Not enough air. Run the fans and raise the primary air.' : undefined;
     case 'feederA':
     case 'feederB':
-      if (motorTripped(p, step)) return 'It won’t start.';
       if (p.fireLit) return undefined;
       if (p.boilerTripped) return TRIPPED;
       if (p.bed < data.woodLights) return 'The bed is too cold to light wood. Heat it with the burners, from the board.';
@@ -634,10 +628,6 @@ function motorSpeeds(p: Plant): Readings['motorSpeed'] {
     feedPumpB: driveSpeed(p.running.feedPumpB, each),
     primaryAirFan: driveSpeed(p.running.primaryAirFan, p.airDemand),
     idFan: driveSpeed(p.running.idFan, p.airDemand),
-    secondaryAirFan: driveSpeed(p.running.secondaryAirFan, p.secondaryDemand),
-    fgrFan: driveSpeed(p.running.fgrFan, p.fgrDemand),
-    feederA: driveSpeed(p.running.feederA, p.fuelDemand),
-    feederB: driveSpeed(p.running.feederB, p.fuelDemand),
   };
 }
 
