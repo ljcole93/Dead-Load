@@ -35,13 +35,32 @@
     "dials": [
       { "unit": "psi", "top": 20, "step": 5, "reading": 12 }
     ],
-    "signs": ["High voltage", "Authorized only", "Hearing protection"],
-    "words": []
+    "signs": ["High voltage", "Authorized only", "Hearing protection", "Hot surface", "Remote start"],
+    "words": [
+      ["Feed pump A|P-1A|Fed from SG1", 2.7],
+      ["Feed pump B|P-1B|Fed from SG1", 2.7],
+      ["Deaerator|DA-1", 3],
+      ["Relief valve|PSV-5", 3],
+      ["Feedwater valve|FV-1", 3],
+      ["Door DR-3|Fed from MCC1", 3],
+      ["Door DR-6|Fed from MCC1", 3],
+      ["Door DR-7|Fed from MCC1", 3],
+      ["Door DR-8|Fed from MCC1", 3],
+      ["Door DR-9|Fed from MCC1", 3]
+    ]
   },
   "wallSigns": [
     { "sign": "High voltage", "x": 22.6, "z": 14, "height": 1.57, "wide": 0.3, "faces": "north" },
     { "sign": "Authorized only", "x": 22.2, "z": 14, "height": 1.57, "wide": 0.3, "faces": "north" },
     { "sign": "Hearing protection", "x": 28, "z": 5.5, "height": 1.6, "wide": 0.3, "faces": "west" }
+  ],
+  "wallPlates": [
+    { "words": "Door DR-3|Fed from MCC1", "x": 28, "z": 5.5, "height": 1.24, "wide": 0.3, "faces": "west" },
+    { "words": "Door DR-6|Fed from MCC1", "x": 16, "z": 4.5, "height": 1.35, "wide": 0.3, "faces": "east" },
+    { "words": "Door DR-7|Fed from MCC1", "x": 22.6, "z": 14, "height": 1.24, "wide": 0.3, "faces": "north" },
+    { "words": "Door DR-8|Fed from MCC1", "x": 16, "z": 8.5, "height": 5.35, "wide": 0.3, "faces": "east" },
+    { "words": "Door DR-9|Fed from MCC1", "x": 22.45, "z": 14, "height": 5.35, "wide": 0.3, "faces": "north" },
+    { "words": "Feedwater valve|FV-1", "x": 16, "z": 10.9, "height": 2.2, "wide": 0.36, "faces": "east" }
   ],
   "trays": [
     { "x": 27.8, "z": 0.4, "along": "z", "length": 13.2, "height": 3.45 },

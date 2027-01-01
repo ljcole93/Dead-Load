@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import control from '../../src/data/board.json' with { type: 'json' };
 import electrical from '../../src/data/electrical-room.json' with { type: 'json' };
 import plant from '../../src/data/plant.json' with { type: 'json' };
+import house from '../../src/data/boiler-house.json' with { type: 'json' };
 import pumps from '../../src/data/pump-room.json' with { type: 'json' };
 import turbine from '../../src/data/turbine-hall.json' with { type: 'json' };
 import units from '../../src/data/units.json' with { type: 'json' };
@@ -42,8 +43,7 @@ test('the pressure chart ends past the safety valves', () => {
 describe('the painted dials', () => {
   const faces = [
     ...units.controlRoomDials,
-    ...units.boilerHouseDials.faces,
-    ...[turbine, electrical, pumps, yards].flatMap((room) => room.plates.dials),
+    ...[house, turbine, electrical, pumps, yards].flatMap((room) => room.plates.dials),
   ].filter((face) => face.unit !== 'Match');
 
   test('each scale ends on a number, with its needle in the upper middle', () => {

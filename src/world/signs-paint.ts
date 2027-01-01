@@ -326,6 +326,21 @@ const PICTURES: Record<string, (pen: Pen, back: string) => void> = {
     pen.restore();
   },
   // A hot plate with the heat rising off it.
+  // A jet bursting from a crack in a pipe.
+  steam(pen) {
+    pen.fillRect(-88, 40, 64, 30);
+    pen.fillRect(10, 40, 78, 30);
+    fill(pen, [-24, 40], [-12, 58], [-2, 44], [10, 40]);
+    pen.lineCap = 'round';
+    pen.lineWidth = 11;
+    for (const [x, y] of [[-52, -54], [-14, -76], [30, -66], [62, -30]] as const) {
+      pen.beginPath();
+      pen.moveTo(-7 + x * 0.12, 30 + y * 0.06);
+      pen.quadraticCurveTo(x * 0.3 - 6, y * 0.5 + 8, x, y);
+      pen.stroke();
+    }
+    for (const [x, y, r] of [[-56, -60, 13], [-14, -76, 16], [34, -68, 14], [64, -30, 11]] as const) dot(pen, x, y, r);
+  },
   hot(pen) {
     pen.fillRect(-82, 50, 164, 24);
     pen.lineCap = 'round';

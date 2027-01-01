@@ -179,10 +179,11 @@ class Plates:
 
     def leaning(self, m, at, way, wide, name, foot, lean=50):
         """
-        A nameplate tipped back, to be read by someone standing over it, on two
+        A nameplate or a sign tipped back, to be read by someone standing over it, on two
         legs down to foot. at is the middle of its face.
         """
-        tall = wide / dict(self.words)[name]
+        sign = name in self.signs
+        tall = wide * self.signs[name][3] / self.signs[name][2] if sign else wide / dict(self.words)[name]
         s, c = math.sin(math.radians(lean)), math.cos(math.radians(lean))
         right = (way[2], 0, -way[0])
         out = (way[0] * c, s, way[2] * c)
@@ -195,7 +196,7 @@ class Plates:
         for i in range(4):
             j = (i + 1) % 4
             m.face([rear[i], rear[j], front[j], front[i]], STEEL)
-        on = self.cell(*self._cell_of(name, wide / tall))
+        on = self.cell(*(self.signs[name] if sign else self._cell_of(name, wide / tall)))
         m.face(ring(wide, tall, 0), (1, 1, 1), 'dial', uvs=[on(u, v) for u, v in ((0.01, 0.02), (0.99, 0.02), (0.99, 0.98), (0.01, 0.98))])
         for u in (-wide * 0.35, wide * 0.35):
             top = spot(u, 0, 0.012)
@@ -285,7 +286,7 @@ def controller(name, w, h, d, bottom):
 
 # Machines in pairs that each carry their own tag, so each has its own model.
 # src/world/models.ts names the same ones.
-TAGGED = ('Condensate pump', 'Circulating water pump')
+TAGGED = ('Condensate pump', 'Circulating water pump', 'Feed pump', 'Fuel feeder', 'Burner')
 
 
 def make_room(area, makers, out, loose, top=math.inf, wanted=None):
