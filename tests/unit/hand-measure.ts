@@ -54,7 +54,8 @@ export const main = points.map((_, i) => names[bonesOf[i]![sharesOf[i]!.indexOf(
 // --- The gun, as closed pieces --------------------------------------------------
 
 export interface Piece {
-  bone: 'gun' | 'pump';
+  /** The trigger is painted as part of the gun, and moves by itself. */
+  bone: 'gun' | 'pump' | 'trigger';
   triangles: [Vector3, Vector3, Vector3][];
   low: Vector3;
   high: Vector3;
@@ -84,6 +85,8 @@ export const gun: Piece[] = (() => {
     }
     pieces.set(at, piece);
   }
+  // The trigger: the one small piece inside the guard's bow.
+  for (const piece of pieces.values()) if (piece.triangles.length === 20 && piece.low.z < -0.06 && piece.high.y < -0.03) piece.bone = 'trigger';
   return [...pieces.values()];
 })();
 
@@ -179,7 +182,7 @@ export interface Bone {
 
 export const armsOf = (frame: Frame) => ({
   L: arm('left', frame.hand, frame.handTurn, frame.back, frame.lead),
-  R: arm('right', frame.rightWrist, frame.rightTurn, frame.back),
+  R: arm('right', frame.rightWrist, frame.rightTurn, frame.back, frame.rightLead),
 });
 
 /** Where every bone is in one picture, as weapon.ts puts them. */
@@ -243,6 +246,7 @@ export function deepest(frames: Frame[]) {
       for (const piece of gun) {
         local.copy(sample);
         if (piece.bone === 'pump') local.z -= frame.pump;
+        if (piece.bone === 'trigger') local.z -= frame.trigger;
         const { low, high } = piece;
         if (local.x <= low.x || local.y <= low.y || local.z <= low.z || local.x >= high.x || local.y >= high.y || local.z >= high.z) continue;
         const most = Math.min(local.x - low.x, local.y - low.y, local.z - low.z, high.x - local.x, high.y - local.y, high.z - local.z) * 1000;
@@ -292,6 +296,7 @@ export function gaps(frame: Frame, of: ReturnType<typeof patches>): Record<strin
         for (const piece of gun) {
           local.copy(sample);
           if (piece.bone === 'pump') local.z -= frame.pump;
+        if (piece.bone === 'trigger') local.z -= frame.trigger;
           const reach = Math.max(0, nearest) / 1000;
           const { low, high } = piece;
           if (local.x < low.x - reach || local.y < low.y - reach || local.z < low.z - reach || local.x > high.x + reach || local.y > high.y + reach || local.z > high.z + reach) continue;

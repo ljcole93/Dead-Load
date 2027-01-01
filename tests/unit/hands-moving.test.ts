@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import hands from '../../src/data/hands.json' with { type: 'json' };
 import { FINGERS, POSES, type Pose, type Side, gripOf, joints } from '../../src/world/hands.ts';
-import { type Frame, createMotion } from '../../src/world/weapon-motion.ts';
+import { type Frame, createMotion, drawing } from '../../src/world/weapon-motion.ts';
 import { GROUPS, armsOf, bent, deepest, gaps, main, patches, pivot, points, posed } from './hand-measure.ts';
 import { GUARD_REAR, TRIGGER, fingerAt, leaves } from './hand-landmarks.ts';
 
@@ -96,8 +96,9 @@ test('through the whole load the wrist is never flung, jerked or lifted after th
     const frame = motion.advance(n ? 1 / 60 : 0, walker);
     if (before) {
       const now = frame.hand.distanceTo(before.hand) * 60;
-      expect(now, `speed at ${n} in ${frame.move}`).toBeLessThanOrEqual(2.6);
-      if (!frame.touch && !before.touch) expect(Math.abs(now - speed) * 60, `change of speed at ${n} in ${frame.move}`).toBeLessThanOrEqual(60);
+      // JUST's hand is quicker to and from the pouch than the old path was.
+      expect(now, `speed at ${n} in ${frame.move}`).toBeLessThanOrEqual(4.5);
+      if (!frame.touch && !before.touch) expect(Math.abs(now - speed) * 60, `change of speed at ${n} in ${frame.move}`).toBeLessThanOrEqual(70);
       // From the click to the pouch, never up. The frame after it is still on the gun.
       if (clicked >= 0 && n > clicked + 1 && frame.move === 'loadShell' && before.move === 'loadShell' && !frame.touch)
         expect(frame.hand.y - before.hand.y, `rising at ${n}`).toBeLessThan(0.0005);
@@ -152,15 +153,25 @@ test('the right hand is placed by what can be seen: the middle finger, the thumb
     expect(angle).toBeGreaterThanOrEqual(hands.limits.thumb[i]![0]! * 0.67 - 0.1);
     expect(angle).toBeLessThanOrEqual(hands.limits.thumb[i]![1]! * 0.67 + 0.1);
   });
-  // The forefinger's pad is on the trigger's face, its middle joint bent most.
+  // The forefinger draws: at rest its pad is just ahead of the trigger, drawn it
+  // is on the trigger's face, and both its outer joints bend to get there.
   const [knuckle, second, end] = pose.index as [number, number, number];
   expect(knuckle).toBeGreaterThanOrEqual(0);
   expect(knuckle).toBeLessThanOrEqual(30);
   expect(second).toBeGreaterThan(Math.max(knuckle, end));
-  const bones = posed(frame);
-  const back = frame.gunTurn.clone().invert();
-  const pad = points.flatMap((_, i) => (main[i] === 'indexR3' ? [bent(i, bones).sub(frame.gun).applyQuaternion(back).add(pivot.get('gun')!).distanceTo(TRIGGER)] : []));
-  expect(Math.min(...pad) * 1000).toBeLessThan(5);
+  // At rest, and drawn with the trigger: the joints bend and the trigger goes back under the pad.
+  for (const share of [0, 1]) {
+    const { index, back: gone } = drawing(share);
+    const drawn = { ...frame, fingers: { ...frame.fingers, right: { ...frame.fingers.right, index } } };
+    const bones = posed(drawn);
+    const back = drawn.gunTurn.clone().invert();
+    const face = TRIGGER.clone().setZ(TRIGGER.z + gone);
+    const pad = points.flatMap((_, i) => (main[i] === 'indexR3' ? [bent(i, bones).sub(drawn.gun).applyQuaternion(back).add(pivot.get('gun')!).distanceTo(face)] : []));
+    expect(Math.min(...pad) * 1000).toBeLessThan(5);
+  }
+  expect(drawing(1).back).toBeGreaterThan(0.004);
+  drawing(1).index.forEach((angle, i) => expect(angle).toBeCloseTo(POSES.pull.index![i]!, 9));
+  expect(drawing(1).index[2]! - drawing(0).index[2]!).toBeGreaterThan(12);
   // The forearm leaves the view at the bottom, or low on the right.
   const out = leaves(frame)!;
   expect(out.up <= -0.99 || (out.across >= 0.99 && out.up <= -0.5), `leaves at ${out.across.toFixed(2)}, ${out.up.toFixed(2)}`).toBe(true);

@@ -130,6 +130,15 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
   };
   paint.customProgramCacheKey = () => 'weapon';
   mesh.material = paint;
+  // The trigger is a piece of the gun's shape with no bone of its own: its corners are moved.
+  const corners = mesh.geometry.getAttribute('position');
+  const triggers: number[] = [];
+  for (let i = 0; i < corners.count; i++) {
+    const [x, y, z] = [corners.getX(i), corners.getY(i), corners.getZ(i)];
+    if (Math.abs(x) < 0.003 && y > -0.059 && y < -0.035 && z > -0.076 && z < -0.064) triggers.push(i);
+  }
+  const triggerRest = triggers.map((i) => corners.getZ(i));
+  let drawnBack = 0;
   // Its bones carry it far from where its box was measured.
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;
@@ -182,6 +191,11 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
       bones.gun.quaternion.copy(now.gunTurn);
       bones.pump.position.copy(pumpRest);
       bones.pump.position.z += now.pump;
+      if (now.trigger !== drawnBack) {
+        drawnBack = now.trigger;
+        triggers.forEach((i, n) => corners.setZ(i, triggerRest[n]! + drawnBack));
+        corners.needsUpdate = true;
+      }
       bones.handL.position.copy(now.hand);
       bones.handL.quaternion.copy(now.handTurn);
       bones.handR.position.copy(now.rightWrist);
@@ -199,7 +213,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
         ['left', now.hand, now.handTurn, bones.foreL, bones.upperL, bones.cuffL],
         ['right', now.rightWrist, now.rightTurn, bones.foreR, bones.upperR, bones.cuffR],
       ] as const) {
-        const { elbow, top } = arm(side, wrist, turned, now.back, side === 'left' ? now.lead : undefined);
+        const { elbow, top } = arm(side, wrist, turned, now.back, side === 'left' ? now.lead : now.rightLead);
         lay(fore, wrist, elbow);
         lay(upper, elbow, top);
         knit.position.copy(wrist);

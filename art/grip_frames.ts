@@ -3,6 +3,7 @@
 //   node art/grip_frames.ts > frames.json
 //   node art/grip_frames.ts poses > poses.json
 import { Quaternion, Vector3 } from 'three';
+import { secondsOf } from '../src/world/hand-moves.ts';
 import { FINGERS, POSES, type Pose, type Side, gripOf, turns } from '../src/world/hands.ts';
 import { type Frame, arm, createMotion, cuff } from '../src/world/weapon-motion.ts';
 import data from '../src/data/weapon.json' with { type: 'json' };
@@ -21,7 +22,7 @@ function joints(side: Side, of: Pose) {
 
 function bones(frame: Frame) {
   const left = arm('left', frame.hand, frame.handTurn, frame.back, frame.lead);
-  const right = arm('right', frame.rightWrist, frame.rightTurn, frame.back);
+  const right = arm('right', frame.rightWrist, frame.rightTurn, frame.back, frame.rightLead);
   return {
     move: frame.move,
     gun: pose(frame.gun, frame.gunTurn),
@@ -54,7 +55,7 @@ function film(asked: string, from: number, seconds: number, call?: 'fire' | 'pum
 function posed() {
   const rest = createMotion('hold').advance(0, still);
   const loading = createMotion('load');
-  loading.advance(0.6 + data.load.startSeconds + data.load.seconds * data.load.pushed, still);
+  loading.advance(0.6 + secondsOf('loadStart') + data.load.click, still);
   const at = loading.advance(0, still);
   const on = (frame: Frame, v: Vector3) => v.clone().applyQuaternion(frame.gunTurn).add(frame.gun);
   const grip = gripOf('left');
@@ -66,7 +67,7 @@ function posed() {
       shell: new Vector3(...(shell.at as [number, number, number])).applyQuaternion(handTurn).add(hand),
       shellTurn: handTurn.clone().multiply(new Quaternion(...(shell.turn as [number, number, number, number]))),
     };
-    const made = { ...frame, lead: new Vector3(), fingers: { left: of, right: POSES.grip.right }, hand, handTurn, shellSeen: false, ...shown };
+    const made = { ...frame, lead: new Vector3(), rightLead: new Vector3(), fingers: { left: of, right: POSES.grip.right }, hand, handTurn, shellSeen: false, ...shown };
     return { ...bones(made), ...(shell ? { shell: pose(made.shell, made.shellTurn) } : {}) };
   };
   const moved = (from: { at: Vector3; turn: Quaternion }, x: number, y: number, z: number) => ({ at: from.at.clone().add(new Vector3(x, y, z)), turn: from.turn });
@@ -84,10 +85,11 @@ function posed() {
 
 if (process.argv[2] === 'poses') console.log(JSON.stringify(posed()));
 else {
-  const loading = film('load', 0.6, data.load.startSeconds + data.load.shells * data.load.seconds * (1 + data.load.spread) + data.load.endSeconds);
+  const loading = film('load', 0.6, secondsOf('loadStart') + data.load.shells * secondsOf('loadShell') * (1 + data.load.spread) + secondsOf('loadEnd'));
   console.log(
     JSON.stringify({
       raise: film('raise', 0, 0.7),
+      lower: film('lower', 0.6, secondsOf('lower')),
       hold: film('hold', 0.5, 0.2),
       fire: film('hold', 0.5, 0.95, 'fire'),
       pump: film('hold', 0.5, 0.7, 'pump'),

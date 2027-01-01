@@ -43,14 +43,13 @@
     }
   },
   "pump": {
-    "about": "The left arm works it, hard. After a shot it starts at from, is pulled back for back seconds into its stop, waits, and is slammed forward for forward seconds. travel is how far the fore-end goes. tugs are what the pull's start, back stop and forward stop give the gun, in metres a second back and radians a second muzzle up. pose is how the gun is turned meanwhile, to let the port be seen.",
-    "from": 0.25,
-    "back": 0.11,
-    "wait": 0.045,
-    "forward": 0.095,
+    "about": "The left arm works it: when, and how it goes, is in hand-moves.json. travel is how far the fore-end goes. tugs are what the pull's start, back stop and forward stop give the gun, in metres a second back and radians a second muzzle up.",
     "travel": 0.105,
-    "tugs": { "pull": [0.3, 0.2], "back": [1.05, 0.85], "shut": [-1.7, -1.35] },
-    "pose": [-0.02, 0.012, 0.02, -7, 21, -14]
+    "tugs": { "pull": [0.3, 0.2], "back": [1.05, 0.85], "shut": [-1.7, -1.35] }
+  },
+  "trigger": {
+    "about": "The forefinger draws the trigger as a shot goes: the finger to the pull pose in hands.json, and the trigger back by travel metres under it.",
+    "travel": 0.0055
   },
   "eject": {
     "about": "The empty shell is thrown from port once the pull is at this share of its way, at velocity (from the gun) and spinning (radians a second), and falls.",
@@ -62,36 +61,12 @@
     "seen": 0.55
   },
   "load": {
-    "about": "Loading one shell at a time. The gun is held in pose. Each shell takes seconds, more or less by up to spread. The left hand runs one path through keys, and only comes to rest where it touches something. Times are shares of each movement: it has hold of a shell by grab, has its nose at the port at enter, has thumbed it up the tube by pushed, and the catch takes it at click. press is how many degrees the thumb gives as it pushes. push is the spring the shell is pushed against, in newtons, and lever how far that is from where the gun is held. sag is how far the gun drops and tips, in metres and degrees, while the left hand is off it.",
-    "pose": [0.035, 0.03, -0.02, 9, 17, -78],
-    "startSeconds": 0.38,
-    "endSeconds": 0.42,
-    "seconds": 0.85,
-    "spread": 0.08,
-    "grab": 0.1,
-    "enter": 0.46,
-    "pushed": 0.585,
-    "click": 0.61,
-    "press": 8,
-    "push": 40,
-    "lever": 0.16,
-    "sag": [0.012, 1.4],
-    "shellSeated": [0, -0.022, -0.222],
+    "about": "Loading one shell at a time, with the movements of hand-moves.json. Each shell takes its time more or less by up to spread, and its way to and from the port is off by up to vary (metres and degrees), so that no two look alike. click is the seconds into a shell's movement when the catch takes it. shellSeated is where it then lies on the gun.",
     "shells": 3,
-    "pouch": [-0.1, -0.34, -0.39],
-    "paths": {
-      "about": "Where the wrist goes, beside its grip, the pouch (from the eyes) and where it pushes: off is clear of the wood from the grip, under is below the port on the way up from the pouch, from where the thumb pushes; leave and away are the way down from there as the player sees it, and seated is how far the wrist goes on with the shell. clear is straight away from the wood, before the hand turns. off and far are then below the grip as the player sees it. roll is how many degrees the hand is still to turn when it is under the port, about the forearm. lead is how far the elbow is drawn ahead, and vary how far one shell's path differs from another's, in metres and degrees.",
-      "clear": [-0.02, -0.038, 0],
-      "off": [-0.05, -0.09, 0.02],
-      "far": [-0.09, -0.16, 0.03],
-      "under": [-0.045, -0.075, -0.01],
-      "leave": [-0.025, -0.018, 0.004], "away": [-0.075, -0.075, 0.01],
-      "near": [-0.01, -0.024, -0.004],
-      "seated": [0, -0.008, -0.05],
-      "roll": 35,
-      "lead": 1.4,
-      "vary": [0.012, 7]
-    }
+    "spread": 0.08,
+    "vary": [0.012, 7],
+    "click": 0.42,
+    "shellSeated": [0, -0.022, -0.222]
   },
   "carry": {
     "about": "How the gun moves when nothing is done with it. Breathing takes breath seconds. A pace is two steps and stride metres long, and the bob is as given at walkSpeed. lag is how many degrees it trails for each degree a second of turning, and roll how far it leans, neither past most. Faster than sprintSpeed it is carried as sprint.",
@@ -112,7 +87,7 @@
     "lowered": [0.05, -0.27, 0.07, -38, 18, -22]
   },
   "arms": {
-    "about": "Each arm bends at an elbow between a forearm and an upper arm, this long. The shoulders are from the eyes, and the elbows are pushed towards out, the left one also towards pumping when the fore-end is all the way back. gives is how much of the gun's way back each shoulder goes. Where each hand holds the gun is in hands.json.",
+    "about": "Each arm bends at an elbow between a forearm and an upper arm, this long. The shoulders are from the eyes, and the elbows are pushed towards out, and from there as far as hand-moves.json says. gives is how much of the gun's way back each shoulder goes. Where each hand holds the gun is in hands.json.",
     "fore": 0.35,
     "upper": 0.33,
     "wrist": {
@@ -120,14 +95,12 @@
       "bend": 55,
       "aside": 34
     },
-    "left": { "shoulder": [-0.26, -0.46, -0.12], "out": [-1, -0.9, 0.2], "pumping": [1.0, -2, 0], "gives": 0.35 },
+    "left": { "shoulder": [-0.26, -0.46, -0.12], "out": [-1, -0.9, 0.2], "gives": 0.35 },
     "right": { "shoulder": [0.435, -0.19, 0.35], "out": [0.7, -0.66, -0.28], "gives": 0.8 }
   },
   "moves": {
-    "about": "How long raising, a rest and a shot with its pump last, in the order ?weapon plays them.",
-    "raise": 0.6,
-    "hold": 1.6,
-    "fire": 0.92
+    "about": "How long a rest lasts, in the order ?weapon plays the movements. The others last as long as in hand-moves.json.",
+    "hold": 1.6
   },
   "shot": {
     "about": "What a shot throws out. The flash is soft, uneven and gone in flashSeconds, turned and sized afresh each time. Its light falls on the gun, the hands and whatever is near for lightSeconds. A thin smoke then drifts off and is gone after smokeSeconds. Strengths are how bright, sizes metres.",

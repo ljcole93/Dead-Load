@@ -19,7 +19,8 @@ function shotAt(rate: number): Frame[] {
   const motion = createMotion('hold');
   for (let i = 0; i < rate / 2; i++) motion.advance(1 / rate, still);
   motion.fire();
-  return Array.from({ length: rate }, () => motion.advance(1 / rate, still));
+  // The pump now comes later in the shot, so the gun takes a little longer to settle.
+  return Array.from({ length: rate * 1.5 }, () => motion.advance(1 / rate, still));
 }
 
 const degrees = (radians: number) => (radians * 180) / Math.PI;
@@ -38,7 +39,7 @@ test('a shot kicks the same at 30 and at 120 pictures a second', () => {
   });
 });
 
-test('the gun goes back first, then the muzzle climbs, dips past where it was and comes to rest', () => {
+test('the gun goes back first, then the muzzle climbs and comes back to rest without going far under', () => {
   const frames = shotAt(240);
   const rest = frames.at(-1)!;
   const first = shotAt(60)[0]!;
@@ -51,7 +52,8 @@ test('the gun goes back first, then the muzzle climbs, dips past where it was an
   expect(climb).toBeGreaterThan(back + 0.04);
   expect(climb).toBeLessThan(0.2);
   expect(Math.max(...frames.map(up)) - up(rest)).toBeGreaterThan(8);
-  expect(Math.min(...frames.map(up)) - up(rest)).toBeLessThan(-0.5);
+  // The dip under its rest that there was belonged to the old pump's tilt. JUST's pump holds the gun near level.
+  expect(Math.min(...frames.map(up)) - up(rest)).toBeGreaterThan(-2);
 });
 
 test("the head's jolt is over in a quarter of a second, and no shot moves the aim", () => {
@@ -100,7 +102,8 @@ test('the pump can be worked from outside with no shot', () => {
   motion.advance(0.5, still);
   motion.pump();
   const frames = Array.from({ length: 60 }, () => motion.advance(1 / 60, still));
-  expect(Math.max(...frames.map((f) => f.pump))).toBeCloseTo(data.pump.travel, 3);
+  // It turns at its back stop with no wait, so a picture may fall just short of it.
+  expect(Math.max(...frames.map((f) => f.pump))).toBeCloseTo(data.pump.travel, 2);
   expect(frames.at(-1)!.shot).toBe(0);
 });
 

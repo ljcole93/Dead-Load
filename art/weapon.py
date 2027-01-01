@@ -201,9 +201,9 @@ def gun(part):
     for i, p in enumerate(fine):
         way = (fine[min(i + 1, len(fine) - 1)] - fine[max(i - 1, 0)]).normalized()
         side = Vector((-way.y, way.x))
-        rings.append([Vector((math.cos(a) * 0.0055, p.y + side.y * math.sin(a) * 0.0024, p.x + side.x * math.sin(a) * 0.0024)) for a in (j * math.pi / 3 for j in range(6))])
+        rings.append([Vector((math.cos(a) * 0.0055, p.y + side.y * math.sin(a) * 0.0016, p.x + side.x * math.sin(a) * 0.0016)) for a in (j * math.pi / 3 for j in range(6))])
     part.add(loft(rings), DARK)
-    part.add(loft([[Vector((x, y, z + dz)) for x, dz in ((-0.0028, -0.003), (0.0028, -0.003), (0.0028, 0.003), (-0.0028, 0.003))] for z, y in ((-0.072, -0.036), (-0.068, -0.048), (-0.072, -0.058))]), STEEL)
+    part.add(loft([[Vector((x, y, z + dz)) for x, dz in ((-0.0019, -0.003), (0.0019, -0.003), (0.0019, 0.003), (-0.0019, 0.003))] for z, y in ((-0.072, -0.036), (-0.068, -0.048), (-0.072, -0.058))]), STEEL)
     # The stock: round and full at the wrist, so that a hand closes round it, with a
     # swell under it for the last two fingers, then deeper to the butt.
     stock = [(-0.012, -0.004, 0.0185, 0.0290, 2.6), (0.012, -0.0122, 0.0195, 0.0269, 2.1), (0.028, -0.0174, 0.0195, 0.0262, 2.0), (0.044, -0.0219, 0.0190, 0.0246, 2.0), (0.062, -0.0258, 0.0166, 0.0218, 2.0), (0.100, -0.040, 0.0172, 0.0240, 2.1), (0.160, -0.055, 0.0190, 0.0360, 2.4), (0.240, -0.068, 0.0205, 0.0480, 2.8), (0.330, -0.078, 0.0210, 0.0560, 2.8)]
