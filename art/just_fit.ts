@@ -544,7 +544,7 @@ for (const move of ['loadStart', 'loadShell', 'loadEnd'] as const)
     s.fingers.left = Object.fromEntries(
       FINGERS.map((name, f) => {
         // One after another, from the little finger.
-        const clear = clamp((0.55 - s.held - (4 - f) * 0.02) / 0.55);
+        const clear = clamp((0.75 - s.held - (4 - f) * 0.02) / 0.65);
         const much = travel * smooth(clear) * (1 - (name === 'thumb' || name === 'index' ? 0.8 : 0.25) * holding) * (1 - port);
         const angles = theirs[name].map((v, i) => v + (TRAVELLING[name][i]! - v) * much);
         return [name, angles];
