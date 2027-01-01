@@ -32,6 +32,7 @@ function at(asked: string, seconds: number): Frame {
 }
 // Raising, held, the shot, the pump back, and turned to load.
 const BASE = [at('raise', 0.14), at('hold', 0.5), at('fire', 0.62), at('fire', 0.99), at('load', 1.05), at('load', 3.21)];
+const REACHING = side === 'right' ? [0.9, 1.4, 1.9, 2.4, 2.9, 3.4, 3.9].map((s) => at('load', s)) : [];
 
 // --- One try ----------------------------------------------------------------------
 
@@ -126,11 +127,22 @@ function landmarks(of: ReturnType<typeof grip>): number {
   };
   // Every third sample of each is enough.
   const pad = least(PAD.filter((_, i) => i % 2 === 0), (p) => p.distanceTo(TRIGGER));
-  mark += Math.max(0, pad - 0.0035) * 2500;
+  mark += Math.max(0, pad - 0.0035) * 12000;
   const under = least(FIRST.filter((_, i) => i % 3 === 0), (p) => body(p));
   mark += Math.max(0, under - 0.002) * 3000;
-  const thumb = fingerAt('thumb', of.pose, of.at, of.turn)[3]!;
-  mark += (Math.max(0, thumb.x + 0.004) + Math.max(0, -0.022 - thumb.y)) * 600;
+  // The thumb lies over the top of the stock's wrist, its end down on the left side and on the wood.
+  const [, , ip, thumb] = fingerAt('thumb', of.pose, of.at, of.turn) as [Vector3, Vector3, Vector3, Vector3];
+  mark += (Math.max(0, thumb.x + 0.019) + Math.max(0, -0.022 - thumb.y) + Math.max(0, thumb.y - 0.002) + Math.max(0, -0.002 - thumb.z)) * 900;
+  mark += (Math.max(0, 0.012 - ip.y) + Math.max(0, ip.y - 0.028)) * 600;
+  const end = least(made.filter((s) => main[s.face[0]] === 'thumbR3'), (p) => body(p));
+  mark += Math.max(0, end - 0.0012) * 3000;
+  // Nor may the arm be pulled straight, wherever the gun goes with it.
+  for (const far of side === 'right' ? REACHING : []) {
+    const moved = held(far, of, false);
+    const { elbow, top } = armsOf(moved).R;
+    const angle = top.clone().sub(elbow).angleTo(moved.rightWrist.clone().sub(elbow)) / RADIANS;
+    mark += Math.max(0, angle - 170) * 6;
+  }
   const out = leaves(frame);
   if (!out) mark += 20;
   else if (out.up > -1) mark += Math.max(0, 1 - out.across) * 100 + Math.max(0, out.up + 0.55) * 100;
@@ -202,7 +214,7 @@ let state = seed * 2654435761;
 const chance = () => (state = (Math.imul(state ^ (state >>> 15), 2246822519) + 374761393) >>> 0) / 4294967296;
 const normal = () => Math.sqrt(-2 * Math.log(chance() + 1e-12)) * Math.cos(2 * Math.PI * chance());
 
-const x0 = [0, 0, 0, 0, 0, 0, ...start.pose.thumb, ...holding.flatMap((n) => start.pose[n].slice(0, 3)), ...(side === 'right' ? start.pose.index.slice(0, 3) : []), ...holding.map((n) => start.pose[n][3]!), ...(side === 'right' ? [start.pose.index[3]!] : [])];
+const x0 = [...(process.env.FROM ? JSON.parse(process.env.FROM) : [0, 0, 0, 0, 0, 0, ...start.pose.thumb]), ...holding.flatMap((n) => start.pose[n].slice(0, 3)), ...(side === 'right' ? start.pose.index.slice(0, 3) : []), ...holding.map((n) => start.pose[n][3]!), ...(side === 'right' ? [start.pose.index[3]!] : [])];
 const spread = [0.006, 0.006, 0.007, 8, 8, 8, 6, 6, 8, 10, ...[0, 1, 2, 3].slice(0, holding.length).flatMap(() => [8, 10, 8]), ...(side === 'right' ? [8, 10, 8] : []), ...holding.map(() => 4), ...(side === 'right' ? [5] : [])];
 
 let best = { x: x0, mark: score(x0, true) };

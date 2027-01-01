@@ -134,7 +134,7 @@ export function lifted(side: Side, pose: Pose, by: Record<Finger, number>): Pose
   return held(
     Object.fromEntries(
       FINGERS.map((name) => {
-        const shares = name === 'thumb' ? life.thumbShares : life.shares;
+        const shares = name === 'thumb' ? life.thumbShares[side] : life.shares;
         const much = side === 'right' && name === 'index' ? 0 : by[name];
         return [name, pose[name].map((v, i) => v - much * (shares[i] ?? 0))];
       }),
