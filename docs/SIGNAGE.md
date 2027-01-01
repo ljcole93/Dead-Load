@@ -11,7 +11,7 @@ Build from this file; `src/data/doors.json` holds the exact door layouts.
       both change `src/data/map.json`).
 - [x] 3. The sign kit and the electrical room's signs.
 - [x] 4. Turbine hall and yards.
-- [ ] 5. Boiler house, pump room and the four drive cabinets.
+- [x] 5. Boiler house, pump room and the four drive cabinets.
 - [ ] 6. Pipe markers, doors and exit arrows.
 
 ## Rules
@@ -36,12 +36,15 @@ sign is two triangles and no draw call. A new one is an entry there and its name
 under `plates.signs` in the room's data. On a machine, its art script places it
 with `PLATES.sign`, or `PLATES.plate` for one on a plate of its own; straight on
 a wall, it goes under `wallSigns` (a nameplate under `wallPlates`) in the room's
-data, where `tests/unit/wall-signs.test.ts` checks it. Then run the room's art
+data, where `tests/unit/wall-signs.test.ts` checks it; on anything else that
+stands still, such as a duct or a rail, under `hung`. Then run the room's art
 script again, as the plates move when signs are added.
 
 A nameplate reads name, then tag, then what feeds it. A long name takes three
 lines, the tag the biggest, and the feed line is never larger than either. Low
-on a skid it is tipped back with `PLATES.leaning`. On a concrete wall a sign
+on a skid it is tipped back with `PLATES.leaning`; with `lean=0` it stands upright
+on legs, as by a fan. The boiler house draws its plates `slim` (one post, no
+edges), as the view from the stair top has few triangles to spare. On a concrete wall a sign
 keeps clear of the seams and tie holes.
 
 ## Doors
@@ -116,6 +119,32 @@ Tags given in the turbine hall and yards (pull request 4):
 The control room's door has its plate on the turbine floor side only, and no
 hearing protection sign: one there would need a draw call in the control room.
 The pull cord by the conveyor is only seen: nothing can be done with it yet.
+
+Tags given in the boiler house and pump room (pull request 5):
+
+| Tag | Machine | Fed from |
+|-|-|-|
+| B-1 | Boiler | |
+| D-1 | Steam drum | |
+| BR-1A, BR-1B | Startup burners | |
+| M-5A, M-5B | Fuel feeders | MCC1 |
+| BN-1 | Fuel bin | |
+| H-1 | Ash hopper | MCC1 |
+| CY-1 | Dust collector | MCC1 |
+| P-8 | Oil pump | MCC1 |
+| P-9 | Chemical feed pump | MCC1 |
+| TK-3 | Blowdown tank | |
+| TK-4 | Chemical feed tank | |
+| E-3 | Sample cooler | |
+| BD-1 | Boiler drain | |
+| PSV-2, PSV-3, PSV-4 | Safety valves on the boiler and drum | |
+| PSV-5 | Relief valve on the deaerator | |
+| DA-1 | Deaerator | |
+| FV-1 | Feedwater valve | |
+| DR-6 to DR-9 | Doors: boiler house to pump room, pump room to electrical room, upper boiler house to pump walkway, walkway to control room | MCC1 |
+
+The level gauges and sight glass are instruments and the fuel chutes are ducts, so
+they take no tag. DR-7 and DR-9 have their plate on the pump room side only.
 
 ## Terms (pull request 2, receptacles in 1)
 | Was | Becomes |
