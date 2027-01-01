@@ -36,7 +36,13 @@
     { "sign": "Authorized only", "x": 29, "z": 24.15, "height": 1.6, "wide": 0.3, "faces": "east" }
   ],
   "plates": {
-    "dials": [{ "unit": "V", "reading": 0.62 }, { "unit": "%", "reading": 0.66 }, { "unit": "°C", "reading": 0.36 }, { "unit": "Match", "reading": 0.46 }],
+    "dials": [
+      { "unit": "V", "top": 200, "step": 50, "reading": 124 },
+      { "unit": "psi", "top": 160, "step": 40, "reading": 100 },
+      { "unit": "°F", "top": 250, "step": 50, "reading": 150 },
+      { "unit": "Match", "top": 1, "step": 1, "reading": 0 },
+      { "unit": "inHg", "top": 30, "step": 10, "reading": 26 }
+    ],
     "signs": ["Live parts", "No flames", "High voltage", "Authorized only"],
     "words": [
       "Turbine", "Generator", "Turning gear", ["Generator breaker 52G|13.8 kV", 4.2],

@@ -267,17 +267,23 @@ body {
   right: calc(env(safe-area-inset-right) + 8px);
   display: flex;
   align-items: stretch;
-  gap: 14px;
+  gap: 10px;
   height: 54px;
   padding: 5px 5px 5px 12px;
   pointer-events: none;
 }
 
 .readout {
+  white-space: nowrap;
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-width: 58px;
+}
+
+/* Smaller than on the board, to leave the full screen button its room. */
+#handheld .value {
+  font-size: 1.125rem;
 }
 
 /* Wide enough for the longest alarm on two lines. */
@@ -392,7 +398,8 @@ body {
 }
 
 .trend .value {
-  font-size: 2.125rem;
+  font-size: 1.75rem;
+  white-space: nowrap;
 }
 
 .chart {
@@ -498,6 +505,7 @@ body {
 
 .town .value {
   font-size: 1.25rem;
+  white-space: nowrap;
 }
 
 .town .label:last-child {
@@ -709,7 +717,7 @@ body {
 .gauge {
   display: flex;
   flex-direction: column;
-  padding: 1px 5px 3px;
+  padding: 1px 4px 3px;
 }
 
 .gauge .label {
@@ -718,8 +726,8 @@ body {
 }
 
 .gauge .value {
-  font-size: 1.125rem;
-  line-height: 1.05;
+  font-size: 1rem;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -820,7 +828,17 @@ body.atBoard #testPlant {
   }
 
   .gauge {
-    padding: 1px 4px 3px;
+    padding: 1px 3px 3px;
+  }
+
+  /* Room for the town's figure and what has been sent, side by side. */
+  .foot {
+    grid-template-columns: minmax(0, 1fr) 108px;
+  }
+
+  .town {
+    padding: 0 6px;
+    column-gap: 4px;
   }
 
   .boiler .setting .value {

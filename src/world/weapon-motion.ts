@@ -6,6 +6,8 @@
 // where the player aims: the head's jump is only added to what is seen.
 import { Euler, Quaternion, Vector3 } from 'three';
 import data from '../data/weapon.json' with { type: 'json' };
+import { FINGERS, POSES, type Pose, between, forearmOf, gripOf, held, pushOf, shellIn } from './hands.ts';
+import { type Key, type TurnKey, along, turning } from './hand-path.ts';
 import { chances } from './weapon-shot.ts';
 import type { Walker } from './walker.ts';
 
@@ -20,6 +22,8 @@ const STEP = 1 / data.rate;
 
 const vector = (v: readonly number[]) => new Vector3(v[0], v[1], v[2]);
 const turn = (pitch: number, yaw: number, roll: number) => new Quaternion().setFromEuler(new Euler(pitch * RADIANS, yaw * RADIANS, roll * RADIANS, 'YXZ'));
+/** How much of a wrist's bend a hand in the air uses. */
+const EASY = 0.75;
 const clamp = (x: number, low = 0, high = 1) => Math.min(high, Math.max(low, x));
 /** From 0 to 1, gently away and gently there. */
 const smooth = (x: number) => clamp(x) ** 3 * (10 - 15 * clamp(x) + 6 * clamp(x) ** 2);
@@ -57,7 +61,14 @@ export interface Frame {
   handTurn: Quaternion;
   /** How far the thumb presses, from 0 to 1. */
   thumb: number;
+  /** Whether the left hand is on something: the wood, a shell to take, the catch. It only comes to rest then. */
+  touch: boolean;
+  /** Which way the left elbow is drawn on, ahead of the wrist. */
+  lead: Vector3;
+  /** The angle of every joint of both hands. */
+  fingers: { left: Pose; right: Pose };
   rightWrist: Vector3;
+  rightTurn: Quaternion;
   shell: Vector3;
   shellTurn: Quaternion;
   shellSeen: boolean;
@@ -82,9 +93,12 @@ const blend = (a: Frame, b: Frame, t: number): Frame => ({
   gunTurn: a.gunTurn.clone().slerp(b.gunTurn, t),
   pump: a.pump + (b.pump - a.pump) * t,
   hand: mix(a.hand, b.hand, t),
+  lead: mix(a.lead, b.lead, t),
   handTurn: a.handTurn.clone().slerp(b.handTurn, t),
   thumb: a.thumb + (b.thumb - a.thumb) * t,
+  fingers: { left: between(a.fingers.left, b.fingers.left, t), right: between(a.fingers.right, b.fingers.right, t) },
   rightWrist: mix(a.rightWrist, b.rightWrist, t),
+  rightTurn: a.rightTurn.clone().slerp(b.rightTurn, t),
   shell: a.shellSeen ? mix(a.shell, b.shell, t) : b.shell,
   shellTurn: a.shellTurn.clone().slerp(b.shellTurn, t),
   spent: a.spentSeen ? mix(a.spent, b.spent, t) : b.spent,
@@ -93,6 +107,30 @@ const blend = (a: Frame, b: Frame, t: number): Frame => ({
   shake: mix(a.shake, b.shake, t),
   back: a.back + (b.back - a.back) * t,
 });
+
+const [LEFT, RIGHT, PUSH] = [gripOf('left'), gripOf('right'), pushOf()];
+
+/** The left hand's ways of holding itself through a load: see data.load.fingers. */
+const SHAPES: Record<string, Pose> = (() => {
+  const { open, relaxed, shell, push } = POSES;
+  const grip = POSES.grip.left;
+  const thumbed = (pose: Pose, more: number[]): Pose => held({ ...pose, thumb: pose.thumb.map((v, i) => v + more[i]!) });
+  return {
+    grip,
+    leaving: between(grip, open, 0.55),
+    open,
+    relaxed,
+    reaching: between(relaxed, shell, 0.35),
+    shell,
+    rolling: between(shell, push, 0.55),
+    set: thumbed(push, [0, load.press * 0.6, -load.press, -load.press]),
+    pressed: thumbed(push, [load.press, 0, 0, 0]),
+    slipped: thumbed(between(push, relaxed, 0.45), [load.press, load.press, 0, 0]),
+    closing: between(open, grip, 0.55),
+  };
+})();
+const flat = (pose: Pose) => FINGERS.flatMap((name) => pose[name]);
+const posed = (v: number[]): Pose => Object.fromEntries(FINGERS.map((name, i) => [name, v.slice(i * 4, i * 4 + 4)])) as Pose;
 
 interface Part {
   move: Move;
@@ -148,6 +186,7 @@ export function createMotion(asked = ''): Motion {
   // Slow to get going and to stop, as a heavy thing is.
   const [lagYaw, lagPitch, lagRoll] = [new Spring(9.5, 0.62), new Spring(9.5, 0.62), new Spring(7.5, 0.6)];
   const [going, sprinting] = [new Spring(5.5, 0.9), new Spring(8, 0.75)];
+  const sag = new Spring(14, 0.55);
 
   let steps = 0;
   /** How much longer everything is kept still. */
@@ -248,7 +287,12 @@ export function createMotion(asked = ''): Motion {
     const want = [0, 0, 0, 0, 0, 0];
     const pose = (p: number[], share = 1) => p.forEach((v, i) => (want[i]! += v * share));
     if (part.move === 'fire' && t > pump.from - 0.07 && t < pump.from + pump.back + pump.wait + pump.forward * 0.6) pose(pump.pose);
-    if (part.move === 'loadStart' || part.move === 'loadShell' || (part.move === 'loadEnd' && t < length * 0.35)) pose(load.pose);
+    if ((part.move === 'loadStart' && t > length * 0.22) || part.move === 'loadShell' || (part.move === 'loadEnd' && t < length * 0.35)) pose(load.pose);
+    // The gun sags as the left hand leaves it, and is late coming back.
+    const off = part.move === 'loadShell' || (part.move === 'loadStart' && t > length * 0.3) || (part.move === 'loadEnd' && t < length * 0.75);
+    sag.step(off ? 1 : 0);
+    want[1]! -= load.sag[0]! * sag.at;
+    want[3]! -= load.sag[1]! * sag.at;
     player.speed > carry.sprintSpeed && (part.move === 'hold' || part.move === 'raise') ? sprinting.step(1) : sprinting.step(0);
     pose(carry.sprint, sprinting.at);
     hold.forEach((spring, i) => spring.step(want[i]));
@@ -318,68 +362,165 @@ export function createMotion(asked = ''): Motion {
     });
   };
 
+  /** The right hand: its forefinger draws the trigger as the shot goes, and lets it back. */
+  const trigger = (part: Part, t: number): Pose => {
+    if (part.move !== 'fire') return POSES.grip.right;
+    return between(POSES.grip.right, POSES.pull, smooth((t + 0.02) / 0.055) * (1 - smooth((t - 0.1) / 0.14)));
+  };
+
   function frame(part: Part, t: number): Frame {
     const { at: gun, turned: gunTurn } = gunPose();
     const shaken = shakes();
     const force = camera.shake.strength * camera.strength;
     const onGun = (p: Vector3) => p.clone().applyQuaternion(gunTurn).add(gun);
     const back_ = part.move === 'fire' ? pumped(t) : 0;
-    const grip = onGun(vector(arms.wristLeft).add(new Vector3(0, 0, back_)));
+    const grip = onGun(LEFT.at.clone().add(new Vector3(0, 0, back_)));
     let hand = grip;
-    let handTurn = gunTurn.clone();
+    let handTurn = gunTurn.clone().multiply(LEFT.turn);
     let thumb = 0;
+    let left: Pose = POSES.grip.left;
+    let touch = true;
+    const lead = new Vector3();
     let shell = new Vector3();
     let shellTurn = gunTurn.clone();
     let shellSeen = false;
 
+    // As the pump comes back the left elbow drops past the ribs: it does not swing out.
+    if (part.move === 'fire') lead.copy(vector(arms.left.pumping)).multiplyScalar(back_ / pump.travel);
+
     if (part.move === 'loadStart' || part.move === 'loadShell' || part.move === 'loadEnd') {
       const u = t / length;
-      // From the wrist to where a shell sits under the thumb's end.
-      const held = vector(arms.tip).sub(vector(arms.wristLeft)).add(new Vector3(0, 0.008, -0.028));
-      const turnedHand = gunTurn.clone().multiply(turn(load.handTurn[0]!, load.handTurn[1]!, load.handTurn[2]!));
-      /** Where the wrist is when the shell in the hand is at this place on the gun. */
-      const holding = (place: number[]) => {
-        const shellAt = onGun(vector(place));
-        let at = shellAt.clone().sub(held.clone().applyQuaternion(turnedHand));
-        // The wrist gives, which moves the hand, which changes how far it gives.
-        for (let i = 0; i < 3; i++) at = shellAt.clone().sub(held.clone().applyQuaternion(wrist(turnedHand, at, back.at)));
-        return at;
-      };
+      const { paths, grab, enter, pushed, click } = load;
+      /** No two shells quite the same: how far this one's way is off. */
+      const next = chances(loaded + 200);
+      const some = () => (next() - 0.5) * 2;
+      const stray = [0, 1].map(() => new Vector3(some(), some(), some()).multiplyScalar(paths.vary[0]!));
+      const twisted = [0, 1].map(() => turn(some() * paths.vary[1]!, some() * paths.vary[1]!, some() * paths.vary[1]!));
       const pouch = vector(load.pouch);
+      const dipped = pouch.clone().add(new Vector3(0.004, -0.018, -0.006));
+      /** How the hand is turned with the gun held still in front, and there to push. */
+      const atRest = turn(data.place[3]!, data.place[4]!, data.place[5]!);
+      const pushTurn = gunTurn.clone().multiply(PUSH.turn);
+      const resting = atRest.clone().multiply(PUSH.turn);
+      const roll = (share: number) => new Quaternion().setFromAxisAngle(forearmOf('left'), paths.roll * share * RADIANS);
+      const pushAt = (share: number) => onGun(PUSH.at.clone().addScaledVector(vector(paths.seated), share));
+      // Below as the player sees it, whichever way the gun has rolled.
+      const off = onGun(LEFT.at.clone()).add(vector(paths.off));
+      const far = onGun(LEFT.at.clone()).add(vector(paths.far));
+      const clear = onGun(LEFT.at.clone().add(vector(paths.clear)));
+      const by = (from: number[], stray_: Vector3) => onGun(PUSH.at.clone().add(vector(from)).add(stray_));
+
+      /** Turned as asked, but no further than lets the arm come to it from where it hangs, with the wrist at ease. */
+      const eased = (turned: Quaternion, wrist: Vector3) => {
+        const way = elbow(shoulder('left', back.at), wrist, vector(arms.left.out)).sub(wrist).normalize();
+        const { share, along: runs } = strain('left', turned, way);
+        if (share <= EASY) return turned;
+        return new Quaternion().setFromUnitVectors(runs, way).slerp(new Quaternion(), EASY / share).multiply(turned);
+      };
+
+      const where: Key[] = [];
+      const turns: TurnKey[] = [];
+      const shapes: Key[] = [];
+      const go = (at: number, to: Vector3, stop = false) => where.push({ t: at, v: to.toArray(), stop });
+      const face = (at: number, to: Quaternion, stop = false) => turns.push({ t: at, turn: to, stop });
+      const shape = (at: number, name: string, stop = false) => shapes.push({ t: at, v: flat(SHAPES[name]!), stop });
+
       if (part.move === 'loadStart') {
-        // Off the fore-end, out to the side and down.
-        const share = smooth(u);
-        hand = mix(grip, pouch, share).add(new Vector3(-0.07 * Math.sin(Math.PI * share), 0, 0));
-        handTurn = gunTurn.clone().slerp(turnedHand, share);
+        go(0, grip, true);
+        go(0.3, clear);
+        go(0.55, off);
+        go(1, pouch, true);
+        face(0, gunTurn.clone().multiply(LEFT.turn), true);
+        face(0.3, gunTurn.clone().multiply(LEFT.turn));
+        face(0.72, eased(gunTurn.clone().multiply(LEFT.turn).slerp(resting, 0.35), off));
+        face(1, eased(resting.clone().multiply(roll(1)), pouch), true);
+        // The fingers last: still opening when the wrist has gone.
+        shape(0, 'grip', true);
+        shape(0.2, 'leaving');
+        shape(0.46, 'open');
+        shape(0.78, 'relaxed');
+        shape(1, 'reaching');
+        touch = u < 0.12;
       } else if (part.move === 'loadEnd') {
-        const share = smooth(u / 0.85);
-        hand = mix(pouch, grip, share).add(new Vector3(-0.05 * Math.sin(Math.PI * share), 0, 0));
-        handTurn = turnedHand.clone().slerp(gunTurn, share);
+        go(0, pouch, true);
+        go(0.34, far.clone().add(stray[0]!));
+        go(0.55, off);
+        go(0.72, clear);
+        go(0.88, grip, true);
+        go(1, grip, true);
+        face(0, eased(resting.clone().multiply(roll(1)), pouch), true);
+        face(0.3, eased(gunTurn.clone().multiply(LEFT.turn).slerp(resting, 0.25), off));
+        face(0.74, gunTurn.clone().multiply(LEFT.turn));
+        face(0.9, gunTurn.clone().multiply(LEFT.turn), true);
+        face(1, gunTurn.clone().multiply(LEFT.turn), true);
+        shape(0, 'reaching');
+        shape(0.24, 'relaxed');
+        shape(0.55, 'open');
+        shape(0.82, 'closing');
+        shape(0.97, 'grip', true);
+        shape(1, 'grip', true);
+        touch = u >= 0.87;
       } else {
-        handTurn = turnedHand;
-        const between = (from: number, to: number) => smooth((u - from) / (to - from));
-        if (u < load.grab) hand = pouch.clone().add(new Vector3(0, -0.02 * Math.sin((Math.PI * u) / load.grab), 0));
-        else if (u < load.below) hand = mix(pouch, holding(load.under), between(load.grab, load.below));
-        else if (u < load.enter) hand = holding(mix(vector(load.under), vector(load.port), between(load.below, load.enter)).toArray());
-        else if (u < load.click) {
-          // Slowly against the spring, and then quickly past the catch.
-          const v = clamp((u - load.enter) / (load.pushed - load.enter));
-          const gone = v < 0.68 ? 0.55 * smooth(v / 0.68) : 0.55 + 0.45 * intoStop((v - 0.68) / 0.32);
-          hand = holding(mix(vector(load.port), vector(load.seated), gone).toArray());
-          thumb = smooth(v);
-        } else {
-          hand = mix(holding(load.seated), pouch, between(load.click, 1));
-          thumb = 1 - between(load.click, 0.95);
+        go(0, pouch, true);
+        go(grab, dipped);
+        go(enter * 0.66, by(paths.under, stray[0]!));
+        go(enter * 0.88, by(paths.near, stray[0]!.clone().multiplyScalar(0.2)));
+        go(enter, pushAt(0));
+        go((enter + pushed) / 2, pushAt(0.45));
+        go(pushed, pushAt(1), true);
+        go(click, pushAt(1), true);
+        // Out again down and to the left as the player sees it, never up.
+        const out = (from: number[], stray_: Vector3) => onGun(PUSH.at.clone()).add(vector(from)).add(stray_);
+        go(click + 0.3 * (1 - click), out(paths.leave, stray[1]!.clone().multiplyScalar(0.2)));
+        go(click + 0.66 * (1 - click), out(paths.away, stray[1]!.clone().multiply(new Vector3(1, 0.5, 1))));
+        go(1, pouch, true);
+        const down = eased(resting.clone().multiply(roll(1)), pouch);
+        face(0, down, true);
+        face(grab + 0.03, down.clone().multiply(twisted[0]!));
+        face(enter * 0.7, eased(pushTurn.clone().multiply(roll(0.6)).multiply(twisted[1]!), by(paths.under, stray[0]!)));
+        face(enter + 0.02, pushTurn);
+        face(pushed, pushTurn, true);
+        face(click + 0.66 * (1 - click), eased(pushTurn.clone().slerp(resting, 0.5).multiply(roll(0.4)), onGun(PUSH.at.clone()).add(vector(paths.away))));
+        face(1, down, true);
+        shape(0, 'reaching');
+        shape(grab + 0.04, 'shell');
+        shape(enter * 0.55, 'shell');
+        shape(enter * 0.8, 'rolling');
+        shape(enter, 'set');
+        shape(pushed, 'pressed', true);
+        shape(click, 'pressed');
+        shape(click + 0.5 * (1 - click), 'slipped');
+        shape(1, 'reaching');
+        touch = u <= grab || (u >= pushed - 0.03 && u <= click + 0.02);
+      }
+      hand = new Vector3(...(along(where, u) as [number, number, number]));
+      handTurn = turning(turns, u);
+      left = held(posed(along(shapes, u, true)));
+      // The elbow goes first: it is drawn towards where the wrist will be.
+      const ahead = new Vector3(...(along(where, u + 0.07 / length) as [number, number, number]));
+      lead.copy(ahead.sub(hand)).multiplyScalar(paths.lead).clampLength(0, 0.3);
+
+      if (part.move === 'loadShell') {
+        const press = clamp((u - enter) / (pushed - enter));
+        thumb = u < click ? smooth(press) : 1 - smooth((u - click) / 0.12);
+        const [held_, set] = [shellIn('shell'), shellIn('push')];
+        // Rolled round in the fingers on the way, from between them to the front of the thumb.
+        const rolled = smooth((u - enter * 0.5) / (enter * 0.5));
+        const lies = mix(held_.at, set.at, rolled);
+        const turned = held_.turn.clone().slerp(set.turn, rolled);
+        shell = lies.applyQuaternion(handTurn).add(hand);
+        shellTurn = handTurn.clone().multiply(turned);
+        if (u > enter) {
+          // Now it goes on ahead of the thumb, up into the tube.
+          const port = set.at.clone().applyQuaternion(PUSH.turn).add(PUSH.at);
+          const gone = press < 0.68 ? 0.55 * smooth(press / 0.68) : 0.55 + 0.45 * intoStop((press - 0.68) / 0.32);
+          const settle = smooth((u - enter) / 0.05);
+          shell = mix(shell, onGun(mix(port, vector(load.shellSeated), gone)), settle);
+          shellTurn.slerp(gunTurn.clone().multiply(turn(9, 0, 0)), smooth(press));
         }
-        shellSeen = u >= load.grab && u < load.pushed;
-        handTurn = wrist(handTurn, hand, back.at);
-        shell = held.clone().applyQuaternion(handTurn).add(hand);
-        // Nose first, and level with the gun once it is at the port.
-        shellTurn = gunTurn.clone().multiply(turn(30 * (1 - between(load.below, load.enter)) + 9 * between(load.below, load.enter), 0, 0));
+        shellSeen = u >= grab && u < pushed;
       }
     }
-
-    handTurn = wrist(handTurn, hand, back.at);
 
     // The empty shell flies on its own once it is out.
     if (spent) spent.flown += STEP;
@@ -403,7 +544,11 @@ export function createMotion(asked = ''): Motion {
       hand,
       handTurn,
       thumb,
-      rightWrist: onGun(vector(arms.wristRight)),
+      touch,
+      lead,
+      fingers: { left, right: trigger(part, t) },
+      rightWrist: onGun(RIGHT.at.clone()),
+      rightTurn: gunTurn.clone().multiply(RIGHT.turn),
       shell,
       shellTurn,
       shellSeen,
@@ -465,25 +610,6 @@ export function playing(asked: string): Motion {
   return { ...motion, advance: (_, walker) => (held ??= motion.advance(before + Number(moment), walker)) };
 }
 
-const bending = arms.leftWristBend;
-
-/** Turns the left hand as little as it takes for its wrist, here, to bend no further than a wrist does. */
-export function wrist(turned: Quaternion, at: Vector3, back: number): Quaternion {
-  const top = shoulder('left', back);
-  const forearm = elbow(top, at, vector(arms.left.out)).sub(at).normalize();
-  const along = vector(bending.along).normalize().applyQuaternion(turned);
-  const behind = vector(bending.back).applyQuaternion(turned);
-  behind.addScaledVector(along, -behind.dot(along)).normalize();
-  const far = along.angleTo(forearm);
-  // How far it may go towards where the forearm is: more forward and back than sideways.
-  const out = forearm.clone().addScaledVector(along, -forearm.dot(along)).normalize();
-  const flat = out.dot(behind);
-  const most = RADIANS / Math.sqrt((flat / bending.bend) ** 2 + (1 - flat * flat) / bending.aside ** 2);
-  if (far <= most) return turned.clone();
-  const reached = along.clone().applyAxisAngle(along.clone().cross(forearm).normalize(), far - most);
-  return new Quaternion().setFromUnitVectors(along, reached).multiply(turned);
-}
-
 /** Where the elbow is between a shoulder and a wrist, pushed out towards one side. */
 export function elbow(shoulder: Vector3, wrist: Vector3, out: Vector3): Vector3 {
   const along = wrist.clone().sub(shoulder);
@@ -497,3 +623,42 @@ export function elbow(shoulder: Vector3, wrist: Vector3, out: Vector3): Vector3 
 
 /** A shoulder, from the eyes, when the gun is that far back. */
 export const shoulder = (side: 'left' | 'right', back: number) => vector(arms[side].shoulder).add(new Vector3(0, 0, back * arms[side].gives));
+
+const { bend, aside } = arms.wrist;
+
+/** How far a forearm that runs this way bends the wrist of a hand turned so, as a share of as far as it goes. */
+export function strain(side: 'left' | 'right', turned: Quaternion, forearm: Vector3): { share: number; most: number; along: Vector3 } {
+  const along = forearmOf(side).applyQuaternion(turned);
+  const behind = new Vector3(0, 1, 0).applyQuaternion(turned);
+  behind.addScaledVector(along, -behind.dot(along)).normalize();
+  // How far it may go towards where the forearm is: more forward and back than sideways.
+  const out = forearm.clone().addScaledVector(along, -forearm.dot(along)).normalize();
+  const flat = out.dot(behind);
+  const most = RADIANS / Math.sqrt((flat / bend) ** 2 + (1 - flat * flat) / aside ** 2);
+  return { share: along.angleTo(forearm) / most, most, along };
+}
+
+/**
+ * How the end of a glove's knit cuff is turned: with the hand, then bent at the
+ * wrist to run the forearm's way, so that the cuff never twists against the glove.
+ */
+export function cuff(side: 'left' | 'right', turned: Quaternion, forearm: Vector3, into = new Quaternion()): Quaternion {
+  const straight = forearmOf(side).applyQuaternion(turned);
+  return into.setFromUnitVectors(straight, forearm.clone().normalize()).multiply(turned);
+}
+
+/**
+ * The elbow and shoulder end of an arm whose hand is here and turned so. The
+ * hand stays where it is put: the elbow swings, and the shoulder follows, as far
+ * as it takes for the wrist to bend no further than a wrist does.
+ */
+export function arm(side: 'left' | 'right', wrist: Vector3, turned: Quaternion, back: number, lead?: Vector3): { elbow: Vector3; top: Vector3 } {
+  const at = shoulder(side, back);
+  const out = vector(arms[side].out);
+  if (lead) out.add(lead);
+  let way = elbow(at, wrist, out).sub(wrist).normalize();
+  const { share, most, along } = strain(side, turned, way);
+  if (share > 1) way = along.clone().applyAxisAngle(along.clone().cross(way).normalize(), most);
+  const bent = way.multiplyScalar(arms.fore).add(wrist);
+  return { elbow: bent, top: at.sub(bent).setLength(arms.upper).add(bent) };
+}

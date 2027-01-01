@@ -98,8 +98,21 @@ export const paintedSteel = (color: string, seed: number) =>
     wear(pen, seed, 14, 0.12);
   });
 
-/** Round gauge faces side by side, each needle part way round its scale. */
-export const dials = (faces: readonly [string, number][] = [['bar', 0.55], ['MW', 0.3], ['kg/s', 0.68], ['°C', 0.45]]) => canvas(faces.length * 256, 256, (pen) => gauges(pen, faces));
+/** A gauge face: its unit, the end of its scale, the space between its numbers, the marks to each and where the needle stands. */
+export interface DialFace {
+  unit: string;
+  top: number;
+  step: number;
+  ticks?: number;
+  reading: number;
+}
+
+const AMMETER: DialFace = { unit: 'A', top: 200, step: 50, reading: 0 };
+const LEVEL: DialFace = { unit: 'Level', top: 100, step: 25, reading: 0 };
+
+/** Round gauge faces side by side, four to a row. */
+export const dials = (faces: readonly DialFace[]) =>
+  canvas(Math.min(4, faces.length) * 256, Math.ceil(faces.length / 4) * 256, (pen) => gauges(pen, faces));
 
 /** Plain colors kept in the corners of the level gauge's face, outside its circle. */
 const SWATCHES = { water: ['#4f7f8c', 0, 0], empty: ['#c9cdc6', 1, 0], needle: ['#151513', 0, 1] } as const;
@@ -114,7 +127,7 @@ export const swatchAt = (swatch: Swatch): [number, number] => {
 /** The face of a drum level gauge. Its needle moves, so the game draws that. */
 export const levelDial = () =>
   canvas(256, 256, (pen) => {
-    gauges(pen, [['Level', 0]]);
+    gauges(pen, [LEVEL]);
     for (const [color, right, down] of Object.values(SWATCHES)) {
       pen.fillStyle = color;
       pen.fillRect(right * 240, down * 240, 16, 16);
@@ -169,9 +182,11 @@ export const pressureFace = ([from, to]: [number, number]) =>
     }
   });
 
-function gauges(pen: Pen, faces: readonly [string, number][], needles = true): void {
-  faces.forEach(([unit, reading], i) => {
-    const x = 128 + i * 256;
+function gauges(pen: Pen, faces: readonly DialFace[], needles = true): void {
+  faces.forEach(({ unit, top, step, ticks = 10, reading }, i) => {
+    const x = 128 + (i % 4) * 256;
+    pen.save();
+    pen.translate(0, Math.floor(i / 4) * 256);
     pen.fillStyle = '#e7e4d6';
     pen.beginPath();
     pen.arc(x, 128, 126, 0, Math.PI * 2);
@@ -205,7 +220,7 @@ function gauges(pen: Pen, faces: readonly [string, number][], needles = true): v
         pen.fill();
       }
       pen.fillRect(x - 5, 8, 10, 24);
-    } else for (let t = 0; t <= 40; t++) {
+    } else for (let t = 0; t <= Math.round(top / step) * ticks; t++) {
       // Where the level should stand, and under the ticks.
       if (unit === 'Level' && t === 0) {
         pen.strokeStyle = '#3f6b4f';
@@ -215,20 +230,21 @@ function gauges(pen: Pen, faces: readonly [string, number][], needles = true): v
         pen.stroke();
         pen.strokeStyle = '#1d1d1b';
       }
-      const a = Math.PI * (0.75 + (t / 40) * 1.5);
-      const long = t % 5 === 0;
+      const share = (t * step) / ticks / top;
+      const a = Math.PI * (0.75 + share * 1.5);
+      const long = t % ticks === 0 || t % ticks === ticks / 2;
       pen.lineWidth = long ? 5 : 2;
       pen.beginPath();
       pen.moveTo(x + Math.cos(a) * (long ? 88 : 98), 128 + Math.sin(a) * (long ? 88 : 98));
       pen.lineTo(x + Math.cos(a) * 112, 128 + Math.sin(a) * 112);
       pen.stroke();
-      if (t % 10 === 0) pen.fillText(String(t * (unit === 'Level' ? 2.5 : 5)), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
+      if (t % ticks === 0) pen.fillText(String(Number(((t / ticks) * step).toFixed(2))), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
     }
-    if (unit === 'Match') return;
+    if (unit === 'Match') return pen.restore();
     // Under the ends of the scale on a level gauge, where it is clear of the numbers.
-    pen.fillText(unit === 'Level' ? 'LEVEL %' : unit, x, unit === 'Level' ? 212 : 180);
-    if (unit === 'Level' || !needles) return;
-    const needle = Math.PI * (0.75 + reading * 1.5);
+    pen.fillText(unit === 'Level' ? 'LEVEL %' : unit, x, unit === 'Level' ? 212 : 198);
+    if (unit === 'Level' || !needles) return pen.restore();
+    const needle = Math.PI * (0.75 + (reading / top) * 1.5);
     pen.lineWidth = 6;
     pen.beginPath();
     pen.moveTo(x - Math.cos(needle) * 20, 128 - Math.sin(needle) * 20);
@@ -237,6 +253,7 @@ function gauges(pen: Pen, faces: readonly [string, number][], needles = true): v
     pen.beginPath();
     pen.arc(x, 128, 11, 0, Math.PI * 2);
     pen.fill();
+    pen.restore();
   });
 }
 
@@ -266,7 +283,7 @@ export const controllerFace = (name: string) =>
     plate(...lamp, 'Overload');
     pen.save();
     pen.translate(ammeter[0], ammeter[1]);
-    gauges(pen, [['A', 0]], false);
+    gauges(pen, [AMMETER], false);
     pen.restore();
     for (const [color, part] of [['#151513', needle], ['#131716', dead]] as const) {
       pen.fillStyle = color;
@@ -297,8 +314,8 @@ export const CONTROLLER_PARTS = {
 
 /** What a room's machines have written on them. */
 export interface PlateList {
-  /** Gauge faces: a unit, and how far round its scale the needle is. Four at most. */
-  dials: readonly { unit: string; reading: number }[];
+  /** Gauge faces, one of each unit. */
+  dials: readonly DialFace[];
   /** Painted signs, by their names in src/data/safety-signs.json. */
   signs: readonly string[];
   /**
@@ -313,9 +330,9 @@ export const PLATE_LETTERS = [[33], [29, 25], [22, 17, 17]] as const;
 
 /** Everything written in one room, in one picture: gauges along the top, then signs, then nameplates. art/parts.py finds its way round it by the same rules. */
 export const plates = ({ dials: faces, signs, words }: PlateList) => {
-  const { cells, end } = signCells(signs);
+  const { cells, end } = signCells(signs, faces.length);
   return canvas(1024, end + 64 * Math.ceil(words.length / 4), (pen) => {
-    gauges(pen, faces.map(({ unit, reading }) => [unit, reading]));
+    gauges(pen, faces);
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     /** Writes a line as large as fits, up to a size. */

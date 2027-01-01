@@ -12,7 +12,7 @@ import { ALARM_TEXT } from '../src/ui/alarmText.ts';
 import { STATION } from '../src/world/layout.ts';
 import type { Rect } from '../src/world/collision.ts';
 import { workplace } from '../src/world/work.ts';
-import { SIZES, workBoard } from './shot-board.ts';
+import { SIZES, crowdedReadings, workBoard } from './shot-board.ts';
 import { FULL, type Game, type Stage, openTheatre } from './stage.ts';
 
 const { BOUNDS } = STATION;
@@ -169,6 +169,11 @@ async function board(say: Say): Promise<void> {
   if (await page.locator('#board').isVisible()) errors.push('One tap did not leave the board');
   if (!(await page.locator('#handheld').getByText('Turbine trip').isVisible())) errors.push('The handheld did not show the newest alarm');
   await stage.picture('handheld');
+  for (const [width, height] of SIZES) {
+    await stage.resize(width, height);
+    for (const problem of await crowdedReadings(page)) errors.push(`On the handheld, ${width} by ${height}: ${problem}`);
+    await stage.picture(`handheld-readings-${width}`);
+  }
   say('Read the board, saw the drum swell and shrink, tripped the turbine and acknowledged it.');
   await stage.close();
 }
@@ -514,7 +519,7 @@ const PLANT_ALARMS = Object.entries(ALARM_TEXT).flatMap(([alarm, text]) => (alar
  * plant's there. Whatever else is written has to match to the letter.
  */
 function comparable(one: string, other: string): [string, string] {
-  const gauges = (words: string) => words.replace(/\b(Load|Pressure|Drum level)(\s+)\d+%/g, '$1$2#%');
+  const gauges = (words: string) => words.replace(/\b(Load|Pressure|Drum level)(\s+)[\d.]+( MW| psi|%)/g, '$1$2#$3');
   const moved = PLANT_ALARMS.some((alarm) => one.includes(alarm) || other.includes(alarm));
   const alarms = (words: string) => (moved ? [...PLANT_ALARMS, ALARM_TEXT.feedPumpTripped].reduce((left, alarm) => left.replaceAll(alarm, '(alarm)'), words) : words);
   return [alarms(gauges(one)), alarms(gauges(other))];

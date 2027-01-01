@@ -230,7 +230,7 @@ def switchgear(name, w, h, d, bottom):
         word(door, 'name', CUBICLES[names])
         latch(door)
         if kind == 'supply':
-            for item, unit in (('meterA', '%'), ('meterB', 'A'), ('meterC', 'V')):
+            for item, unit in (('meterA', 'MW'), ('meterB', 'A'), ('meterC', 'V')):
                 meter(door, item, unit, 0.034)
             row(door, 'lamps', (GREEN, PALE, GLASS), 0.017)
             switch(door, 'switchA')
@@ -367,7 +367,7 @@ def generator(name, w, h, d, bottom):
     m.box((0.46, 0.84, -1.32), (x, 1.46, -0.58), CABINET, bevel=0.012)
     m.box((x, 0.88, -1.28), (x + 0.018, 1.42, -0.62), DOOR, bevel=0.006)
     door = Door(m, 'generator panel', (x + 0.018, 0.88, -0.62), EAST, (0.66, 0.54))
-    for item, unit in (('meterA', '°C'), ('meterB', 'A'), ('meterC', 'V')):
+    for item, unit in (('meterA', '°F'), ('meterB', 'A'), ('meterC', 'V')):
         meter(door, item, unit, 0.032)
     row(door, 'lamps', (GREEN, PALE, GLASS, GLASS), 0.02)
     face, y, z = door.at('key')
@@ -637,7 +637,7 @@ def station_service_transformer(name, w, h, d, bottom):
     x, y, z = door.at('gauge')
     with door.item('gauge'):
         m.panel((x, y, z), EAST, *door.size('gauge'), 0.02, CABINET)
-        PLATES.dial(m, (x + 0.045, y, z + 0.08), EAST, 0.07, '°C')
+        PLATES.dial(m, (x + 0.045, y, z + 0.08), EAST, 0.07, '°F')
         for k, paint in enumerate((GREEN, PALE, GLASS)):
             light(m, (x + 0.022, y + 0.04 - k * 0.04, z - 0.07), EAST, 0.012, paint)
     door.close()
