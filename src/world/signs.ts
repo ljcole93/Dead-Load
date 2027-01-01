@@ -1,9 +1,9 @@
 // What the signs you can see should be doing, worked out from what the plant
 // reads. It only listens, and draws nothing itself.
 import plant from '../data/plant.json' with { type: 'json' };
+import boilerHouse from '../data/boiler-house.json' with { type: 'json' };
 import data from '../data/signs.json' with { type: 'json' };
 import sounds from '../data/sounds.json' with { type: 'json' };
-import units from '../data/units.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import type { Motor, Readings } from '../sim/plant.ts';
 
@@ -109,7 +109,7 @@ export function driveReadout(now: Readings, motor: Motor): DriveReadout | undefi
 }
 
 /** The face of the oil pump's pressure gauge. */
-export const OIL_FACE = units.boilerHouseDials.faces[units.boilerHouseDials.machines[data.needle.on as keyof typeof units.boilerHouseDials.machines]]!;
+export const OIL_FACE = boilerHouse.plates.dials.find((face) => face.key === data.needle.face)!;
 
 /** What that gauge should read, in psi: its normal pressure, or none. */
 export const oilPsi = ({ running, diesel }: Readings): number => (running.oilPump && diesel > 0 ? OIL_FACE.reading : 0);

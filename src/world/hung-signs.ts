@@ -111,3 +111,14 @@ export function fenceSigns(plan: FencePlan, { FENCE } = STATION): Hung[] {
   list.push({ name: plan.gate.plate, x: gate.x - plan.gate.off, z: gate.minZ, height: plan.gate.plateHeight, wide: plan.gate.plateWide, turn: -Math.PI / 2 });
   return list;
 }
+
+/** A steel back for each, a little larger, facing the other way and just behind. */
+export function hungBacks(plates: PlateList, list: readonly Hung[]): PlaneGeometry[] {
+  const behind = list.map((s) => ({ ...s, turn: s.turn + Math.PI, x: s.x - 0.003 * Math.sin(s.turn), z: s.z - 0.003 * Math.cos(s.turn) }));
+  return hungShapes(plates, behind).map((plane) => {
+    // All of it shows one point of the pale margin, which the tint greys.
+    const uv = plane.getAttribute('uv');
+    for (let i = 1; i < uv.count; i++) uv.setXY(i, uv.getX(0), uv.getY(0));
+    return plane;
+  });
+}

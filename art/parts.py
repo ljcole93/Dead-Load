@@ -121,7 +121,9 @@ class Plates:
     them in. The game draws it from the same list, in src/world/textures.ts.
     """
 
-    def __init__(self, file):
+    def __init__(self, file, slim=False):
+        """slim saves triangles in a room that has few to spare: a leaning plate has no edges and one post."""
+        self.slim = slim
         with open(os.path.join(ROOT, 'src/data', file)) as f:
             self.list = json.load(f)['plates']
         # A name is its words, with "|" between lines, and how many times wider
@@ -171,7 +173,7 @@ class Plates:
             m.box(tuple(map(min, a, b)), tuple(map(max, a, b)), STEEL)
         if pins:
             for u in (-wide * 0.35, wide * 0.35):
-                m.tube([corner(u, 0, back + pins), corner(u, 0, back)], 0.008, DARK, sides=5, caps=False)
+                m.tube([corner(u, 0, back + pins), corner(u, 0, back)], 0.008, DARK, sides=3 if flat else 5, caps=False)
         if sign:
             self.sign(m, at, way, wide, name)
         else:
@@ -179,10 +181,11 @@ class Plates:
 
     def leaning(self, m, at, way, wide, name, foot, lean=50):
         """
-        A nameplate tipped back, to be read by someone standing over it, on two
+        A nameplate or a sign tipped back, to be read by someone standing over it, on two
         legs down to foot. at is the middle of its face.
         """
-        tall = wide / dict(self.words)[name]
+        sign = name in self.signs
+        tall = wide * self.signs[name][3] / self.signs[name][2] if sign else wide / dict(self.words)[name]
         s, c = math.sin(math.radians(lean)), math.cos(math.radians(lean))
         right = (way[2], 0, -way[0])
         out = (way[0] * c, s, way[2] * c)
@@ -192,14 +195,14 @@ class Plates:
         front, rear = ring(wide + 0.016, tall + 0.016, 0.002), ring(wide + 0.016, tall + 0.016, 0.012)
         m.face(front, STEEL)
         m.face([rear[1], rear[0], rear[3], rear[2]], STEEL)
-        for i in range(4):
+        for i in range(0 if self.slim else 4):
             j = (i + 1) % 4
             m.face([rear[i], rear[j], front[j], front[i]], STEEL)
-        on = self.cell(*self._cell_of(name, wide / tall))
+        on = self.cell(*(self.signs[name] if sign else self._cell_of(name, wide / tall)))
         m.face(ring(wide, tall, 0), (1, 1, 1), 'dial', uvs=[on(u, v) for u, v in ((0.01, 0.02), (0.99, 0.02), (0.99, 0.98), (0.01, 0.98))])
-        for u in (-wide * 0.35, wide * 0.35):
+        for u in (0,) if self.slim else (-wide * 0.35, wide * 0.35):
             top = spot(u, 0, 0.012)
-            m.tube([(top[0], foot, top[2]), top], 0.007, DARK, sides=4, caps=False)
+            m.tube([(top[0], foot, top[2]), top], 0.012 if self.slim else 0.007, DARK, sides=3 if self.slim else 4, caps=False)
 
     def word(self, m, at, way, wide, name, tall=None):
         """A nameplate, a quarter as tall as it is wide unless tall says how tall."""
@@ -285,7 +288,7 @@ def controller(name, w, h, d, bottom):
 
 # Machines in pairs that each carry their own tag, so each has its own model.
 # src/world/models.ts names the same ones.
-TAGGED = ('Condensate pump', 'Circulating water pump')
+TAGGED = ('Condensate pump', 'Circulating water pump', 'Feed pump', 'Fuel feeder', 'Burner')
 
 
 def make_room(area, makers, out, loose, top=math.inf, wanted=None):

@@ -37,7 +37,6 @@ import light from '../data/light.json' with { type: 'json' };
 import finishes from '../data/finish.json' with { type: 'json' };
 import look from '../data/look.json' with { type: 'json' };
 import pipeData from '../data/pipes.json' with { type: 'json' };
-import units from '../data/units.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import { type Rect, topAt } from './collision.ts';
 import { emergencyLamp, lightFrom } from './emergency.ts';
@@ -49,8 +48,8 @@ import { ductLengths, ductRibs, fitted, pipeColor, pipeLengths, pipeSides } from
 import { HALLS, type HallName, deckHall, doorstep, hallOf, pipeHall, within } from './rooms.ts';
 import { casts } from './shadows.ts';
 import { SKIN, ahead, reach, skinOver, trimmed } from './skin.ts';
-import { type OnWall, hungShapes, onWalls } from './hung-signs.ts';
-import { type PlateList, dials, formwork, plates, wornPaint } from './textures.ts';
+import { type OnWall, hungBacks, hungShapes, onWalls } from './hung-signs.ts';
+import { type PlateList, formwork, plates, wornPaint } from './textures.ts';
 
 const { CELL, DECK_THICKNESS, DECKS, DOORS, DUCTS, EMERGENCY_LAMPS, EQUIPMENT, LAMPS, PIPES, ROOFS, SIGNS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
 type Tint = readonly number[];
@@ -172,7 +171,6 @@ export interface Kit {
   plateBumps: Texture;
   plateRough: Texture;
   panels: Texture;
-  dial: Texture;
   /** The valves that go on pipes in any hall. */
   fittings: Object3D;
 }
@@ -186,7 +184,7 @@ export async function loadKit(): Promise<Kit> {
     texture(plateRough, finishes.plateMetres),
     new GLTFLoader().loadAsync(fittingModels),
   ]);
-  return { concrete, concreteBumps, plate, plateBumps, plateRough: plateShine, panels: formwork(finishes.panelMetres), dial: dials(units.boilerHouseDials.faces), fittings: fittings.scene };
+  return { concrete, concreteBumps, plate, plateBumps, plateRough: plateShine, panels: formwork(finishes.panelMetres), fittings: fittings.scene };
 }
 
 /** What a hall's own data file says about it. */
@@ -211,8 +209,8 @@ export interface HallPlan {
   lampArms?: { beams: number[]; height: number; longest: number };
   /** Grated drains in the floor. */
   drains?: { x: number; z: number; along: string; length: number }[];
-  /** The gauge faces, signs and names on its machines, if they aren't the usual gauges. */
-  plates?: PlateList;
+  /** The gauge faces, signs and names in it. */
+  plates: PlateList;
   /** Steel whose paint shows its years: how many metres of it before the marks repeat. */
   wornPaintMetres?: number;
   /** Cable trays along the walls, or hung from whatever is above. */
@@ -232,6 +230,8 @@ export interface HallPlan {
   wallSigns?: OnWall[];
   /** Nameplates there, by their words in the plates, such as a door's. */
   wallPlates?: OnWall[];
+  /** Plates and signs on a rail, a pipe or a duct, each on a steel back of its own. */
+  hung?: OnWall[];
 }
 
 export interface Hall {
@@ -287,7 +287,7 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       { average: new Color(1, 1, 1), keep: finish.plateKeep },
     ),
     paint: lamps.paint(new MeshStandardMaterial({ map: plan.wornPaintMetres ? wornPaint(plan.wornPaintMetres) : null, roughness: 0.6, metalness: 0.15, vertexColors: true }), room),
-    dial: lamps.paint(new MeshLambertMaterial({ map: plan.plates ? plates(plan.plates) : kit.dial, vertexColors: true }), room),
+    dial: lamps.paint(new MeshLambertMaterial({ map: plates(plan.plates), vertexColors: true }), room),
     glow: lamps.glow(0xfff0d6),
   };
   (paints.floor as MeshLambertMaterial).color = over(concreteAverage);
@@ -608,17 +608,9 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     for (const { kind, shape } of pieces(name, from ?? model.scene)) {
       if (kind === leaveOut) continue;
       if (casing) shape.userData['casing'] = true;
-      // With no plates of its own a room has the boiler house's two faces side by side.
-      // A model is named after its machine, with its size on the end.
-      if (kind === 'dial' && !plan.plates) showFace(shape, units.boilerHouseDials.machines[name.replace(/ [\dx.]+$/, '') as keyof typeof units.boilerHouseDials.machines] ?? 0);
       if (slot) shape.setAttribute('motion', new Float32BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(slot), 1));
       put(kind === 'trim' ? 'paint' : (kind as Paint), shades && (kind === 'paint' || (kind === 'plate' && !boxed)), shape.applyMatrix4(where));
     }
-  }
-  /** Squeezes a gauge's face into its half, or its share, of the room's picture. */
-  function showFace(shape: BufferGeometry, face: number): void {
-    const uv = shape.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setX(i, (face + uv.getX(i)) / units.boilerHouseDials.faces.length);
   }
   const stand = (name: string, x: number, y: number, z: number, turn = 0, shades = true, slot = 0): void =>
     place(name, new Matrix4().makeRotationY(turn).setPosition(x, y, z), shades, undefined, undefined, slot);
@@ -700,7 +692,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   for (const f of plan.fixtures ?? []) run(f.model, f.model, f.x * CELL, f.height, f.z * CELL, TURN[f.faces], f.height < highest);
 
   // Signs and plates on the walls.
-  if (plan.plates) for (const shape of hungShapes(plan.plates, onWalls([...(plan.wallSigns ?? []), ...(plan.wallPlates ?? [])]))) put('dial', false, tinted(shape, [1, 1, 1]));
+  for (const shape of hungShapes(plan.plates, onWalls([...(plan.wallSigns ?? []), ...(plan.wallPlates ?? []), ...(plan.hung ?? [])]))) put('dial', false, tinted(shape, [1, 1, 1]));
+  for (const shape of hungBacks(plan.plates, onWalls(plan.hung ?? []))) put('dial', false, tinted(shape, finish.steelColor));
 
   // The valves that are only for show, and then the one to turn. All are made on an upright pipe, facing east.
   const { kinds, bigFrom } = pipeData.fittings;
@@ -734,9 +727,10 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       const { min, max } = shape.boundingBox!;
       const half = min.z + max.z < minZ + maxZ ? 'north' : 'south';
       const side = max.x - min.x > (maxX - minX) / 2 ? 'across' : min.x + max.x < minX + maxX ? 'west' : 'east';
-      const over = !plan.ceiling && max.y > WALL_HEIGHT + 0.5;
-      // A hall with no plates of its own has so few gauge faces that they are drawn as one.
-      const split = kind === 'dial' && !plan.plates ? 'across' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      // Open to the sky, all that is written is kept in one, over the walls or not, so that it costs one draw call.
+      const single = kind === 'dial' && !plan.ceiling;
+      const over = !plan.ceiling && !single && max.y > WALL_HEIGHT + 0.5;
+      const split = single ? 'across' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
       const where = min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : over ? (shape.userData['casing'] ? `casing ${half}` : `above ${split}`) : split;
       parts.set(where, [...(parts.get(where) ?? []), plain(shape)]);
     }

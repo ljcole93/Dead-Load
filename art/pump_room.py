@@ -84,6 +84,11 @@ def feed_pump(name, w, h, d, bottom):
     for s in (0.3, 0.36):
         m.tube([(-0.3, 0.25, s), (0.02, 0.25, s), (0.05, 0.36, s - 0.09)], 0.01, WORN, sides=5, caps=False)
     m.box((0.18, 0.31, 0.19), (0.38, 0.41, 0.196), WORN)
+    # On both long sides of the skid, as it is walked round: the name by the motor, the warning by the pump.
+    unit = name.split()[2]
+    for s, way in ((1, SOUTH), (-1, NORTH)):
+        PLATES.leaning(m, (-0.45, 0.19, s * 0.6), way, 0.42, f'Feed pump {unit}|P-1{unit}|Fed from SG1', 0.13)
+        PLATES.leaning(m, (0.28, 0.23, s * 0.6), way, 0.2, 'Remote start', 0.13)
     return m
 
 
@@ -129,6 +134,9 @@ def deaerator(name, w, h, d, bottom):
     m.tube([(0, 1.62, 1.0), (0, 1.67, 1.0)], 0.5, STEEL, sides=22)
     m.bolts((0, 1.67, 1.0), UP, 0.47, 12, DARK, size=0.018)
     m.tube([(0, 1.88, 1.0), (0, 1.95, 1.0)], 0.06, STEEL, sides=10)
+    # On pins off the side facing the walkway, under the water pipe, between the bands.
+    for at, wide, words in ((0, 0.7, 'Deaerator|DA-1'), (-0.815, 0.36, 'Hot surface'), (0.815, 0.42, 'Relief valve|PSV-5')):
+        PLATES.plate(m, (-0.8, 0.52, at), WEST, wide, words, back=0.01, pins=0.15, flat=True)
     # Pipes in: steam from the east, water along the side facing the walkway.
     m.tube([(0.4, 1.5, 1.0), (0.95, 1.5, 1.0), (1.05, 1.5, 0.9), (1.05, 1.5, -3.4)], 0.09, LAGGING, sides=12)
     flange(m, (0.56, 1.5, 1.0), EAST, 0.15, STEEL, bolts=8, sides=16)

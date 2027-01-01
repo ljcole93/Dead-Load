@@ -13,8 +13,17 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from parts import CASING, CHIPS, DARK, EAST, GLASS, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, controller, dial, flange, hatch, make_room, wheel
+from parts import CASING, CHIPS, DARK, EAST, GLASS, GRIP, KERB, LAGGING, MOTOR, NORTH, PIPE, SOOT, SOUTH, STEEL, UP, WEST, WORN, Plates, controller, flange, hatch, make_room, wheel
 from shapes import Model
+
+
+# The gauge faces, signs and names, which the game draws.
+PLATES = Plates('boiler-house.json', slim=True)
+
+
+def painted(m, at, way, wide, name, pins=0.0):
+    """A sign or a nameplate on a flat steel back of its own, held off what is behind by pins this long."""
+    PLATES.plate(m, at, way, wide, name, pins=pins, flat=True)
 
 
 # Heights on the casing, in metres from the floor (docs/BOILER.md).
@@ -129,6 +138,16 @@ def boiler(name, w, h, d, bottom=0):
         m.tube([(sx * (cx + 0.07), 12.15, -cz + 0.3), (sx * (cx + 0.07), 12.15, cz - 0.3)], 0.065, LAGGING, sides=10)
     for sz in (1, -1):
         m.tube([(-cx + 0.3, 12.15, sz * (cz + 0.07)), (cx - 0.3, 12.15, sz * (cz + 0.07))], 0.065, LAGGING, sides=10)
+    # What is written on it, between the two lowest belts, where it is read from the floor.
+    for sx, way in ((1, EAST), (-1, WEST)):
+        painted(m, (sx * (cx + 0.008), 2.32, 0.0), way, 0.5, 'Boiler|B-1')
+        painted(m, (sx * (cx + 0.008), 2.32, 1.3 if sx > 0 else 1.1), way, 0.3, 'Hot surface')
+    # The end away from the aisle, and the side on it, where the burners are.
+    painted(m, (0.7, 2.32, -cz - 0.008), NORTH, 0.3, 'Hot surface')
+    painted(m, (1.5, 2.32, -cz - 0.008), NORTH, 0.5, 'Boiler|B-1')
+    painted(m, (-1.15, 2.32, cz + 0.008), SOUTH, 0.3, 'Hot surface')
+    painted(m, (0.55, 2.32, cz + 0.008), SOUTH, 0.3, 'No open flame')
+    painted(m, (1.15, 2.32, cz + 0.008), SOUTH, 0.36, 'DIESEL')
     # A junction box and its conduit, by the low door.
     for sx in (1, -1):
         lo = sorted((sx * cx, sx * (cx + 0.11)))
@@ -191,6 +210,11 @@ def drum(name, w, h, d, bottom=0):
                 continue
             m.tube([(s * 0.86, 0, dz), (s * 0.86, 0.3, dz), (s * 0.76, 0.46, dz), (s * 0.5, 0.52, dz)], 0.06, PIPE, sides=7, caps=False)
             m.disc((s * 0.86, 0, dz), UP, 0.1, 0.03, STEEL, sides=8)
+    # What is written on it faces the walkway on each side, clear of the bands and the gauges' pipes.
+    for at, side, wide, words in ((-1.7, 1, 0.3, 'High pressure steam'), (1.7, 1, 0.3, 'High pressure steam'), (0.565, 1, 0.5, 'Steam drum|D-1'),
+                                  (1.7, -1, 0.3, 'High pressure steam'), (-1.7, -1, 0.5, 'Steam drum|D-1'),
+                                  (-2.82, 1, 0.42, 'Safety valve|PSV-2'), (3.9, 1, 0.42, 'Safety valve|PSV-3')):
+        painted(m, (side * 0.62, cy, at), EAST if side > 0 else WEST, wide, words, pins=0.06)
     # Where the main steam pipe and the two safety valves stand on it.
     for dz, size in ((-4.5, 0.3), (-3.2, 0.2), (2.8, 0.2)):
         m.tube([(0, cy + r - 0.04, dz), (0, h - 0.035, dz)], size * 0.8, STEEL, sides=14, caps=False)
@@ -268,6 +292,7 @@ def fuel_bin(name, w, h, d, bottom=0):
         for s in (-1, 1):
             lo = sorted((s * z, s * (z + 0.075)))
             m.box((dx - 0.03, waist, lo[0]), (dx + 0.03, h - 0.12, lo[1]), STEEL)
+    painted(m, (x + 0.008, 1.5, 0), EAST, 0.8, 'Fuel bin|BN-1')
     rim = 0.09
     for lo, hi in (((-x - rim, -z - rim), (x + rim, -z + 0.02)), ((-x - rim, z - 0.02), (x + rim, z + rim)), ((-x - rim, -z), (-x + 0.02, z)), ((x - 0.02, -z), (x + rim, z))):
         m.box((lo[0], h - 0.12, lo[1]), (hi[0], h - 0.005, hi[1]), STEEL)
@@ -325,6 +350,10 @@ def feeder(name, w, h, d, bottom=0):
     m.disc((-0.04, 0.5, z - 0.1), SOUTH, 0.15, 0.06, WORN, sides=18)
     m.bolts((-0.04, 0.5, z - 0.04), SOUTH, 0.115, 6, DARK, size=0.014)
     m.box((-x + 0.05, 0.9 - 0.03, -z + 0.2), (x - 0.35, 0.98, -z + 0.5), STEEL, bevel=0.015)
+    # Tipped up at whoever stands over it on the walkway.
+    unit = name.split()[2]
+    PLATES.leaning(m, (0.28, 0.925, -0.12), EAST, 0.4, f'Fuel feeder {unit}|M-5{unit}|Fed from MCC1', 0.82)
+    PLATES.leaning(m, (0.29, 0.91, 0.21), EAST, 0.17, 'Remote start', 0.8)
     return m
 
 
@@ -379,6 +408,19 @@ def fan(name, w, h, d, bottom=0):
         a = math.pi * i / 3
         u, v = math.cos(a) * 0.35 * size, math.sin(a) * 0.35 * size
         m.tube([(cx - u, cy - v, z - 0.16), (cx + u, cy + v, z - 0.16)], 0.01, STEEL, sides=4, caps=False)
+    # Its name and the warning. The shell's rim curves in front of its inlet side, so there
+    # they stand on two legs at the clear end of the base. The two fans that can be walked
+    # behind say it again on the flat of the shell, over the bearing.
+    kind, tag = next((k, t) for k, t in (('Primary air fan', 'F-1'), ('ID fan', 'F-2'), ('Secondary air fan', 'F-3'), ('FGR fan', 'F-4')) if name.startswith(k))
+    words = f'{kind}|{tag}|Fed from SG1'
+    long = w > 2.2
+    stand = -x + (0.28 if long else 0.22)
+    PLATES.leaning(m, (stand, 1.31, z - 0.1), SOUTH, 0.4 if long else 0.32, words, base, lean=0)
+    PLATES.leaning(m, (stand, 1.02, z - 0.1), SOUTH, 0.24 if long else 0.22, 'Remote start', base, lean=0)
+    if tag in ('F-1', 'F-2'):
+        up = cy + (0.3 if size == 1 else 0.27)
+        painted(m, (cx - 0.17, up, back - 0.012), NORTH, 0.42, words)
+        painted(m, (cx + 0.16, up, back - 0.012), NORTH, 0.2, 'Remote start')
     # Bearing and motor behind. The coupling between them turns, so it is made apart.
     m.box((cx - 0.2, base, -0.24), (cx + 0.2, cy - 0.1, -0.12), STEEL, bevel=0.02)
     m.box((cx - 0.13, cy - 0.12, -0.23), (cx + 0.13, cy + 0.11, -0.11), WORN, bevel=0.03)
@@ -450,6 +492,13 @@ def ash_hopper(name, w, h, d, bottom=0):
         m.tube([(sx * (x - 0.05), 0.12, -z + 0.08), (sx * (x - 0.05), waist, z - 0.08)], 0.018, STEEL, sides=4, caps=False)
     m.box((-x, waist - 0.05, -z), (x, waist, z), STEEL, skip='')
     hatch(m, (x - 0.08, waist + 0.38, 0.1), EAST, 0.5, 0.42, WORN)
+    # Hot ash: said on the three sides that are walked past, and its name on two.
+    words = 'Ash hopper|H-1|Fed from MCC1'
+    painted(m, (x - 0.072, 1.39, -0.55), EAST, 0.24, 'Hot surface')
+    painted(m, (x - 0.072, 1.39, 0.62), EAST, 0.36, words)
+    painted(m, (-0.3, 1.39, z - 0.042), SOUTH, 0.3, 'Hot surface')
+    painted(m, (0.25, 1.39, z - 0.042), SOUTH, 0.36, words)
+    painted(m, (0, 1.39, -z + 0.042), NORTH, 0.3, 'Hot surface')
     # A steel bin underneath to take it away.
     m.box((-0.34, 0.02, -0.42), (0.34, 0.3, 0.42), MOTOR, bevel=0.02)
     return m
@@ -480,6 +529,9 @@ def dust_collector(name, w, h, d, bottom=0):
     m.tube([(0, 0.8, 0), (0, 0.86, 0)], [0.38, 0.3], WORN, sides=14)
     for y in (0.3, 0.56):
         m.tube([(0, y, 0), (0, y + 0.03, 0)], 0.372, STEEL, sides=14, caps=False)
+    PLATES.leaning(m, (0, 0.93, 0.33), SOUTH, 0.4, 'Dust collector|CY-1|Fed from MCC1', 0.81)
+    painted(m, (0.45, 3.45, z + 0.012), SOUTH, 0.3, 'Hot surface')
+    painted(m, (x + 0.012, 3.45, 0.5), EAST, 0.3, 'Hot surface')
     # Legs, braced on the sides that nobody walks up to.
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -530,7 +582,10 @@ def blowdown_tank(name, w, h, d, bottom=0):
     m.tube([(0.48, 0.85, -0.12), (0.55, 0.85, -0.12), (0.55, 1.75, -0.12), (0.48, 1.75, -0.12)], 0.016, STEEL, sides=6, caps=False)
     m.box((0.53, 0.98, -0.14), (0.57, 1.62, -0.1), (0.42, 0.55, 0.56))
     m.tube([(0.46, 1.95, 0.05), (0.545, 1.95, 0.05)], 0.02, STEEL, sides=6)
-    dial(m, (0.575, 1.95, 0.05), EAST, 0.08)
+    PLATES.dial(m, (0.575, 1.95, 0.05), EAST, 0.08, '°F')
+    painted(m, (-0.12, 1.38, 0.57), SOUTH, 0.34, 'Blowdown tank|TK-3', pins=0.09)
+    painted(m, (-0.12, 1.05, 0.57), SOUTH, 0.22, 'Hot surface', pins=0.09)
+    painted(m, (0.57, 0.98, 0.1), EAST, 0.2, 'Hot surface', pins=0.08)
     return m
 
 
@@ -548,7 +603,8 @@ def sample_cooler(name, w, h, d, bottom=0):
         m.tube([(cx, y, -0.05), (cx, y + 0.025, -0.05)], 0.095, STEEL, sides=12, caps=False)
     m.tube([(0, 1.46, -0.05), (0, 1.4, -0.05), (cx, 1.36, -0.05), (cx, 1.3, -0.05)], 0.024, PIPE, sides=6, caps=False)
     m.tube([(cx, 0.94, -0.05), (cx, 0.86, -0.05), (0.05, 0.84, -0.1), (0.05, 0.79, -0.12)], 0.02, PIPE, sides=6, caps=False)
-    dial(m, (cx + 0.06, 1.18, 0.15), EAST, 0.065)
+    PLATES.dial(m, (cx + 0.06, 1.18, 0.15), EAST, 0.065, '°F')
+    PLATES.leaning(m, (0.19, 0.87, -0.08), EAST, 0.3, 'Sample cooler|E-3', 0.8)
     m.tube([(cx - 0.1, 1.18, 0.15), (cx + 0.04, 1.18, 0.15)], 0.014, STEEL, sides=5, caps=False)
     # The sink it runs into, with two sample bottles on its edge.
     m.box((back + 0.02, 0.66, -0.27), (0.23, 0.7, 0.27), WORN)
@@ -589,7 +645,10 @@ def chemical_feed(name, w, h, d, bottom=0):
     m.tube([(-0.1, 0.7, -0.5), (-0.1, 1.0, -0.5)], 0.025, PIPE, sides=8, caps=False)
     m.disc((-0.1, 0.74, -0.5), UP, 0.055, 0.03, STEEL, sides=8)
     m.tube([(-0.1, 0.84, -0.5), (-0.22, 0.84, -0.5)], 0.012, STEEL, sides=5)
-    dial(m, (-0.25, 0.84, -0.5), WEST, 0.065)
+    PLATES.dial(m, (-0.25, 0.84, -0.5), WEST, 0.065, 'drum psi')
+    # Their names, on the tray's edge.
+    PLATES.leaning(m, (-0.44, 0.23, 0.45), WEST, 0.36, 'Chemical feed tank|TK-4', 0.15)
+    PLATES.leaning(m, (-0.44, 0.23, -0.42), WEST, 0.36, 'Chemical feed pump|P-9|Fed from MCC1', 0.15)
     m.tube([(-0.12, 0.33, tz - 0.32), (-0.12, 0.24, tz - 0.38), (-0.12, 0.24, -0.3), (-0.12, 0.34, -0.36)], 0.022, PIPE, sides=6, caps=False)
     return m
 
@@ -647,6 +706,8 @@ def burner(name, w, h, d, bottom=0):
     # The sight port: a bolted ring round a dark glass.
     flange(m, (port, mid, back), SOUTH, 0.13, STEEL, bolts=0, thick=0.05, sides=10)
     m.disc((port, mid, back + 0.05), SOUTH, 0.085, 0.004, GLASS, sides=10)
+    unit = name.split()[1]
+    painted(m, (port + 0.03, 0.215, back + 0.02), SOUTH, 0.39, f'Burner {unit}|BR-1{unit}')
     return m
 
 
@@ -677,7 +738,8 @@ def oil_pump(name, w, h, d, bottom=0):
     # Out of the top of the pump, with the gauge on a stub toward whoever starts it.
     m.tube([(-0.05, 0.48, line), (-0.05, 0.84, line)], 0.024, PIPE, sides=6, caps=False)
     m.tube([(-0.05, 0.72, line), (-0.05, 0.72, line + 0.1), (-0.05, 0.76, line + 0.1)], 0.012, WORN, sides=4, caps=False)
-    dial(m, (-0.05, 0.84, line + 0.13), SOUTH, 0.085)
+    PLATES.dial(m, (-0.05, 0.84, line + 0.13), SOUTH, 0.085, 'oil psi')
+    PLATES.leaning(m, (0, 0.18, 0.255), SOUTH, 0.4, 'Oil pump|P-8|Fed from MCC1', 0.1)
     return m
 
 

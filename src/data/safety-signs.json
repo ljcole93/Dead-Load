@@ -19,6 +19,9 @@
     "Eye protection": { "shape": "upright", "signal": "NOTICE", "picture": "goggles", "words": ["WEAR EYE", "PROTECTION"] },
     "Hearing protection": { "shape": "upright", "signal": "NOTICE", "picture": "earMuffs", "words": ["WEAR HEARING", "PROTECTION"] },
     "Hot surface": { "shape": "upright", "signal": "CAUTION", "picture": "hot", "words": ["HOT SURFACE"] },
+    "Remote start": { "shape": "upright", "signal": "WARNING", "picture": "gear", "words": ["REMOTE START"] },
+    "High pressure steam": { "shape": "upright", "signal": "DANGER", "picture": "steam", "words": ["HIGH PRESSURE", "STEAM"] },
+    "Chemicals": { "shape": "upright", "signal": "DANGER", "picture": "acid", "words": ["CHEMICALS"] },
     "LP-1 circuits": { "shape": "card", "title": "LP-1 · Turbine hall", "words": ["Turbine floor", "Generator", "Condenser", "Condensate pumps", "Vacuum pump", "Makeup water tank", "Lube oil tank", "Oil cooler", "Spare", "Spare"] },
     "LP-2 circuits": { "shape": "card", "title": "LP-2 · Boiler house", "words": ["Firing floor", "Drum platform", "Primary air fan", "ID fan", "Fuel feeders", "Ash hopper", "Chemical feed", "Sample cooler", "Blowdown tank", "Spare"] },
     "LP-3 circuits": { "shape": "card", "title": "LP-3 · Pump room", "words": ["Feed pump A", "Feed pump B", "Pump drives", "Deaerator", "Walkway east", "Walkway west", "Relief valve", "Spare", "Spare", "Spare"] }

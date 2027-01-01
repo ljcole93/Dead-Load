@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import doors from '../../src/data/doors.json' with { type: 'json' };
+import boiler from '../../src/data/boiler-house.json' with { type: 'json' };
 import electrical from '../../src/data/electrical-room.json' with { type: 'json' };
 import pump from '../../src/data/pump-room.json' with { type: 'json' };
 import turbine from '../../src/data/turbine-hall.json' with { type: 'json' };
@@ -37,7 +38,7 @@ const called = (s: WallSign) => (s.sign ?? s.words)!;
 /** A nameplate is as many times wider than tall as its room's list says. */
 function tallOf(s: WallSign): number {
   if (s.sign) return s.wide * signTall(s.sign);
-  const lists: readonly (readonly (string | readonly (string | number)[])[])[] = [turbine.plates.words, yards.plates.words];
+  const lists: readonly (readonly (string | readonly (string | number)[])[])[] = [boiler.plates.words, pump.plates.words, turbine.plates.words, yards.plates.words];
   const word = lists.flat().find((w) => (typeof w === 'string' ? w : w[0]) === s.words)!;
   return s.wide / (typeof word === 'string' ? 4 : Number(word[1]));
 }
@@ -65,7 +66,7 @@ interface Gltf {
 }
 
 /** What hangs on a room's walls, where it hangs. */
-function fixtures(plan: typeof electrical | typeof pump | typeof turbine | typeof yards, file: string): Box[] {
+function fixtures(plan: typeof boiler | typeof electrical | typeof pump | typeof turbine | typeof yards, file: string): Box[] {
   const bytes = readFileSync(new URL(`../../src/assets/models/${file}`, import.meta.url));
   const models = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as Gltf;
   return ('fixtures' in plan ? plan.fixtures : []).map((f) => {
@@ -84,6 +85,7 @@ function fixtures(plan: typeof electrical | typeof pump | typeof turbine | typeo
 }
 
 const rooms = [
+  { name: 'boiler house', plan: boiler, models: 'boiler-house.glb' },
   { name: 'electrical room', plan: electrical, models: 'electrical-room.glb' },
   { name: 'pump room', plan: pump, models: 'pump-room.glb' },
   { name: 'turbine hall', plan: turbine, models: 'turbine-hall.glb' },
@@ -176,7 +178,7 @@ test.each(rooms.filter((room) => room.name !== 'yards'))('the wall signs of the 
   for (const s of walled(plan)) expect(marks(s), `${called(s)} at ${s.x}, ${s.z}`).toEqual([]);
 });
 
-const everyPlate = [electrical, pump, turbine, yards]
+const everyPlate = [boiler, electrical, pump, turbine, yards]
   .flatMap((plan): readonly (string | readonly (string | number)[])[] => plan.plates.words)
   .map((w) => (typeof w === 'string' ? [w, 4] : w) as [words: string, shape: number, rivets?: string]);
 /** A letter taken to be 0.58 as wide as it is high. */
