@@ -471,13 +471,15 @@ export interface PlateList {
    * wide as it is tall, unless its entry is [words, how many times wider].
    */
   words: readonly (string | readonly (string | number)[])[];
+  /** Out of doors, where rain and dirt have got at them. */
+  weathered?: boolean;
 }
 
 /** How big each line of a plate is written, in a cell 64 high, for one, two and three lines. */
 export const PLATE_LETTERS = [[33], [29, 25], [22, 17, 17]] as const;
 
 /** Everything written in one room, in one picture: gauges along the top, then signs, then nameplates. art/parts.py finds its way round it by the same rules. */
-export const plates = ({ dials: faces, signs, words }: PlateList) => {
+export const plates = ({ dials: faces, signs, words, weathered }: PlateList) => {
   const { cells, end } = signCells(signs, faces.length);
   return canvas(1024, end + 64 * Math.ceil(words.length / 4), (pen) => {
     gauges(pen, faces);
@@ -525,6 +527,7 @@ export const plates = ({ dials: faces, signs, words }: PlateList) => {
       });
       pen.restore();
     });
+    if (weathered) wear(pen, 131, 70, 0.28);
   });
 };
 

@@ -35,6 +35,12 @@
     { "sign": "High voltage", "x": 29, "z": 24.55, "height": 1.6, "wide": 0.3, "faces": "east" },
     { "sign": "Authorized only", "x": 29, "z": 24.15, "height": 1.6, "wide": 0.3, "faces": "east" }
   ],
+  "wallPlates": [
+    { "words": "Door DR-1|Fed from MCC1", "x": 45, "z": 13.4, "height": 1.35, "wide": 0.3, "faces": "west" },
+    { "words": "Door DR-3|Fed from MCC1", "x": 29, "z": 2.4, "height": 1.35, "wide": 0.3, "faces": "east" },
+    { "words": "Door DR-4|Fed from MCC1", "x": 29, "z": 27.5, "height": 1.35, "wide": 0.3, "faces": "east" },
+    { "words": "Door DR-5|Fed from MCC1", "x": 29, "z": 20.5, "height": 5.35, "wide": 0.3, "faces": "east" }
+  ],
   "plates": {
     "dials": [
       { "unit": "V", "top": 200, "step": 50, "reading": 124 },
@@ -43,12 +49,30 @@
       { "unit": "Match", "top": 1, "step": 1, "reading": 0 },
       { "unit": "inHg", "top": 30, "step": 10, "reading": 26 }
     ],
-    "signs": ["Live parts", "No flames", "High voltage", "Authorized only"],
+    "signs": ["High voltage", "Authorized only", "High voltage 13.8 kV", "No open flame", "Hot surface", "Pinch point"],
     "words": [
-      "Turbine", "Generator", "Turning gear", ["Generator breaker 52G|13.8 kV", 4.2],
-      "Condenser", "Condensate pump", "Vacuum pump", "Makeup water pump",
-      "Makeup water", "Main oil pump", "Emergency oil pump", "Lube oil",
-      "Oil cooler", "Steam isolation valve", "Lifts 10 t"
+      ["Generator breaker 52G|13.8 kV", 4.2],
+      ["Turbine|ST-1", 3],
+      ["Generator|G1 · 13.8 kV", 3],
+      ["Turning gear TG-1|Fed from MCC1", 3],
+      ["Condenser|E-1", 3],
+      ["Condensate pump A P-2A|Fed from MCC1", 3],
+      ["Condensate pump B P-2B|Fed from MCC1", 3],
+      ["Vacuum pump P-5|Fed from MCC1", 3.3],
+      ["Makeup water pump P-4|Fed from MCC1", 3.3],
+      ["Makeup water tank|TK-1", 3.5],
+      ["Main oil pump P-6|Fed from MCC1", 3.3],
+      ["Emergency oil pump P-7|125 V DC · Fed from DP-1", 3.8],
+      ["Lube oil tank|TK-2", 3.5],
+      ["Oil cooler|E-2", 3],
+      ["Steam isolation valve|MS-1", 3.3],
+      "RATED LOAD 10 t",
+      "Bridge crane CR-1|Fed from MCC1",
+      ["Relief valve|PSV-1", 3],
+      ["Door DR-1|Fed from MCC1", 3],
+      ["Door DR-3|Fed from MCC1", 3],
+      ["Door DR-4|Fed from MCC1", 3],
+      ["Door DR-5|Fed from MCC1", 3]
     ]
   },
   "lampArms": { "beams": [30.88, 44.12], "height": 8.7, "longest": 2.2 },

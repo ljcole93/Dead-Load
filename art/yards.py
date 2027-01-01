@@ -141,7 +141,8 @@ def conveyor(name, w, h, d, bottom):
         m.tube([(0.95, 0.6, 0), (1.35, 0.6, 0)], 0.22, MOTOR, sides=12)
         for x in (1.02, 1.1, 1.18, 1.26):
             m.tube([(x, 0.6, 0), (x + 0.025, 0.6, 0)], 0.245, MOTOR, sides=12, caps=False)
-        PLATES.word(m, (0.2, 1.25, 0.99), SOUTH, 0.6, 'Fuel conveyor')
+        # The hopper's sides slope, so the name has a flat board between the legs.
+        PLATES.plate(m, (-0.55, 0.55, 0.9), SOUTH, 0.9, 'Fuel conveyor CV-1|Fed from MCC1', back=0.05)
         return m
     half = d / 2
     for z in [-half + 0.25 + i * (d - 0.5) / 5 for i in range(6)]:
@@ -185,6 +186,9 @@ def pull_cord(name, w, h, d, bottom):
         m.tube([(0, h - 0.06, a), (0, h - 0.11, (a + b) / 2), (0, h - 0.06, b)], 0.012, WORN, sides=5, caps=False)
     for z in (posts[0], posts[-1]):
         m.box((-0.048, h - 0.3, z - 0.045), (0.048, h - 0.14, z + 0.045), TANK, bevel=0.008)
+    # Signs on the posts, under the wire, facing the side it is reached from.
+    for z, sign in zip(posts[1:4], ('May start', 'Emergency stop', 'Conveyor pinch point')):
+        PLATES.plate(m, (0.045, 0.78, z), EAST, 0.3, sign, back=0.022)
     return m
 
 
@@ -245,9 +249,9 @@ def transformer(name, w, h, d, bottom):
     m.tube([(-0.72, 2.14, 0.9), (0.72, 2.14, 0.9)], 0.22, TANK, sides=14)
     m.tube([(0.2, 1.8, 1.2), (0.2, 2.02, 1.2), (0.2, 2.04, 1.0)], 0.035, PIPE, sides=8, caps=False)
     m.box((-0.45, 0.55, 1.4), (0.45, 1.35, 1.55), STEEL, bevel=0.015)
-    PLATES.word(m, (0, 1.12, 1.56), SOUTH, 0.7, 'Main transformer')
-    PLATES.sign(m, (0, 0.82, 1.56), SOUTH, 0.34, 'Live parts')
-    PLATES.sign(m, (0, 1.05, -1.41), NORTH, 0.5, 'Live parts')
+    PLATES.word(m, (0, 1.19, 1.56), SOUTH, 0.7, 'Main transformer T1|13.8 kV · to town line')
+    PLATES.sign(m, (0, 0.81, 1.56), SOUTH, 0.38, 'Keep out 13.8 kV')
+    PLATES.sign(m, (0, 1.05, -1.41), NORTH, 0.5, 'Keep out 13.8 kV')
     return m
 
 
@@ -288,12 +292,14 @@ def intake(name, w, h, d, bottom):
     for x in [-4.6 + i * 0.3 for i in range(32)]:
         m.box((x - 0.015, h * 0.3, -0.62), (x + 0.015, h, -0.58), DARK, skip='bottom')
     m.box((-4.7, h - 0.02, -0.65), (4.7, h, -0.55), STEEL)
+    PLATES.word(m, (-w / 2 - 0.001, 0.36, -0.9), WEST, 0.6, 'Traveling screens SC-1|Fed from MCC1')
     return m
 
 
 def pump(name, w, h, d, bottom):
     """A circulating water pump: motor at the back, casing in front, on a steel base."""
     m = Model(name)
+    unit = name.split()[3]
     m.box((-0.6, 0, -0.9), (0.6, 0.1, 0.9), CONCRETE, 'concrete', bevel=0.02)
     m.box((-0.45, 0.1, -0.82), (0.45, 0.17, 0.82), STEEL, bevel=0.01)
     for x in (-0.36, 0.36):
@@ -321,7 +327,8 @@ def pump(name, w, h, d, bottom):
     flange(m, (0, 0.6, -0.78), NORTH, 0.27, thick=0.05)
     m.tube([(0, 0.95, 0.48), (0, 1.11, 0.48)], 0.03, PIPE, sides=8)
     PLATES.dial(m, (0, 1.11, 0.53), SOUTH, 0.072, 'psi')
-    PLATES.word(m, (-0.431, 0.6, 0.47), WEST, 0.34, 'Cooling water')
+    for s, way in ((-1, WEST), (1, EAST)):
+        PLATES.plate(m, (s * 0.436, 0.6, 0.47), way, 0.48, f'Circulating water pump {unit} P-3{unit}|Fed from MCC1')
     return m
 
 
@@ -343,7 +350,8 @@ def fill_box(name, w, h, d, bottom):
     m.box((-0.25, 0.65, -0.14), (0.25, 1.3, 0.12), TANK, bevel=0.02)
     m.panel((0, 0.97, 0.12), SOUTH, 0.4, 0.55, 0.02, TANK)
     m.box((0.12, 0.92, 0.14), (0.15, 1.02, 0.15), DARK)
-    PLATES.sign(m, (0, 1.05, 0.142), SOUTH, 0.2, 'No flames')
+    PLATES.sign(m, (0, 1.07, 0.142), SOUTH, 0.2, 'No open flame')
+    PLATES.word(m, (0, 0.81, 0.142), SOUTH, 0.26, 'DIESEL')
     return m
 
 

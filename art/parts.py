@@ -148,6 +148,26 @@ class Plates:
         x, y, w, h = self.signs[name]
         self._flat(m, at, way, wide, wide * h / w, self.cell(x, y, w, h))
 
+    def plate(self, m, at, way, wide, name, back=0.012, pins=0.0):
+        """
+        A nameplate or a sign on a flat steel plate of its own, its face at at.
+        pins is how far two pins hold the plate off what is behind, such as a
+        round shell. A name is as many times wider than tall as the list says.
+        """
+        sign = name in self.signs
+        tall = wide * self.signs[name][3] / self.signs[name][2] if sign else wide / dict(self.words)[name]
+        right = (way[2], 0, -way[0])
+        corner = lambda u, v, out: tuple(at[i] + right[i] * u + (v if i == 1 else 0) - way[i] * out for i in range(3))
+        a, b = corner(-wide / 2, -tall / 2, back), corner(wide / 2, tall / 2, 0.002)
+        m.box(tuple(map(min, a, b)), tuple(map(max, a, b)), STEEL)
+        if pins:
+            for u in (-wide * 0.35, wide * 0.35):
+                m.tube([corner(u, 0, back + pins), corner(u, 0, back)], 0.008, DARK, sides=5, caps=False)
+        if sign:
+            self.sign(m, at, way, wide, name)
+        else:
+            self.word(m, at, way, wide, name, tall)
+
     def word(self, m, at, way, wide, name, tall=None):
         """A nameplate, a quarter as tall as it is wide unless tall says how tall."""
         tall = tall or wide / 4
@@ -226,6 +246,11 @@ def controller(name, w, h, d, bottom):
     return m
 
 
+# Machines in pairs that each carry their own tag, so each has its own model.
+# src/world/models.ts names the same ones.
+TAGGED = ('Condensate pump', 'Circulating water pump')
+
+
 def make_room(area, makers, out, loose, top=math.inf, wanted=None):
     """
     Makes every machine that stands in one area of the map, each checked against
@@ -244,7 +269,8 @@ def make_room(area, makers, out, loose, top=math.inf, wanted=None):
             continue
         w, h, d = e['w'], round(e['h'] - e['bottom'], 3), e['d']
         # Machines of one kind and size share a model. The game finds it by this name.
-        kind = e['name'][:-2] if e['name'][-2:] in (' A', ' B') else e['name']
+        # A pump with its tag on it is no longer like its twin, in the rooms that say so.
+        kind = e['name'][:-2] if e['name'][-2:] in (' A', ' B') and e['name'][:-2] not in TAGGED else e['name']
         # Every motor controller is the same cabinet.
         maker = e['name']
         if maker.endswith(' controller'):

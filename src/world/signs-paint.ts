@@ -134,17 +134,6 @@ const PICTURES: Record<string, (pen: Pen, back: string) => void> = {
     pen.stroke();
     fill(pen, [34, 30], [54, 32], [64, 74], [26, 72]);
   },
-  warning(pen) {
-    pen.lineJoin = 'round';
-    pen.lineWidth = 11;
-    pen.beginPath();
-    pen.moveTo(0, -76);
-    pen.lineTo(84, 70);
-    pen.lineTo(-84, 70);
-    pen.closePath();
-    pen.stroke();
-    fill(pen, [-5, -28], [10, -28], [1, 4], [19, 0], [-11, 52], [-4, 16], [-21, 20]);
-  },
   // A lit match lying across, its flame standing up from the head, ringed and struck through.
   match(pen) {
     pen.save();
@@ -283,6 +272,59 @@ const PICTURES: Record<string, (pen: Pen, back: string) => void> = {
       pen.fill();
     }
   },
+  // A hand drawn in between two rollers that turn toward each other.
+  pinch(pen, back) {
+    for (const y of [-46, 46]) {
+      dot(pen, 38, y, 40);
+      pen.save();
+      pen.fillStyle = back;
+      dot(pen, 38, y, 9);
+      pen.restore();
+    }
+    // The hand, its fingers already between them.
+    pen.beginPath();
+    pen.roundRect(-92, -20, 58, 40, 10);
+    pen.fill();
+    pen.lineCap = 'round';
+    for (const [y, x] of [[-12, 22], [1, 34], [13, 20]] as const) line(pen, 10, [-40, y], [x, y * 0.35]);
+    line(pen, 12, [-66, -14], [-36, -40]);
+  },
+  // A toothed wheel with an arrow round it: it turns, and may at any time.
+  gear(pen, back) {
+    for (let i = 0; i < 8; i++) {
+      pen.save();
+      pen.rotate((i / 8) * Math.PI * 2);
+      pen.fillRect(-9, -52, 18, 18);
+      pen.restore();
+    }
+    dot(pen, 0, 0, 40);
+    pen.save();
+    pen.fillStyle = back;
+    dot(pen, 0, 0, 14);
+    pen.restore();
+    pen.lineWidth = 12;
+    pen.beginPath();
+    pen.arc(0, 0, 74, -0.4, Math.PI * 1.35);
+    pen.stroke();
+    const a = Math.PI * 1.35;
+    const [x, y] = [Math.cos(a) * 74, Math.sin(a) * 74];
+    fill(pen, [x + 30, y - 16], [x - 6, y - 26], [x + 6, y + 12]);
+  },
+  // A hand pulling down on a wire strung between two posts.
+  pullCord(pen, back) {
+    pen.fillRect(-92, -42, 12, 124);
+    pen.fillRect(80, -42, 12, 124);
+    line(pen, 8, [-86, -34], [0, 2], [86, -34]);
+    // The fist round the wire, the arm below it.
+    pen.beginPath();
+    pen.roundRect(-30, -14, 60, 46, 16);
+    pen.fill();
+    pen.fillRect(-18, 24, 36, 62);
+    pen.save();
+    pen.strokeStyle = back;
+    for (const x of [-14, 0, 14]) line(pen, 4, [x, -12], [x, 12]);
+    pen.restore();
+  },
   // A hot plate with the heat rising off it.
   hot(pen) {
     pen.fillRect(-82, 50, 164, 24);
@@ -334,10 +376,6 @@ export function paintSign(pen: Pen, name: string, [left, top, wide, tall]: Cell)
       write(pen, word, 54, y, wide - 70, 21);
       if (i < words.length - 1) pen.fillRect(16, y + pitch / 2 - 1, wide - 32, 1);
     });
-  } else if (shape === 'square') {
-    drawPicture(108, 0.9);
-    pen.fillStyle = ink;
-    write(pen, words[0]!, wide / 2, 218, wide - 42, 30);
   } else {
     if (signal) {
       const [band, letters] = SIGNALS[signal]!;

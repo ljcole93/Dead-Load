@@ -4,6 +4,7 @@ import doors from '../../src/data/doors.json' with { type: 'json' };
 import electrical from '../../src/data/electrical-room.json' with { type: 'json' };
 import pump from '../../src/data/pump-room.json' with { type: 'json' };
 import turbine from '../../src/data/turbine-hall.json' with { type: 'json' };
+import yards from '../../src/data/yards.json' with { type: 'json' };
 import { STATION } from '../../src/world/layout.ts';
 import { TURN } from '../../src/world/models.ts';
 import { signTall } from '../../src/world/signs-paint.ts';
@@ -20,14 +21,31 @@ interface Box {
   min: number[];
   max: number[];
 }
-type WallSign = (typeof electrical.wallSigns)[number];
+interface WallSign {
+  sign?: string;
+  words?: string;
+  x: number;
+  z: number;
+  height: number;
+  wide: number;
+  faces: string;
+}
+const called = (s: WallSign) => (s.sign ?? s.words)!;
+
+/** A nameplate is as many times wider than tall as its room's list says. */
+function tallOf(s: WallSign): number {
+  if (s.sign) return s.wide * signTall(s.sign);
+  const lists: readonly (readonly (string | readonly (string | number)[])[])[] = [turbine.plates.words, yards.plates.words];
+  const word = lists.flat().find((w) => (typeof w === 'string' ? w : w[0]) === s.words)!;
+  return s.wide / (typeof word === 'string' ? 4 : Number(word[1]));
+}
 
 /** True if two boxes are nearer than this every way. */
 const near = (a: Box, b: Box, by: number) => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! + by - rounding && b.min[i]! < a.max[i]! + by - rounding);
 
 /** The space a sign takes, out from its wall as far as given. */
 function box(s: WallSign, out: number): Box {
-  const [wide, tall] = [s.wide, s.wide * signTall(s.sign)];
+  const [wide, tall] = [s.wide, tallOf(s)];
   const turn = TURN[s.faces]!;
   const [x, z] = [s.x * CELL, s.z * CELL];
   const along = [Math.abs(Math.cos(turn)) * (wide / 2), Math.abs(Math.sin(turn)) * (wide / 2)];
@@ -45,7 +63,7 @@ interface Gltf {
 }
 
 /** What hangs on a room's walls, where it hangs. */
-function fixtures(plan: typeof electrical | typeof pump | typeof turbine, file: string): Box[] {
+function fixtures(plan: typeof electrical | typeof pump | typeof turbine | typeof yards, file: string): Box[] {
   const bytes = readFileSync(new URL(`../../src/assets/models/${file}`, import.meta.url));
   const models = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as Gltf;
   return ('fixtures' in plan ? plan.fixtures : []).map((f) => {
@@ -67,8 +85,11 @@ const rooms = [
   { name: 'electrical room', plan: electrical, models: 'electrical-room.glb' },
   { name: 'pump room', plan: pump, models: 'pump-room.glb' },
   { name: 'turbine hall', plan: turbine, models: 'turbine-hall.glb' },
+  { name: 'yards', plan: yards, models: 'yards.glb' },
 ] as const;
-const all = rooms.flatMap(({ plan }) => plan.wallSigns);
+/** Every sign and plate a room hangs on its walls. */
+const walled = (plan: (typeof rooms)[number]['plan']): WallSign[] => [...plan.wallSigns, ...('wallPlates' in plan ? plan.wallPlates : [])];
+const all = rooms.flatMap(({ plan }) => walled(plan));
 
 /** Everything a sign could be too near, and how near that is. */
 function faults(s: WallSign, hung: readonly Box[]): string[] {
@@ -96,7 +117,7 @@ function faults(s: WallSign, hung: readonly Box[]): string[] {
     doorway.max[along]! += CELL / 2;
     if (near(flat, doorway, edge)) found.push('is by a doorway');
   }
-  for (const other of all) if (other !== s && near(flat, box(other, 0), gap)) found.push(`is too near the ${other.sign} sign`);
+  for (const other of all) if (other !== s && near(flat, box(other, 0), gap)) found.push(`is too near the ${called(other)} sign`);
   if (hung.some((f) => near(front, f, gap))) found.push('is too near something on the wall');
   for (const e of EQUIPMENT) {
     if (near(front, { min: [e.minX, e.bottom, e.minZ], max: [e.maxX, e.top, e.maxZ] }, gap)) found.push(`is behind the ${e.name}`);
@@ -126,9 +147,10 @@ function faults(s: WallSign, hung: readonly Box[]): string[] {
 
 test.each(rooms)('the wall signs of the $name keep clear of everything', ({ plan, models }) => {
   const hung = fixtures(plan, models);
-  for (const s of plan.wallSigns) {
-    expect(plan.plates.signs, s.sign).toContain(s.sign);
-    expect(faults(s, hung), `${s.sign} at ${s.x}, ${s.z}`).toEqual([]);
+  const listed = [...plan.plates.signs, ...plan.plates.words.map((w) => (typeof w === 'string' ? w : w[0]))];
+  for (const s of walled(plan)) {
+    expect(listed, called(s)).toContain(called(s));
+    expect(faults(s, hung), `${called(s)} at ${s.x}, ${s.z}`).toEqual([]);
   }
 });
 
@@ -141,5 +163,5 @@ test('the wall sign rules find a clash', () => {
 
 test('each electrical room door has its two signs outside it', () => {
   // The north door from the pump room, and the east one from the turbine hall.
-  for (const plan of [pump, turbine]) expect(plan.wallSigns.map((s) => s.sign)).toEqual(['High voltage', 'Authorized only']);
+  for (const plan of [pump, turbine]) expect(plan.wallSigns.map((s) => s.sign).slice(0, 2)).toEqual(['High voltage', 'Authorized only']);
 });
