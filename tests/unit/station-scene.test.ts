@@ -182,20 +182,23 @@ test('the big valves have the finer model, which takes up the same space', () =>
 const nameOn = (word: string | (string | number)[]): string => {
   const [first, ...rest] = String(typeof word === 'string' ? word : word[0]).split('|');
   const more = rest.findIndex((line) => !/^[a-z]/.test(line));
-  return [first, ...rest.slice(0, more < 0 ? rest.length : more)].join(' ').replace(/ (?:[A-Z]{1,3}-?\d+|52G)$/, '');
+  return [first, ...rest.slice(0, more < 0 ? rest.length : more)].join(' ').replace(/ (?:[A-Z]{1,3}-?\d+[AB]?|52G)$/, '');
 };
 
 test('the names on the turbine hall’s machines are of things the station has', () => {
   const { dials, signs, words } = turbine.plates;
   // Gauges go four to a row, and the art finds each by its unit.
   expect(new Set(dials.map((d) => d.unit)).size).toBe(dials.length);
-  expect(signs.length).toBeLessThanOrEqual(4);
+  expect(signCells(signs, dials.length).end + 64 * Math.ceil(words.length / 4)).toBeLessThanOrEqual(2048);
+  expect(new Set(signs).size).toBe(signs.length);
   expect(new Set(words.map(String)).size).toBe(words.length);
   const machines = STATION.EQUIPMENT.filter((e) => hallOf(e) === 'turbine').map((e) => e.name.replace(/ [AB]$/, '').toLowerCase());
   // Parts of a machine, and what is inside one.
-  const part = { 'Turning gear': 'turbine', 'Makeup water': 'makeup water tank', 'Lube oil': 'lube oil tank', 'Lifts 10 t': 'bridge crane' } as Record<string, string>;
+  const part = { 'Turning gear': 'turbine', 'RATED LOAD 10 t': 'bridge crane' } as Record<string, string>;
+  // The doors' plates are not a machine's.
   for (const word of words) {
-    const name = nameOn(word);
+    const name = nameOn(word).replace(/ [AB]$/, '');
+    if (name === 'Door') continue;
     expect(machines, name).toContain(part[name] ?? name.toLowerCase());
   }
 });

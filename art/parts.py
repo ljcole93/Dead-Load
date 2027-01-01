@@ -148,18 +148,27 @@ class Plates:
         x, y, w, h = self.signs[name]
         self._flat(m, at, way, wide, wide * h / w, self.cell(x, y, w, h))
 
-    def plate(self, m, at, way, wide, name, back=0.012, pins=0.0):
+    def plate(self, m, at, way, wide, name, back=0.012, pins=0.0, flat=False, board=0.0):
         """
         A nameplate or a sign on a flat steel plate of its own, its face at at.
         pins is how far two pins hold the plate off what is behind, such as a
         round shell. A name is as many times wider than tall as the list says.
+        flat makes the plate one face of the sign's own picture, which is not
+        drawn from up on the boiler, as the yard's painted steel is. board makes
+        it this wide, to reach what carries it.
         """
         sign = name in self.signs
         tall = wide * self.signs[name][3] / self.signs[name][2] if sign else wide / dict(self.words)[name]
         right = (way[2], 0, -way[0])
         corner = lambda u, v, out: tuple(at[i] + right[i] * u + (v if i == 1 else 0) - way[i] * out for i in range(3))
-        a, b = corner(-wide / 2, -tall / 2, back), corner(wide / 2, tall / 2, 0.002)
-        m.box(tuple(map(min, a, b)), tuple(map(max, a, b)), STEEL)
+        if flat:
+            x, y, w, h = self.signs[name] if sign else self._cell_of(name, wide / tall)
+            # All of it shows one point of the pale margin, which the tint greys.
+            spot = self.cell(x, y, w, h)(0.025, 0.8)
+            m.flat(tuple(at[i] - way[i] * 0.003 for i in range(3)), way, max(board, wide + 0.016), tall + 0.016, STEEL, 'dial', uvs=[spot] * 4)
+        else:
+            a, b = corner(-wide / 2, -tall / 2, back), corner(wide / 2, tall / 2, 0.002)
+            m.box(tuple(map(min, a, b)), tuple(map(max, a, b)), STEEL)
         if pins:
             for u in (-wide * 0.35, wide * 0.35):
                 m.tube([corner(u, 0, back + pins), corner(u, 0, back)], 0.008, DARK, sides=5, caps=False)
@@ -171,8 +180,12 @@ class Plates:
     def word(self, m, at, way, wide, name, tall=None):
         """A nameplate, a quarter as tall as it is wide unless tall says how tall."""
         tall = tall or wide / 4
-        i = self.words.index((name, round(wide / tall, 1)))
-        self._flat(m, at, way, wide, tall, self.cell(i % 4 * 256, self.below + i // 4 * 64, 256, 64))
+        self._flat(m, at, way, wide, tall, self.cell(*self._cell_of(name, wide / tall)))
+
+    def _cell_of(self, name, shape):
+        """Where a nameplate's words are: left, top, width and height."""
+        i = self.words.index((name, round(shape, 1)))
+        return i % 4 * 256, self.below + i // 4 * 64, 256, 64
 
 
 def slats(m, at, way, wide, tall, count, tint, out=0.014):

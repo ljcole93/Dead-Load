@@ -922,8 +922,8 @@ def lamp(name):
 def relief_valve(name, w, h, d, bottom):
     """The valve on the condenser, with its tag on a short post where it shows from the floor."""
     m = safety_valve(name, w, h, d, bottom)
-    m.tube([(0.27, 0.0, 0.0), (0.27, 0.06, 0.0)], 0.012, STEEL, sides=5, caps=False)
-    PLATES.plate(m, (0.292, 0.1, 0.0), EAST, 0.27, 'Relief valve|PSV-1')
+    m.tube([(0.0, 0.0, 0.27), (0.0, 0.06, 0.27)], 0.012, STEEL, sides=5, caps=False)
+    PLATES.plate(m, (0.0, 0.1, 0.292), SOUTH, 0.27, 'Relief valve|PSV-1')
     return m
 
 

@@ -10,7 +10,7 @@ Build from this file; `src/data/doors.json` holds the exact door layouts.
 - [x] 2. American terms everywhere (after the gauges and drives are in, since
       both change `src/data/map.json`).
 - [x] 3. The sign kit and the electrical room's signs.
-- [ ] 4. Turbine hall and yards.
+- [x] 4. Turbine hall and yards.
 - [ ] 5. Boiler house, pump room and the four drive cabinets.
 - [ ] 6. Pipe markers, doors and exit arrows.
 
@@ -34,7 +34,8 @@ Build from this file; `src/data/doors.json` holds the exact door layouts.
 cell shape. `src/world/signs-paint.ts` draws them into the room's one picture, so a
 sign is two triangles and no draw call. A new one is an entry there and its name
 under `plates.signs` in the room's data. On a machine, its art script places it
-with `PLATES.sign`; straight on a wall, it goes under `wallSigns` in the room's
+with `PLATES.sign`, or `PLATES.plate` for one on a plate of its own; straight on
+a wall, it goes under `wallSigns` (a nameplate under `wallPlates`) in the room's
 data, where `tests/unit/wall-signs.test.ts` checks it. Then run the room's art
 script again, as the plates move when signs are added.
 
@@ -82,6 +83,34 @@ battery disconnect, DP-1 and charger outputs.
 A load that stood on two doors stays on one; the other says "Spare": yard lights
 stay on the switchgear; board instruments, switchgear control, emergency lights and
 the emergency oil pump stay on the DC panel.
+
+Tags given in the turbine hall and yards (pull request 4):
+
+| Tag | Machine | Fed from |
+|-|-|-|
+| ST-1 | Turbine | |
+| TG-1 | Turning gear | MCC1 |
+| E-1 | Condenser | |
+| E-2 | Oil cooler | |
+| P-2A, P-2B | Condensate pumps A and B | MCC1 |
+| P-3A, P-3B | Circulating water pumps A and B | MCC1 |
+| P-4 | Makeup water pump | MCC1 |
+| P-5 | Vacuum pump | MCC1 |
+| P-6 | Main oil pump | MCC1 |
+| P-7 | Emergency oil pump | DP-1 |
+| TK-1 | Makeup water tank | |
+| TK-2 | Lube oil tank | |
+| MS-1 | Steam isolation valve | |
+| PSV-1 | Relief valve on the condenser | |
+| CR-1 | Bridge crane | MCC1 |
+| CV-1 | Fuel conveyor | MCC1 |
+| SC-1 | Traveling screens | MCC1 |
+| GT-1 | Gate | SG1 |
+| DR-1 to DR-5 | Doors: gate yard, fuel yard, pump room, electrical room, control room | MCC1 |
+
+The control room's door has its plate on the turbine floor side only, and no
+hearing protection sign: one there would need a draw call in the control room.
+The pull cord by the conveyor is only seen: nothing can be done with it yet.
 
 ## Terms (pull request 2, receptacles in 1)
 | Was | Becomes |

@@ -337,7 +337,7 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
   }
   // Signs on the outside walls, on the fence's posts and on the gate's.
   const hung = [...onWalls([...yards.wallSigns, ...yards.wallPlates]), ...fenceSigns(yards.fence)];
-  for (const shape of hungShapes(yards.plates, hung)) put('dial', false, tinted(laid(shape), [1, 1, 1]));
+  for (const shape of hungShapes(yards.plates, hung)) put('dial', false, tinted(shape, [1, 1, 1]));
   for (const f of yards.fixtures) stand(f.model, f.x * CELL, f.height, f.z * CELL, TURN[f.faces], false);
   stand('Gate', STATION.FENCE!.gate.x, 0, (STATION.FENCE!.gate.minZ + STATION.FENCE!.gate.maxZ) / 2);
   for (const { x, y, z, out, post } of SIGNS) {
