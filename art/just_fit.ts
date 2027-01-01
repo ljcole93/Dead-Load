@@ -384,7 +384,8 @@ function unsink(samples: Sample[], curls = false): void {
     samples.forEach((s, n) => {
       // The ends are shared with the movements either side, and where the hand has hold the game shows the grip itself.
       if (n === 0 || n === samples.length - 1) return;
-      const near = smooth((1 - s.held) / 0.12);
+      // And none at the ends, which are shared: it comes on from there.
+      const near = smooth((1 - s.held) / 0.12) * smooth(Math.min(n, samples.length - 1 - n) / 6);
       for (let w = 0; w < ways.length; w++) s.fingers.left = { ...s.fingers.left, [name]: moved(s, w, shares[w]![n]! * near) };
     });
   }
@@ -504,21 +505,29 @@ const movements = Object.fromEntries(
         const theirTurn = s.left.turn.clone();
         if (theirTurn.dot(way ?? GRIPS.left.turn) < 0) theirTurn.set(-theirTurn.x, -theirTurn.y, -theirTurn.z, -theirTurn.w);
         way = theirTurn;
-        s.left.turn = round_about(GRIPS.left.turn, theirTurn, gone);
+        // The palm stays to the gun until the hand is well clear of it.
+        s.left.turn = round_about(GRIPS.left.turn, theirTurn, move === 'loadStart' ? smooth((uw - 0.14) / 0.3) : smooth((uw - 0.03) / (edge - apart * (order.length - 1) - 0.04)));
+        // On the way down the palm would be held up to the eyes: rolled about
+        // the fingers until it faces on and away.
+        const held_ = s.gun.turn.clone().multiply(PLACE.turn);
+        const seen = held_.clone().multiply(s.left.turn);
+        const [palm, along] = [new Vector3(0, -1, 0).applyQuaternion(seen), new Vector3(0, 0, -1).applyQuaternion(seen)];
+        const want = new Vector3(0, 0.35, -1).addScaledVector(along, -new Vector3(0, 0.35, -1).dot(along)).normalize();
+        const angle = Math.atan2(palm.clone().cross(want).dot(along), palm.dot(want));
+        // Gone again before the movement's other end, which is shared with the next.
+        const rolled = move === 'loadStart' ? 0.85 * smooth(uw / 0.19) * (1 - smooth((uw - 0.2) / 0.31)) : 0.5 * smooth(uw / 0.13) * (1 - smooth((uw - 0.13) / (edge - apart * (order.length - 1) - 0.13)));
+        s.left.turn = held_.invert().multiply(new Quaternion().setFromAxisAngle(along, angle * rolled)).multiply(seen);
         // Half curled and together as it goes and as it comes, and one finger
         // after another: the little finger lets go first, and closes first.
-        const theirs = s.fingers.left;
+        // Theirs are not taken here: spread and flat, on ours they are a star.
         s.fingers.left = Object.fromEntries(
           FINGERS.map((name) => {
             const place = order.indexOf(name);
             const own = u - apart * (move === 'loadStart' ? place : order.length - 1 - place);
-            // Off the wood first, as it is gripped, and only then into its own shape.
-            const half = smooth((own - 0.05) / 0.14) * (1 - smooth((own - 0.24) / 0.22)) * curl * smooth(gone / 0.5);
-            const on = add(POSES.grip.left, theirs, POSES.grip.left, smooth((own - 0.04) / 0.2));
-            const curled = add(on, TRAVELLING, on, half)[name];
-            // Together only once the hand is clear: sideways by the wood, a finger goes into it.
-            curled[3] = on[name][3]! + (curled[3]! - on[name][3]!) * gone;
-            return [name, curled];
+            const curled = add(POSES.grip.left, TRAVELLING, POSES.grip.left, smooth((own - 0.03) / 0.2) * curl)[name];
+            // A little open only by the wood, to come round it.
+            const by = smooth(gone / 0.06) * (1 - smooth((gone - 0.08) / 0.3));
+            return [name, curled.map((v, i) => (i === 3 && name !== 'thumb' ? v : v + (POSES.open[name][i]! - v) * 0.35 * by))];
           }),
         ) as Pose;
         s.held = 1 - Math.max(0.0005, smooth(uw / 0.19));

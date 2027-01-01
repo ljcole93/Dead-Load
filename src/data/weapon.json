@@ -90,7 +90,7 @@
     "stagger": 0.028,
     "shares": [1, 0.6, 0.4],
     "leaving": { "about": "For art/just_fit.ts. Off to the pouch and back, the left hand is this share of the way to hanging half curled, and each finger is so many seconds behind the one before it.", "curl": 0.72, "travel": 0.95,
-      "pose": { "thumb": [14, 10, 22, 28], "index": [42, 48, 28, 13], "middle": [46, 54, 30, 5], "ring": [50, 58, 32, -8], "little": [52, 60, 32, -15] },
+      "pose": { "thumb": [14, 10, 22, 28], "index": [46, 56, 32, 15], "middle": [52, 60, 34, 6], "ring": [56, 64, 36, -11], "little": [52, 60, 32, -15] },
       "order": ["little", "ring", "middle", "index", "thumb"], "apart": 0.01 },
     "thumbShares": { "left": [0.6, 0.35, 0.5, 0.6], "right": [0, 0, 0.15, 0.5] },
     "ripple": { "about": "While anything is being done no finger is ever quite still: this many degrees, so many times a second, each finger at its own point of the swing (thumb to little).", "degrees": 2.6, "rate": 2.3, "phases": [0.72, 0.5, 0.31, 0.17, 0] },
