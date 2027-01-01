@@ -60,7 +60,7 @@
     { "words": "Door DR-7|Fed from MCC1", "x": 22.6, "z": 14, "height": 1.24, "wide": 0.3, "faces": "north" },
     { "words": "Door DR-8|Fed from MCC1", "x": 16, "z": 8.5, "height": 5.35, "wide": 0.3, "faces": "east" },
     { "words": "Door DR-9|Fed from MCC1", "x": 22.45, "z": 14, "height": 5.35, "wide": 0.3, "faces": "north" },
-    { "words": "Feedwater valve|FV-1", "x": 16, "z": 10.9, "height": 2.2, "wide": 0.36, "faces": "east" }
+    { "words": "Feedwater valve|FV-1", "x": 16, "z": 10.9, "height": 2.2, "wide": 0.45, "faces": "east" }
   ],
   "trays": [
     { "x": 27.8, "z": 0.4, "along": "z", "length": 13.2, "height": 3.45 },

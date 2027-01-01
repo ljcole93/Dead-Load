@@ -141,7 +141,7 @@ def boiler(name, w, h, d, bottom=0):
     # What is written on it, between the two lowest belts, where it is read from the floor.
     for sx, way in ((1, EAST), (-1, WEST)):
         painted(m, (sx * (cx + 0.008), 2.32, 0.0), way, 0.5, 'Boiler|B-1')
-        painted(m, (sx * (cx + 0.008), 2.32, 1.1), way, 0.3, 'Hot surface')
+        painted(m, (sx * (cx + 0.008), 2.32, 1.3 if sx > 0 else 1.1), way, 0.3, 'Hot surface')
     # The end away from the aisle, and the side on it, where the burners are.
     painted(m, (0.7, 2.32, -cz - 0.008), NORTH, 0.3, 'Hot surface')
     painted(m, (1.5, 2.32, -cz - 0.008), NORTH, 0.5, 'Boiler|B-1')
@@ -211,9 +211,9 @@ def drum(name, w, h, d, bottom=0):
             m.tube([(s * 0.86, 0, dz), (s * 0.86, 0.3, dz), (s * 0.76, 0.46, dz), (s * 0.5, 0.52, dz)], 0.06, PIPE, sides=7, caps=False)
             m.disc((s * 0.86, 0, dz), UP, 0.1, 0.03, STEEL, sides=8)
     # What is written on it faces the walkway on each side, clear of the bands and the gauges' pipes.
-    for at, side, wide, words in ((-1.7, 1, 0.3, 'High pressure steam'), (1.7, 1, 0.3, 'High pressure steam'), (0.565, 1, 0.42, 'Steam drum|D-1'),
-                                  (1.7, -1, 0.3, 'High pressure steam'), (-1.7, -1, 0.42, 'Steam drum|D-1'),
-                                  (-2.82, 1, 0.36, 'Safety valve|PSV-2'), (3.9, 1, 0.36, 'Safety valve|PSV-3')):
+    for at, side, wide, words in ((-1.7, 1, 0.3, 'High pressure steam'), (1.7, 1, 0.3, 'High pressure steam'), (0.565, 1, 0.5, 'Steam drum|D-1'),
+                                  (1.7, -1, 0.3, 'High pressure steam'), (-1.7, -1, 0.5, 'Steam drum|D-1'),
+                                  (-2.82, 1, 0.42, 'Safety valve|PSV-2'), (3.9, 1, 0.42, 'Safety valve|PSV-3')):
         painted(m, (side * 0.62, cy, at), EAST if side > 0 else WEST, wide, words, pins=0.06)
     # Where the main steam pipe and the two safety valves stand on it.
     for dz, size in ((-4.5, 0.3), (-3.2, 0.2), (2.8, 0.2)):
@@ -292,7 +292,7 @@ def fuel_bin(name, w, h, d, bottom=0):
         for s in (-1, 1):
             lo = sorted((s * z, s * (z + 0.075)))
             m.box((dx - 0.03, waist, lo[0]), (dx + 0.03, h - 0.12, lo[1]), STEEL)
-    painted(m, (x + 0.008, 1.5, 0), EAST, 0.7, 'Fuel bin|BN-1')
+    painted(m, (x + 0.008, 1.5, 0), EAST, 0.8, 'Fuel bin|BN-1')
     rim = 0.09
     for lo, hi in (((-x - rim, -z - rim), (x + rim, -z + 0.02)), ((-x - rim, z - 0.02), (x + rim, z + rim)), ((-x - rim, -z), (-x + 0.02, z)), ((x - 0.02, -z), (x + rim, z))):
         m.box((lo[0], h - 0.12, lo[1]), (hi[0], h - 0.005, hi[1]), STEEL)
@@ -408,15 +408,17 @@ def fan(name, w, h, d, bottom=0):
         a = math.pi * i / 3
         u, v = math.cos(a) * 0.35 * size, math.sin(a) * 0.35 * size
         m.tube([(cx - u, cy - v, z - 0.16), (cx + u, cy + v, z - 0.16)], 0.01, STEEL, sides=4, caps=False)
-    # Its name and the warning, on the flat of the shell: over the inlet, and for the two
-    # fans that can be walked behind, over the bearing too.
+    # Its name and the warning. The shell's rim curves in front of its inlet side, so there
+    # they stand on two legs at the clear end of the base. The two fans that can be walked
+    # behind say it again on the flat of the shell, over the bearing.
     kind, tag = next((k, t) for k, t in (('Primary air fan', 'F-1'), ('ID fan', 'F-2'), ('Secondary air fan', 'F-3'), ('FGR fan', 'F-4')) if name.startswith(k))
     words = f'{kind}|{tag}|Fed from SG1'
-    high = size == 1
-    painted(m, (cx - (0.45 if high else 0.43), cy + (0.58 if high else 0.53), front + 0.012), SOUTH, 0.38, words)
-    painted(m, (cx - (0.55 if high else 0.5), cy + (0.36 if high else 0.3), front + 0.012), SOUTH, 0.22, 'Remote start')
+    long = w > 2.2
+    stand = -x + (0.28 if long else 0.22)
+    PLATES.leaning(m, (stand, 1.31, z - 0.1), SOUTH, 0.4 if long else 0.32, words, base, lean=0)
+    PLATES.leaning(m, (stand, 1.02, z - 0.1), SOUTH, 0.24 if long else 0.22, 'Remote start', base, lean=0)
     if tag in ('F-1', 'F-2'):
-        up = cy + (0.3 if high else 0.27)
+        up = cy + (0.3 if size == 1 else 0.27)
         painted(m, (cx - 0.17, up, back - 0.012), NORTH, 0.42, words)
         painted(m, (cx + 0.16, up, back - 0.012), NORTH, 0.2, 'Remote start')
     # Bearing and motor behind. The coupling between them turns, so it is made apart.
@@ -705,7 +707,7 @@ def burner(name, w, h, d, bottom=0):
     flange(m, (port, mid, back), SOUTH, 0.13, STEEL, bolts=0, thick=0.05, sides=10)
     m.disc((port, mid, back + 0.05), SOUTH, 0.085, 0.004, GLASS, sides=10)
     unit = name.split()[1]
-    painted(m, (port + 0.03, 0.28, back + 0.02), SOUTH, 0.36, f'Burner {unit}|BR-1{unit}')
+    painted(m, (port + 0.03, 0.215, back + 0.02), SOUTH, 0.39, f'Burner {unit}|BR-1{unit}')
     return m
 
 

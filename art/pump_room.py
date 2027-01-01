@@ -135,7 +135,7 @@ def deaerator(name, w, h, d, bottom):
     m.bolts((0, 1.67, 1.0), UP, 0.47, 12, DARK, size=0.018)
     m.tube([(0, 1.88, 1.0), (0, 1.95, 1.0)], 0.06, STEEL, sides=10)
     # On pins off the side facing the walkway, under the water pipe, between the bands.
-    for at, wide, words in ((0, 0.7, 'Deaerator|DA-1'), (-0.815, 0.36, 'Hot surface'), (0.815, 0.38, 'Relief valve|PSV-5')):
+    for at, wide, words in ((0, 0.7, 'Deaerator|DA-1'), (-0.815, 0.36, 'Hot surface'), (0.815, 0.42, 'Relief valve|PSV-5')):
         PLATES.plate(m, (-0.8, 0.52, at), WEST, wide, words, back=0.01, pins=0.15, flat=True)
     # Pipes in: steam from the east, water along the side facing the walkway.
     m.tube([(0.4, 1.5, 1.0), (0.95, 1.5, 1.0), (1.05, 1.5, 0.9), (1.05, 1.5, -3.4)], 0.09, LAGGING, sides=12)
