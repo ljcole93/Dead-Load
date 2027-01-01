@@ -31,7 +31,7 @@ const PLACES: Record<string, Spot> = {
   'turbine floor': { x: 39, y: 4, z: 17.5 },
   'boiler house': { x: 12, y: 0, z: 26 },
   'boiler house walkway': { x: 14, y: 4, z: 24 },
-  'drum platform': { x: 6, y: 8, z: 12 },
+  'drum platform': { x: 6, y: 13.2, z: 12 },
   'fuel yard': { x: -8, y: 0, z: 10 },
   'gate yard': { x: 60, y: 0, z: 15 },
 };

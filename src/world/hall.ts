@@ -226,6 +226,11 @@ export interface HallPlan {
   covers?: { x: number; z: number; w: number; d: number; kind: string }[];
   /** Models that hang on a wall or from something, or hold the building up, and are too shallow or too high to be in the way. */
   fixtures?: { model: string; x: number; z: number; height: number; faces: string }[];
+  /**
+   * Of those in boxCasters, the ones so big that only the box casts their shadow,
+   * and that are left out of the picture for somebody standing on top of them.
+   */
+  casings?: string[];
   /** Painted signs on its walls, or on the walls just outside its doors, by their names in the plates. */
   wallSigns?: { sign: string; x: number; z: number; height: number; wide: number; faces: string }[];
 }
@@ -236,6 +241,10 @@ export interface Hall {
   still: Mesh[];
   /** The parts that run on out of the room, which the yards see too. */
   outside: Group;
+  /** What stands over the walls of one open to the sky. */
+  overWalls: Group;
+  /** The sides of the big casings, and the boxes on whose tops nobody can see them. */
+  casing: { meshes: Mesh[]; under: readonly Rect[] };
   room: Room;
   /** The wheel of the hand valve, if the valve is in here. It turns about its own z. */
   wheel: Mesh | undefined;
@@ -295,7 +304,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   };
   const dark: BufferGeometry[] = [];
   const { minX, maxX, minZ, maxZ } = area;
-  const roof = area.top;
+  // A hall open to the sky can stand taller than its walls.
+  const roof = Math.min(area.top, WALL_HEIGHT);
 
   // The floor, uneven in tone as poured concrete is.
   let seed = 41;
@@ -592,8 +602,12 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   function place(name: string, where: Matrix4, shades = true, from?: Object3D, leaveOut?: string, slot = 0): void {
     // Small fittings are left out of the shadows, where they'd never be missed.
     const boxed = boxCasters[name.split(' ')[0]!] !== undefined;
+    // On one this big the fittings' own shadows are lost beside the box's.
+    const casing = plan.casings?.includes(name.split(' ')[0]!) ?? false;
+    if (casing) shades = false;
     for (const { kind, shape } of pieces(name, from ?? model.scene)) {
       if (kind === leaveOut) continue;
+      if (casing) shape.userData['casing'] = true;
       // With no plates of its own a room has the boiler house's two faces side by side.
       // A model is named after its machine, with its size on the end.
       if (kind === 'dial' && !plan.plates) showFace(shape, units.boilerHouseDials.machines[name.replace(/ [\dx.]+$/, '') as keyof typeof units.boilerHouseDials.machines] ?? 0);
@@ -655,6 +669,12 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   }
   // Lamps by a wall are fixed to it. The rest hang on a rod from whatever is above.
   for (const lamp of LAMPS.filter((l) => within(area, l.x, l.y, l.z))) {
+    // One out in the open is fixed to a post instead of a wall.
+    if (lamp.post !== undefined) {
+      stand('Lamp', lamp.x, lamp.y, lamp.z, 0);
+      put('paint', true, bar(new Vector3(lamp.x - 0.11, lamp.post, lamp.z), new Vector3(lamp.x - 0.11, lamp.y + 0.12, lamp.z), 0.03, finish.railColor));
+      continue;
+    }
     const west = lamp.x - minX < maxX - lamp.x;
     if (Math.min(lamp.x - minX, maxX - lamp.x) < 0.5) {
       stand('Lamp', west ? minX + 0.1 : maxX - 0.1, lamp.y, lamp.z, west ? 0 : Math.PI);
@@ -714,7 +734,10 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   const group = new Group();
   // What runs on out of the room, and so can be seen from the yards too.
   const outside = new Group();
+  // What stands over the walls, seen from the yards but from no other room.
+  const overWalls = new Group();
   const still: Mesh[] = [];
+  const casing: Mesh[] = [];
   for (const [kind, list] of shapes) {
     // In halves, or quarters for the paint on all the steel, so that what is behind you needn't
     // be drawn. Steel that spans the room is kept apart, or a quarter would reach all the way over.
@@ -725,7 +748,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       const half = min.z + max.z < minZ + maxZ ? 'north' : 'south';
       const side = max.x - min.x > (maxX - minX) / 2 ? 'across' : min.x + max.x < minX + maxX ? 'west' : 'east';
       const over = !plan.ceiling && max.y > WALL_HEIGHT + 0.5;
-      const where = over || min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      const split = kind !== 'paint' ? half : side === 'across' ? side : `${half} ${side}`;
+      const where = min.x < minX - 1 || max.x > maxX + 1 ? 'beyond' : over ? (shape.userData['casing'] ? `casing ${half}` : `above ${split}`) : split;
       parts.set(where, [...(parts.get(where) ?? []), plain(shape)]);
     }
     for (const [where, some] of parts) {
@@ -734,8 +758,9 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
       mesh.receiveShadow = kind !== 'glow';
       // Drawn before the little that lies under them.
       mesh.renderOrder = -1;
-      (where === 'beyond' ? outside : group).add(mesh);
+      (where === 'beyond' ? outside : where.startsWith('above') || where.startsWith('casing') ? overWalls : group).add(mesh);
       still.push(mesh);
+      if (where.startsWith('casing')) casing.push(mesh);
     }
   }
   group.add(lamps.cast(shadows, room));
@@ -773,6 +798,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
     group,
     still,
     outside,
+    overWalls,
+    casing: { meshes: casing, under: EQUIPMENT.filter((e) => mine(e) && plan.casings?.includes(e.name)) },
     room,
     wheel,
     handwheel,

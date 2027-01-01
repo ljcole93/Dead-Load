@@ -17,74 +17,143 @@ from parts import CASING, CHIPS, DARK, EAST, GRIP, KERB, LAGGING, MOTOR, NORTH, 
 from shapes import Model
 
 
+# Heights on the casing, in metres from the floor (docs/BOILER.md).
+WINDBOX = (0.4, 1.6)
+BURNERS = 3.4
+OVERFIRE = (4.5, 6.6)  # the secondary and tertiary air ports
+# The steel belts that hold the furnace's walls from bulging.
+BUCKSTAYS = (1.85, 2.9, 5.5, 7.7, 9.45, 11.1, 12.55)
+
+
+def port(m, at, way):
+    """
+    An overfire air port, shut: a short nozzle with a cover and the lever of its
+    damper. There are many, so each has only the faces that can be seen.
+    """
+    along = (way[2], 0, -way[0])
+    step = lambda out, aside=0, up=0: [p + w * out + u * aside + (up if i == 1 else 0) for i, (p, w, u) in enumerate(zip(at, way, along))]
+    for start, end, radius, paint in ((0, 0.04, 0.2, STEEL), (0.04, 0.11, 0.13, WORN)):
+        m.tube([step(start), step(end)], radius, paint, sides=8, caps=False)
+        turns = [2 * math.pi * i / 8 for i in range(8)]
+        m.face([step(end, math.cos(a) * radius, math.sin(a) * radius) for a in turns], paint)
+    m.tube([step(0.11), step(0.11, 0.2, 0.2)], 0.012, GRIP, sides=3, caps=False)
+
+
 def boiler(name, w, h, d, bottom=0):
-    """The furnace casing: riveted plate behind steel belts, on a concrete kerb."""
+    """
+    The furnace casing: riveted plate behind steel belts, on a concrete kerb. From
+    the bottom: the windbox, the burners on the face that looks at the other half,
+    two rows of overfire air ports, and room for the gas to finish burning. Made
+    with the aisle to the south; the map turns the other half round.
+    """
     if bottom > 0:
-        return bridge(name, w, h, d)
+        return bridge(name, w, h, d, bottom)
     m = Model(name)
     x, z = w / 2, d / 2
     inset = 0.15
     cx, cz = x - inset, z - inset
-    m.box((-cx, 0.25, -cz), (cx, h, cz), CASING, 'plate', step=0.65, skip='top bottom')
+    low, high = WINDBOX
+    m.box((-cx, 0.25, -cz), (cx, h, cz), CASING, 'plate', step=1.35, skip='top bottom')
     m.box((-x + 0.02, 0, -z + 0.02), (x - 0.02, 0.25, z - 0.02), KERB, bevel=0.03)
     for sx in (-1, 1):
         for sz in (-1, 1):
             lo = sorted((sx * (x - 0.26), sx * (x - 0.005)))
             hi = sorted((sz * (z - 0.26), sz * (z - 0.005)))
-            m.box((lo[0], 0.25, hi[0]), (lo[1], h, hi[1]), STEEL, step=1.2, skip='top bottom')
-    for y in (1.75, 3.35, 4.95, 6.55):
-        for sx, out in ((1, EAST), (-1, WEST)):
-            m.beam((sx * cx, y, -cz + 0.1), (sx * cx, y, cz - 0.1), out, 0.17, inset - 0.01, STEEL)
-        for sz, out in ((1, SOUTH), (-1, NORTH)):
-            m.beam((-cx + 0.1, y, sz * cz), (cx - 0.1, y, sz * cz), out, 0.17, inset - 0.01, STEEL)
-    # Doors on every side somebody can walk along.
+            m.box((lo[0], 0.25, hi[0]), (lo[1], h, hi[1]), STEEL, step=2.6, skip='top bottom')
+    # The windbox: a deeper band that the primary air is blown into, ribbed against its pressure.
+    out = 0.09
+    deep = tuple(c * 0.8 for c in CASING)
+    for sx, way in ((1, EAST), (-1, WEST)):
+        lo, hi = sorted((sx * cx, sx * (cx + out)))
+        m.box((lo, low, -cz + 0.12), (hi, high, cz - 0.12), deep, 'plate', step=1.4, skip='bottom')
+        for y in (low, high - 0.06):
+            a, b = sorted((sx * cx, sx * (cx + out + 0.035)))
+            m.box((a, y, -cz + 0.1), (b, y + 0.06, cz - 0.1), STEEL, step=2.4)
+        for i in range(5):
+            dz = -cz + 0.3 + i * (2 * cz - 0.6) / 4
+            a, b = sorted((sx * (cx + out), sx * (cx + out + 0.025)))
+            m.box((a, low + 0.06, dz - 0.025), (b, high - 0.06, dz + 0.025), STEEL)
+    for sz, way in ((1, SOUTH), (-1, NORTH)):
+        lo, hi = sorted((sz * cz, sz * (cz + out)))
+        m.box((-cx + 0.12, low, lo), (cx - 0.12, high, hi), deep, 'plate', step=1.4, skip='bottom')
+        for y in (low, high - 0.06):
+            a, b = sorted((sz * cz, sz * (cz + out + 0.035)))
+            m.box((-cx + 0.1, y, a), (cx - 0.1, y + 0.06, b), STEEL, step=2.4)
+        for i in range(4):
+            dx = -cx + 0.3 + i * (2 * cx - 0.6) / 3
+            a, b = sorted((sz * (cz + out), sz * (cz + out + 0.025)))
+            m.box((dx - 0.025, low + 0.06, a), (dx + 0.025, high - 0.06, b), STEEL)
+    for y in BUCKSTAYS:
+        for sx, way in ((1, EAST), (-1, WEST)):
+            m.beam((sx * cx, y, -cz + 0.1), (sx * cx, y, cz - 0.1), way, 0.17, inset - 0.01, STEEL)
+        for sz, way in ((1, SOUTH), (-1, NORTH)):
+            m.beam((-cx + 0.1, y, sz * cz), (cx - 0.1, y, sz * cz), way, 0.17, inset - 0.01, STEEL)
+    # Platework: a standing seam between the sheets, clear of the ports.
+    for y0, y1 in ((2.99, 4.1), (7.79, 9.36), (9.54, 11.01), (11.19, 12.46)):
+        for sx in (-1, 1):
+            for dz in (-1.75, 0.65):
+                a, b = sorted((sx * cx, sx * (cx + 0.02)))
+                m.box((a, y0, dz - 0.02), (b, y1, dz + 0.02), STEEL)
+    # Inspection doors on every side, low where the bed is and high up the furnace.
     for sx, way in ((1, EAST), (-1, WEST)):
         for dz in (-2.0, 1.9):
-            hatch(m, (sx * cx, 0.98, dz), way, 0.62, 0.72)
-        hatch(m, (sx * cx, 2.55, 0.1), way, 0.46, 0.46, WORN)
-        hatch(m, (sx * cx, 5.75, -1.4), way, 0.6, 0.6)
+            hatch(m, (sx * cx, 2.32, dz), way, 0.46, 0.46, backed=False)
+        hatch(m, (sx * cx, 8.55, -1.1), way, 0.6, 0.6, backed=False, plain=True)
+        hatch(m, (sx * cx, 11.8, 1.2), way, 0.6, 0.6, backed=False, plain=True)
     for sz, way in ((1, SOUTH), (-1, NORTH)):
-        hatch(m, (-1.7, 0.98, sz * cz), way, 0.62, 0.72)
-        hatch(m, (1.5, 2.55, sz * cz), way, 0.46, 0.46)
-        hatch(m, (0.3, 4.15, sz * cz), way, 0.46, 0.46)
-        # A lighting-up burner: a round plate, its cone and its valve.
-        at = (0.55, 1.02, sz * cz)
-        flange(m, at, way, 0.4, STEEL, bolts=12, sides=18)
-        m.tube([(0.55, 1.02, sz * (cz + 0.03)), (0.55, 1.02, sz * (cz + 0.1))], [0.27, 0.17], WORN, sides=16)
-        m.tube([(0.55, 1.02, sz * (cz + 0.1)), (0.55, 1.02, sz * (cz + 0.13))], 0.06, DARK, sides=8)
-    # Pipes up the faces, held off by clips.
+        hatch(m, (-1.7, 2.32, sz * cz), way, 0.46, 0.46, backed=False)
+        hatch(m, (1.5, 4.15, sz * cz), way, 0.46, 0.46, backed=False)
+        hatch(m, (-0.4, 8.55, sz * cz), way, 0.6, 0.6, backed=False, plain=True)
+        hatch(m, (0.9, 11.8, sz * cz), way, 0.46, 0.46, backed=False, plain=True)
+    for sx, way in ((1, EAST), (-1, WEST)):
+        for y in OVERFIRE:
+            for i in range(5):
+                port(m, (sx * cx, y, -2.4 + i * 1.2), way)
+    # A lighting-up burner over the aisle, tipped down at the bed: a round plate, its cone and its tail.
+    at = (0.55, BURNERS, cz)
+    flange(m, at, SOUTH, 0.4, STEEL, bolts=12, sides=18)
+    m.tube([(0.55, BURNERS, cz + 0.02), (0.55, BURNERS + 0.025, cz + 0.09)], [0.25, 0.16], WORN, sides=16)
+    m.tube([(0.55, BURNERS + 0.04, cz + 0.06), (0.55, BURNERS + 0.11, cz + 0.095)], 0.055, DARK, sides=8)
+    # Pipes up the faces, held off by clips, from the windbox to the top.
     for sx in (1, -1):
-        for dz, r, paint in ((-0.72, 0.055, LAGGING), (-0.54, 0.035, PIPE), (3.02, 0.055, LAGGING)):
-            m.tube([(sx * (cx + r + 0.012), 0.25, dz), (sx * (cx + r + 0.012), h, dz)], r, paint, sides=8, caps=False)
+        for dz, r, paint in ((-0.66, 0.055, LAGGING), (-0.52, 0.035, PIPE), (3.02, 0.055, LAGGING)):
+            m.tube([(sx * (cx + r + 0.012), high, dz), (sx * (cx + r + 0.012), h, dz)], r, paint, sides=8, caps=False)
     for sz in (1, -1):
-        for dx, r, paint in ((-2.55, 0.055, LAGGING), (-0.75, 0.04, PIPE)):
-            m.tube([(dx, 0.25, sz * (cz + r + 0.012)), (dx, h, sz * (cz + r + 0.012))], r, paint, sides=8, caps=False)
-    # A junction box and its conduit, by the lower door.
+        for dx, r, paint in ((-2.55, 0.055, LAGGING), (-0.85, 0.04, PIPE), (2.35, 0.055, LAGGING)):
+            m.tube([(dx, high, sz * (cz + r + 0.012)), (dx, h, sz * (cz + r + 0.012))], r, paint, sides=8, caps=False)
+    # A header round the top, where the water walls end.
+    for sx in (1, -1):
+        m.tube([(sx * (cx + 0.07), 12.15, -cz + 0.3), (sx * (cx + 0.07), 12.15, cz - 0.3)], 0.065, LAGGING, sides=10)
+    for sz in (1, -1):
+        m.tube([(-cx + 0.3, 12.15, sz * (cz + 0.07)), (cx - 0.3, 12.15, sz * (cz + 0.07))], 0.065, LAGGING, sides=10)
+    # A junction box and its conduit, by the low door.
     for sx in (1, -1):
         lo = sorted((sx * cx, sx * (cx + 0.11)))
-        m.box((lo[0], 1.98, -1.35), (lo[1], 2.36, -1.03), MOTOR, bevel=0.012)
-        m.tube([(sx * (cx + 0.04), 2.36, -1.19), (sx * (cx + 0.04), 3.26, -1.19)], 0.016, WORN, sides=6, caps=False)
+        m.box((lo[0], 2.0, -1.35), (lo[1], 2.36, -1.03), MOTOR, bevel=0.012)
+        m.tube([(sx * (cx + 0.04), 2.36, -1.19), (sx * (cx + 0.04), 4.2, -1.19)], 0.016, WORN, sides=6, caps=False)
     return m
 
 
-def bridge(name, w, h, d, bottom=0):
+def bridge(name, w, h, d, bottom):
     """The boiler's middle, carried between its two halves over the aisle."""
     m = Model(name)
     x, z = w / 2, d / 2
     inset = 0.15
     cx = x - inset
-    m.box((-cx, 0.22, -z), (cx, h, z), CASING, 'plate', step=0.7, skip='top bottom north south')
+    m.box((-cx, 0.22, -z), (cx, h, z), CASING, 'plate', step=0.9, skip='top bottom north south')
     # Seen from below: plate between beams, with a drain line slung under it.
     m.quad((-cx, 0.22, -z), (2 * cx, 0, 0), (0, 0, d), (0.36, 0.38, 0.36), 'plate', step=0.7)
     for i in range(6):
         dz = -z + 0.5 + i * (d - 1) / 5
         m.beam((-x + 0.02, 0.22, dz), (x - 0.02, 0.22, dz), (0, -1, 0), 0.16, 0.2, STEEL)
     for sx, out in ((1, EAST), (-1, WEST)):
-        for y in (0.35, 1.95):
+        for y in (0.35, *(b - bottom for b in BUCKSTAYS if b > bottom)):
             m.beam((sx * cx, y, -z), (sx * cx, y, z), out, 0.17, inset - 0.01, STEEL)
-        hatch(m, (sx * cx, 1.15, 0), out, 0.6, 0.6)
-        for dz in (-2.6, 2.6):
-            hatch(m, (sx * cx, 1.15, dz), out, 0.4, 0.4)
+        for y, dz in ((1.6, -2.6), (1.6, 2.6), (3.95, 0), (7.2, -1.8)):
+            hatch(m, (sx * cx, y, dz), out, 0.5, 0.5, backed=False, plain=y + bottom > 8)
+        m.tube([(sx * (cx + 0.07), 12.15 - bottom, -z), (sx * (cx + 0.07), 12.15 - bottom, z)], 0.065, LAGGING, sides=10, caps=False)
+        for dz, r, paint in ((-1.2, 0.055, LAGGING), (1.35, 0.04, PIPE)):
+            m.tube([(sx * (cx + r + 0.012), 0.25, dz), (sx * (cx + r + 0.012), h, dz)], r, paint, sides=8, caps=False)
     for dx, r in ((-1.6, 0.05), (1.9, 0.07)):
         m.tube([(dx, 0.08, -z), (dx, 0.08, z)], r, LAGGING, sides=8, caps=False)
     return m

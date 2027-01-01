@@ -78,8 +78,8 @@ export interface MapData {
    * in the order x, height, z, leaving out the way it runs. The valves are dampers.
    */
   ducts?: { size: number[]; carries: string; points: number[][]; valves?: ValveData[] }[];
-  /** Where light comes from. x and z are cells, y metres up. */
-  lamps?: { x: number; z: number; y: number }[];
+  /** Where light comes from. x and z are cells, y metres up. One with no wall or roof over it is on a post standing at the height `post`. */
+  lamps?: { x: number; z: number; y: number; post?: number }[];
   /**
    * Lamps that the batteries light when the station goes dark. x and z are on the
    * wall behind one, or in the ceiling over one that faces down. One with no wall
@@ -378,7 +378,7 @@ export function buildLayout(map: MapData) {
     post: s.post,
   }));
 
-  const LAMPS = (map.lamps ?? []).map((l) => ({ x: l.x * CELL, y: l.y, z: l.z * CELL }));
+  const LAMPS = (map.lamps ?? []).map((l) => ({ x: l.x * CELL, y: l.y, z: l.z * CELL, post: l.post }));
 
   const EMERGENCY_LAMPS = (map.emergencyLamps ?? []).map((l) => ({
     x: l.x * CELL,

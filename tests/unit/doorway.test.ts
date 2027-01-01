@@ -14,12 +14,14 @@ interface Spot {
   z: number;
 }
 
-const { DECKS, DECK_THICKNESS, DOORS, FLOORS, SOLIDS, WALL_HEIGHT } = STATION;
+const { DECKS, DECK_THICKNESS, DOORS, FLOORS, ROOFS, SOLIDS, WALL_HEIGHT } = STATION;
 /** How high a player's eyes can be at a spot: standing on the ground or on a deck over it. */
 const eyes = (x: number, z: number) => FLOORS.filter((f) => !('ramp' in f) && x > f.minX && x < f.maxX && z > f.minZ && z < f.maxZ).map((f) => (f.top ?? 0) + 1.7);
 const walls = [
   ...SOLIDS.filter((s) => s.kind === 'wall').map((w) => [w.minX, w.maxX, w.bottom ?? 0, w.top ?? WALL_HEIGHT, w.minZ, w.maxZ] as const),
   ...DECKS.map((d) => [d.minX, d.maxX, (d.top ?? 0) - DECK_THICKNESS, d.top ?? 0, d.minZ, d.maxZ] as const),
+  // From up on the boiler an eye is over the walls, and the roofs are in the way.
+  ...ROOFS.map((r) => [r.minX, r.maxX, WALL_HEIGHT, WALL_HEIGHT + DECK_THICKNESS, r.minZ, r.maxZ] as const),
 ];
 const leaves = DOORS.map((d) => [d.minX, d.maxX, d.bottom, d.top, d.minZ, d.maxZ] as const);
 
@@ -54,7 +56,9 @@ test('nothing in a room that can be seen from outside it is left out', () => {
   const settings = [DOORS.map(() => true), ...DOORS.map((_, one) => DOORS.map((__, i) => i === one))].map((open) => open.map((o) => ({ open: o, amount: o ? 1 : 0 })));
   let checked = 0;
   for (const doors of settings) {
-    for (const [name, room] of rooms) {
+    for (const [name, whole] of rooms) {
+      // What stands over the walls is drawn apart from the room, from wherever it could be seen.
+      const room = { ...whole, top: Math.min(whole.top, WALL_HEIGHT) };
       const holes = openings(name, doors);
       for (let n = 0; n < 1500; n++) {
         // Half the eyes are close to a hole, where the most can be seen through it.
@@ -65,7 +69,7 @@ test('nothing in a room that can be seen from outside it is left out', () => {
         if (y === undefined) continue;
         const eye = { x, y, z };
         // An eye in the room, or in the wall around it, is shown the whole of it.
-        if (within(room, eye.x, eye.y, eye.z, IN_WALL) || hidden(eye, { x: eye.x + 1e-3, y: eye.y, z: eye.z }, doors)) continue;
+        if (within(whole, eye.x, eye.y, eye.z, IN_WALL) || hidden(eye, { x: eye.x + 1e-3, y: eye.y, z: eye.z }, doors)) continue;
         const seen = seenThrough(eye, name, holes);
         for (let m = 0; m < 30; m++) {
           const at = near && m % 2 === 0

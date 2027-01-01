@@ -21,7 +21,7 @@ import { buildHall, loadKit } from './hall.ts';
 import { createLamps } from './lamps.ts';
 import { STATION } from './layout.ts';
 import type { Burning } from './light.ts';
-import { CONTROL_ROOM, HALLS, doorRoom, within } from './rooms.ts';
+import { BUILDING, CONTROL_ROOM, HALLS, doorRoom, outdoors, within } from './rooms.ts';
 import { type Loose, type Place, WINDOWS, couldShow, deckHides, inSight } from './sight.ts';
 import { createSigns } from './show-signs.ts';
 import { createSteam } from './steam.ts';
@@ -102,7 +102,7 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
   const asked = query.get('weapon');
   const weapon = asked === null ? undefined : await (await import('./weapon.ts')).buildWeapon(lamps, around, asked);
   if (weapon) scene.add(...weapon.meshes, weapon.light);
-  const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside]), yards.group, yards.tall];
+  const parts = [control.group, ...Object.values(halls).flatMap((hall) => [hall.group, hall.outside, hall.overWalls]), yards.group, yards.tall];
   scene.add(lamps.group, ...parts, dead.group);
   const steam = createSteam(lamps);
   scene.add(steam.group, signs.group);
@@ -182,11 +182,21 @@ export async function createStationScene(scene: Scene, occluders: readonly Rect[
         for (const part of parts) part.show(test);
       }
       yards.group.visible = seen.has('open');
-      // The boiler house has no roof.
-      yards.tall.visible = seen.has('open') || seen.has('boiler');
+      // The boiler house has no roof, so what stands over its walls shows from the yards, and theirs from in it.
+      const open = seen.has('open') || seen.has('boiler');
+      yards.tall.visible = open;
+      // Not from the gate yard: from anywhere in it the line over its wall passes high over the highest pipe.
+      for (const hall of Object.values(halls)) hall.overWalls.visible = open && eye.x <= BUILDING.maxX;
       for (const { part, box } of still) part.visible = view.intersectsBox(box);
+      // On top of a casing its own sides are out of sight: the deck up there reaches its edges.
+      for (const { casing } of Object.values(halls)) {
+        const on = casing.under.some((r) => eye.y > (r.top ?? 0) && eye.x >= r.minX && eye.x <= r.maxX && eye.z >= r.minZ && eye.z <= r.maxZ);
+        if (on) for (const mesh of casing.meshes) mesh.visible = false;
+      }
       const hidden = screened(eye);
       if (hidden) for (const mesh of yards.flank[hidden]) mesh.visible = false;
+      // Up on the boiler, over the walls of the building.
+      if (eye.y > STATION.WALL_HEIGHT && !outdoors(eye.x, eye.z)) for (const mesh of yards.hidden) mesh.visible = false;
     },
     burn: (burning) => lamps.burn(burning),
   };
