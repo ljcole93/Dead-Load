@@ -55,6 +55,13 @@
    "hingeLow": ["hinge", 0.905, 0.11, 0.026, 0.07],
    "hingeHigh": ["hinge", 0.905, 0.66, 0.026, 0.07]
   } },
+  "switchgear breaker half": { "w": 0.74, "h": 0.685, "items": {
+   "name": ["name", 0.37, 0.605, 0.56, 0.09],
+   "handle": ["handle", 0.45, 0.29, 0.46, 0.46],
+   "sign": ["sign", 0.11, 0.29, 0.14, 0.169],
+   "hingeLow": ["hinge", 0.745, 0.1, 0.026, 0.07],
+   "hingeHigh": ["hinge", 0.745, 0.585, 0.026, 0.07]
+  } },
   "switchgear bottom": { "w": 0.9, "h": 0.46, "items": {
    "vent": ["vent", 0.45, 0.23, 0.56, 0.3]
   } },
@@ -76,6 +83,11 @@
    "lamps": ["lamps", 0.1945, 0.38, 0.2, 0.046],
    "switch": ["switch", 0.076, 0.25, 0.052, 0.12],
    "vent": ["vent", 0.23, 0.09, 0.24, 0.1]
+  } },
+  "motor cabinet breaker 4": { "w": 0.389, "h": 0.5717, "items": {
+   "name": ["name", 0.1945, 0.4867, 0.32, 0.11],
+   "lamps": ["lamps", 0.1945, 0.38, 0.2, 0.046],
+   "handle": ["handle", 0.1945, 0.185, 0.3, 0.3]
   } },
   "motor cabinet unit 6": { "w": 0.389, "h": 0.86, "items": {
    "name": ["name", 0.1945, 0.775, 0.32, 0.11],

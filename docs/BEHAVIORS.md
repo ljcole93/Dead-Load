@@ -118,7 +118,7 @@ it watches, so some come after milestone 3.
 | --- | --- | --- | --- | --- |
 | 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily. Its outlet gauge drops right down | Start the standby pump from the board, or at its drive. Reset the tripped one, at the drive by it or at its breaker, start it at its drive, then turn the switch back to REMOTE | Boiler trips on low level |
 | 15 | Feedwater valve sticks | Valve demand moves but flow doesn't. With little water getting away, the running pump's outlet gauge stands high | Free it or work it by hand at the valve | Level drifts to a trip |
-| 16 | Fuel chute plugs | Pressure sags, one feeder turns with no fuel | Stop that feeder at the board, clear the chute at the boiler | Pressure and output keep falling |
+| 16 | Fuel chute plugs | Pressure sags, one feeder turns with no fuel | Stop that feeder at its drive or the board, clear the chute at the boiler | Pressure and output keep falling |
 | 17 | Fan trips | The draft noise stops and the boiler trips | Reset the fan, at the drive by it or at its breaker, start it at its drive, turn the switch back to REMOTE, purge, relight | No power until it's fixed |
 | 18 | Drum level gauge drifts | One gauge disagrees with the others. Automatic control follows the bad one and drives real level the opposite way | Switch to a good gauge, or read the sight glass at the drum | Trip with the board showing nothing wrong |
 | 19 | Wet fuel | Pressure and furnace temperature fall while fuel feed climbs | Lower load, switch to dry stock in the yard | Slow loss of the fire |
@@ -130,6 +130,9 @@ it watches, so some come after milestone 3.
 | 25 | Steam line leak | Loud roar, a room fills with steam | Close the isolation valve upstream of it | Injury, falling pressure |
 | 26 | Electrical fire | Smoke, a feeder trips, lights out in one area | Cut power to the panel first, then extinguish | Fire spreads to the next panel |
 | 27 | Lube oil pressure low | Turbine alarm, rising vibration | Start the emergency oil pump in the turbine hall | Turbine trips, then damage |
+| 63 | Secondary air fan trips | A big fire smokes and loses heat. Nothing else trips | Reset it, at the drive by it or at its breaker, start it at its drive, turn the switch back to REMOTE | Heat goes up the stack |
+| 64 | FGR fan trips | Oxygen and bed temperature climb. Nothing else trips | Reset it, at the drive by it or at its breaker, start it at its drive, turn the switch back to REMOTE | A bed that hot wears the boiler faster |
+| 65 | Fuel feeder trips | That feeder stops, less fuel reaches the fire and pressure sags | Reset it, at the drive by it or at its breaker in the motor control center, start it at its drive, turn the switch back to REMOTE | Pressure and output keep falling |
 | 43 | Fuel gauge falsely reads full | The gauge sits full and never moves, but the feeders under it run empty and pressure sags | Look in the bin, then clear it or feed from the other side | That side of the furnace goes cold |
 | 44 | Ash system jams | The ash conveyor goes quiet. Nothing else changes at first, then air struggles through the furnace | Clear the jam under the boiler, on the ground floor | The furnace slowly chokes and must shut down |
 | 45 | Boiler tubes foul | Fuel use creeps up for the same output, and the stack runs hotter | Blow the tubes clean from the boiler house, which is loud | Fuel stock runs out early |

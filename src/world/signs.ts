@@ -75,23 +75,34 @@ export interface DriveReadout {
   rpm: number;
   hz: number;
   amps: number;
+  /** The current as the screen writes it: a small one to a tenth. */
+  ampsText: string;
   torque: number;
   busVolts: number;
 }
+
+/** Below this many amps a keypad shows tenths. */
+const SMALL_AMPS = 20;
 
 /** What the keypad reads for the speed the plant has. Nothing at all on a dead one. */
 export function driveReadout(now: Readings, motor: Motor): DriveReadout | undefined {
   if (!driveLive(now, motor)) return undefined;
   const speed = now.motorSpeed[motor];
-  const { topRpm, topHz, idleAmps, fullAmps, busVolts } = data.drive;
-  const torque = speed * speed;
+  const { topRpm, topHz, busVolts } = data.drive;
+  const { idleAmps, fullAmps, steadyTorque }: { idleAmps: number; fullAmps: number; steadyTorque?: number[] } = data.drive.motors[motor];
+  const [low, high] = steadyTorque ?? [];
+  const torque = speed === 0 ? 0 : low === undefined ? speed * speed : low + (high! - low) * speed;
+  const drawn = speed > 0 ? idleAmps + (fullAmps - idleAmps) * torque : 0;
+  const tenths = drawn > 0 && drawn < SMALL_AMPS;
+  const amps = tenths ? Math.round(drawn * 10) / 10 : Math.round(drawn);
   return {
     state: now.overloadTripped[motor] ? 'fault' : speed > 0 ? 'run' : 'ready',
     from: now.inLocal[motor] ? 'LOCAL' : 'REMOTE',
     percent: Math.round(speed * 100),
     rpm: Math.round(speed * topRpm),
     hz: speed * topHz,
-    amps: speed > 0 ? Math.round(idleAmps + (fullAmps - idleAmps) * torque) : 0,
+    amps,
+    ampsText: tenths ? amps.toFixed(1) : String(amps),
     torque: Math.round(torque * 100),
     busVolts,
   };

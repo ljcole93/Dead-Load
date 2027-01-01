@@ -9,8 +9,8 @@ import { nextRandom } from './rng.ts';
 const CASUALTIES: readonly (readonly Equipment[])[] = [
   ['feedPumpA', 'feedPumpB'],
   ['feedwaterValve'],
-  ['chuteA', 'chuteB'],
-  ['primaryAirFan', 'idFan'],
+  ['chuteA', 'chuteB', 'feederA', 'feederB'],
+  ['primaryAirFan', 'idFan', 'secondaryAirFan', 'fgrFan'],
 ];
 
 export const EQUIPMENT: readonly Equipment[] = CASUALTIES.flat();
@@ -68,8 +68,8 @@ export function breakDown(p: Plant, equipment: Equipment): Plant {
  */
 export function whyNotFix(p: Plant, equipment: Equipment): string | undefined {
   if (!p.broken[equipment]) return 'Nothing is wrong with it.';
-  if (equipment === 'chuteA' && p.running.feederA) return 'Stop feeder A first, at the board.';
-  if (equipment === 'chuteB' && p.running.feederB) return 'Stop feeder B first, at the board.';
+  if (equipment === 'chuteA' && p.running.feederA) return 'Stop feeder A first, at its drive or the board.';
+  if (equipment === 'chuteB' && p.running.feederB) return 'Stop feeder B first, at its drive or the board.';
   return undefined;
 }
 

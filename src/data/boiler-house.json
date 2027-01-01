@@ -9,7 +9,7 @@
       "top": 3,
       "lamps": [
         { "x": 14.8, "y": 3.2, "z": 12, "aim": [8, 0.8, 13.5] },
-        { "x": 14.8, "y": 3.2, "z": 26, "aim": [8.5, 0.4, 23.5] },
+        { "x": 14.8, "y": 3.2, "z": 28, "aim": [10.5, 0.4, 26.5] },
         { "x": 0.2, "y": 3.2, "z": 8, "aim": [2.6, 0.4, 7] }
       ]
     },
@@ -26,7 +26,7 @@
   ],
   "boxCasters": { "Boiler": 0.15, "Oil": 0.1 },
   "casings": ["Boiler", "Burner", "Oil"],
-  "conduits": { "ID fan controller": 4.4, "Primary air fan controller": 4.4 },
+  "conduits": { "ID fan controller": 4.4, "Primary air fan controller": 4.4, "Secondary air fan controller": 4.4, "FGR fan controller": 4.4, "Fuel feeder A controller": 7.26, "Fuel feeder B controller": 6.85 },
   "drains": [
     { "x": 8.7, "z": 2.8, "along": "x", "length": 1 },
     { "x": 8.66, "z": 9.95, "along": "z", "length": 0.8 },

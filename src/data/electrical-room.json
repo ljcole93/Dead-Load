@@ -58,7 +58,7 @@
       ["Spare", 4.7], ["DC GROUND", 5.5], ["+", 1], ["−", 1],
       ["AC ON", 3.1, "no rivets"], ["FLOAT", 3.1, "no rivets"], ["EQUALIZE", 3.1, "no rivets"], ["ALARM", 3.1, "no rivets"],
       ["Battery|disconnect", 1.6],
-      "Room fan", ["Oil|pump", 2.9]
+      "Room fan", ["Oil|pump", 2.9], ["Secondary|air fan F-3", 6.2], ["FGR fan|F-4", 6.2]
     ]
   },
   "wallSigns": [

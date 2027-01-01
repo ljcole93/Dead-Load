@@ -27,16 +27,16 @@ BUCKSTAYS = (1.85, 2.9, 5.5, 7.7, 9.45, 11.1, 12.55)
 
 def port(m, at, way):
     """
-    An overfire air port, shut: a short nozzle with a cover and the lever of its
-    damper. There are many, so each has only the faces that can be seen.
+    An overfire air port, open: a short nozzle with the dark inside it and the
+    lever of its damper turned up. There are many, so each has only the faces that can be seen.
     """
     along = (way[2], 0, -way[0])
     step = lambda out, aside=0, up=0: [p + w * out + u * aside + (up if i == 1 else 0) for i, (p, w, u) in enumerate(zip(at, way, along))]
     for start, end, radius, paint in ((0, 0.04, 0.2, STEEL), (0.04, 0.11, 0.13, WORN)):
         m.tube([step(start), step(end)], radius, paint, sides=8, caps=False)
         turns = [2 * math.pi * i / 8 for i in range(8)]
-        m.face([step(end, math.cos(a) * radius, math.sin(a) * radius) for a in turns], paint)
-    m.tube([step(0.11), step(0.11, 0.2, 0.2)], 0.012, GRIP, sides=3, caps=False)
+        m.face([step(end, math.cos(a) * radius, math.sin(a) * radius) for a in turns], SOOT if paint == WORN else paint)
+    m.tube([step(0.11), step(0.11, 0, 0.26)], 0.012, GRIP, sides=3, caps=False)
 
 
 def boiler(name, w, h, d, bottom=0):
@@ -339,7 +339,7 @@ def fan(name, w, h, d, bottom=0):
     back, front = -0.1, 0.62
     # The shell grows as it goes round, then leaves as a straight duct.
     shell = []
-    turns = 22
+    turns = 12
     for i in range(turns + 1):
         a = math.radians(-90 + 270 * i / turns)
         r = (0.55 + 0.29 * i / turns) * size
@@ -372,9 +372,9 @@ def fan(name, w, h, d, bottom=0):
             m.face(flat if side > 0 else flat[::-1], STEEL)
     m.box((left - 0.05, top - 0.07, back - 0.05), (left + 0.62 * size + 0.05, top, front + 0.05), STEEL)
     # Inlet, bolted to the front.
-    flange(m, (cx, cy, front + 0.004), SOUTH, 0.43 * size, STEEL, bolts=12, thick=0.03, sides=20)
-    m.tube([(cx, cy, front + 0.03), (cx, cy, front + 0.16), (cx, cy, z - 0.12)], [0.3 * size, 0.33 * size, 0.4 * size], WORN, sides=20, caps=False)
-    m.disc((cx, cy, front + 0.05), SOUTH, 0.31 * size, 0.004, DARK, sides=20)
+    flange(m, (cx, cy, front + 0.004), SOUTH, 0.43 * size, STEEL, bolts=6, thick=0.03, sides=12)
+    m.tube([(cx, cy, front + 0.03), (cx, cy, front + 0.16), (cx, cy, z - 0.12)], [0.3 * size, 0.33 * size, 0.4 * size], WORN, sides=10, caps=False)
+    m.disc((cx, cy, front + 0.05), SOUTH, 0.31 * size, 0.004, DARK, sides=10)
     for i in range(3):
         a = math.pi * i / 3
         u, v = math.cos(a) * 0.35 * size, math.sin(a) * 0.35 * size
@@ -384,10 +384,10 @@ def fan(name, w, h, d, bottom=0):
     m.box((cx - 0.13, cy - 0.12, -0.23), (cx + 0.13, cy + 0.11, -0.11), WORN, bevel=0.03)
     m.tube([(cx, cy, -0.5), (cx, cy, back)], 0.045, WORN, sides=10, caps=False)
     m.box((cx - 0.26, base, -z + 0.08), (cx + 0.26, cy - 0.24 * size, -0.5), STEEL, bevel=0.02)
-    m.tube([(cx, cy, -z + 0.1), (cx, cy, -0.5)], 0.25 * size, MOTOR, sides=20)
-    for i in range(6):
-        dz = -z + 0.14 + i * 0.055
-        m.tube([(cx, cy, dz), (cx, cy, dz + 0.014)], 0.265 * size, MOTOR, sides=20, caps=False)
+    m.tube([(cx, cy, -z + 0.1), (cx, cy, -0.5)], 0.25 * size, MOTOR, sides=10)
+    for i in range(4):
+        dz = -z + 0.14 + i * 0.09
+        m.tube([(cx, cy, dz), (cx, cy, dz + 0.014)], 0.265 * size, MOTOR, sides=10, caps=False)
     m.box((cx + 0.2 * size, cy - 0.08, -0.78), (cx + 0.36 * size, cy + 0.12, -0.56), STEEL, bevel=0.015)
     for dx in (-0.72, 0.8):
         m.box((cx + dx - 0.06, base, 0.1), (cx + dx + 0.06, cy - 0.3 * size, 0.42), STEEL)
@@ -403,7 +403,7 @@ def fan_turning(tall):
         cx, cy = 0.12, 0.16 + 0.86 * size
         r = 0.22 * size
         for z in (-0.45, -0.34):
-            m.tube([(cx, cy, z), (cx, cy, z + 0.07)], r, STEEL, sides=14)
+            m.tube([(cx, cy, z), (cx, cy, z + 0.07)], r, STEEL, sides=10)
         # A pale key on one side of the rim and a dark one opposite, for the eye to follow.
         m.box((cx - 0.045, cy + r - 0.01, -0.46), (cx + 0.045, cy + r + 0.035, -0.26), GRIP)
         m.box((cx - 0.025, cy - r - 0.018, -0.45), (cx + 0.025, cy - r + 0.01, -0.27), DARK)
@@ -705,6 +705,8 @@ MAKERS = {
     'Fuel feeder B': feeder,
     'ID fan': fan,
     'Primary air fan': fan,
+    'Secondary air fan': fan,
+    'FGR fan': fan,
     'Ash hopper': ash_hopper,
     'Dust collector': dust_collector,
     'Blowdown tank': blowdown_tank,

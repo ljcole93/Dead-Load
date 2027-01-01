@@ -19,7 +19,7 @@ Every image, sound and font gets a row before it merges.
 | The town's lights on the horizon (drawn by the game, no file) | This project, `src/world/town.ts` and `src/data/signs.json` | Original. An invented town, and no real skyline |
 | Fan hum, pump whine, safety valve roar, alarm tone, and the burner oil pump, burners' roar, lighting thump and stop (made by the game, no file) | This project, `src/world/sound.ts` and `src/data/sounds.json` | Original. Nothing recorded or copied |
 | The flame in the burners' sight ports and its light on the casing (drawn by the game, no file) | This project, `src/world/flame.ts` and `src/data/signs.json` | Original |
-| `src/assets/models/boiler-house.glb` (25 models) | This project, `art/boiler_house.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |
+| `src/assets/models/boiler-house.glb` (27 models) | This project, `art/boiler_house.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |
 | `src/assets/models/fittings.glb` (10 valves and other fittings) | This project, `art/fittings.py` | Original. Made in Blender from the script |
 | `src/assets/models/electrical-room.glb` (21 models) | This project, `art/electrical_room.py` | Original. Made in Blender from the script |
 | `src/assets/models/pump-room.glb` (8 models) | This project, `art/pump_room.py` and the motor controller in `art/parts.py` | Original. Made in Blender from the script |

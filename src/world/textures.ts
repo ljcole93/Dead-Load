@@ -398,7 +398,7 @@ function screen(pen: Pen, wide: number, tall: number, shown: DriveReadout | unde
   fill(pen, LCD_INK, 3 * u, 50 * u, 94 * u, 0.5 * u);
   fill(pen, LCD_INK, 50 * u, 37 * u, 0.5 * u, 26 * u);
   label(pen, `${shown.hz.toFixed(1)} Hz`, 25 * u, 47 * u, 9.4 * u, ink);
-  label(pen, `${shown.amps} A`, 75 * u, 47 * u, 9.4 * u, ink);
+  label(pen, `${shown.ampsText} A`, 75 * u, 47 * u, 9.4 * u, ink);
   label(pen, `Torque ${shown.torque}%`, 25 * u, 60 * u, 6.9 * u, { ...ink, bold: false });
   label(pen, `Bus ${shown.busVolts} V`, 75 * u, 60 * u, 6.9 * u, { ...ink, bold: false });
 }

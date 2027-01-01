@@ -3,22 +3,9 @@ import { type BufferAttribute, type Mesh, MeshBasicMaterial, Texture, Vector3 } 
 import { expect, test, vi } from 'vitest';
 import door from '../../src/data/drive-door.json' with { type: 'json' };
 import plant from '../../src/data/plant.json' with { type: 'json' };
+import signs from '../../src/data/signs.json' with { type: 'json' };
 import { breakDown, tripBreaker } from '../../src/sim/casualties.ts';
-import {
-  coldPlant,
-  type Motor,
-  type Plant,
-  readPlant,
-  runningPlant,
-  setAir,
-  setFeedwater,
-  startMachine,
-  stepPlant,
-  stopAtDrive,
-  stopMachine,
-  switchToRemote,
-  turnFeedwaterValve,
-} from '../../src/sim/plant.ts';
+import { coldPlant, type Motor, type Plant, readPlant, runningPlant, setAir, setFeedwater, startMachine, stepPlant, stopAtDrive, stopMachine, switchToRemote, turnFeedwaterValve, setFgr, setFuel, setSecondaryAir } from '../../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../../src/sim/world.ts';
 import { createControllers } from '../../src/world/controllers.ts';
 import { createDischargeGauges } from '../../src/world/discharge.ts';
@@ -41,9 +28,10 @@ vi.mock('../../src/world/textures.ts', async (original) => ({
   pressureFace: () => new Texture(),
 }));
 
-const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', primaryAirFan: 'Primary air fan', idFan: 'ID fan' };
+const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', primaryAirFan: 'Primary air fan', idFan: 'ID fan', secondaryAirFan: 'Secondary air fan', fgrFan: 'FGR fan', feederA: 'Fuel feeder A', feederB: 'Fuel feeder B' };
 const EACH = Object.keys(MOTORS) as Motor[];
 const PUMPS = ['feedPumpA', 'feedPumpB'] as const;
+const FEEDERS: readonly Motor[] = ['feederA', 'feederB'];
 const running = runningPlant(0.6);
 const allOn = EACH.reduce(startMachine, running);
 const dark = (p: Plant): Plant => stepPlant(stopMachine(p, 'backupGenerator'));
@@ -53,10 +41,11 @@ const after = (p: Plant, seconds: number): Plant => {
   return p;
 };
 
-test('fans turn with the air demand and pumps with the feedwater demand, and no flow is changed', () => {
+test('each motor turns with the demand it follows, and no flow is changed', () => {
+  const set = (to: number) => (p: Plant) => setFuel(setFgr(setSecondaryAir(setAir(p, to), to), to), to);
   for (const motor of EACH) {
-    const up = readPlant(setAir(setFeedwater(allOn, 1.2), 0.9)).motorSpeed[motor];
-    expect(up, motor).toBeGreaterThan(readPlant(setAir(setFeedwater(allOn, 0.3), 0.2)).motorSpeed[motor]);
+    const up = readPlant(set(0.9)(setFeedwater(allOn, 1.2))).motorSpeed[motor];
+    expect(up, motor).toBeGreaterThan(readPlant(set(0.2)(setFeedwater(allOn, 0.3))).motorSpeed[motor]);
   }
   expect(readPlant(setFeedwater(allOn, 1.2)).motorSpeed.primaryAirFan).toBe(readPlant(allOn).motorSpeed.primaryAirFan);
   expect(readPlant(setAir(allOn, 1)).motorSpeed.feedPumpA).toBe(readPlant(allOn).motorSpeed.feedPumpA);
@@ -106,9 +95,9 @@ test('the keypad reads the speed, what goes with it, a fault after an overload, 
     const now = readPlant(allOn);
     const speed = now.motorSpeed[motor];
     const shown = driveReadout(now, motor)!;
-    expect(shown, motor).toMatchObject({ state: 'run', percent: Math.round(speed * 100), rpm: Math.round(speed * 1800), torque: Math.round(speed * speed * 100), busVolts: 655 });
+    expect(shown, motor).toMatchObject({ state: 'run', percent: Math.round(speed * 100), rpm: Math.round(speed * 1800), torque: Math.round((FEEDERS.includes(motor) ? 0.6 + 0.1 * speed : speed * speed) * 100), busVolts: 655 });
     expect(shown.hz, motor).toBeCloseTo(speed * 60);
-    expect(shown.amps, motor).toBeGreaterThan(48);
+    expect(shown.amps, motor).toBeGreaterThan(signs.drive.motors[motor].idleAmps);
     expect(driveReadout(readPlant(stopMachine(allOn, motor)), motor), motor).toMatchObject({ state: 'ready', percent: 0, rpm: 0, hz: 0, amps: 0, torque: 0, busVolts: 655 });
     const overload = readPlant(breakDown(allOn, motor));
     expect([driveReadout(overload, motor)?.state, overloadLit(overload, motor)], motor).toEqual(['fault', true]);
@@ -127,12 +116,37 @@ test('the numbers are the ones the drawing shows at 64% speed', () => {
   expect(driveReadout(now, 'feedPumpA')).toMatchObject({ percent: 64, rpm: 1152, amps: 102, torque: 41 });
 });
 
+test('every motor has its own current, a feeder reads far below a pump, and each reading fits its box', () => {
+  expect(Object.keys(signs.drive.motors).sort()).toEqual([...EACH].sort());
+  const at = (motor: Motor, speed: number) => {
+    const now = readPlant(allOn);
+    return driveReadout({ ...now, motorSpeed: { ...now.motorSpeed, [motor]: speed } }, motor)!;
+  };
+  for (const speed of [0, 0.05, 0.5, 1]) {
+    for (const motor of EACH) {
+      const shown = at(motor, speed);
+      // Half the screen is 47 hundredths wide. A character of bold sans is about 0.6 of its size, 9.4 for the current and 6.9 for torque.
+      expect(`${shown.ampsText} A`.length * 0.6 * 9.4, motor).toBeLessThan(47);
+      expect(`Torque ${shown.torque}%`.length * 0.6 * 6.9, motor).toBeLessThan(47);
+    }
+    for (const feeder of FEEDERS) expect(at(feeder, speed).amps, feeder).toBeLessThanOrEqual(at('feedPumpA', speed).amps / 5);
+  }
+  expect(at('feederA', 1).ampsText).toBe('8.2');
+  expect([at('feederA', 0.05).torque, at('feederA', 1).torque]).toEqual([61, 70]);
+  // At the same speed: the ID fan the biggest of the fans, then the primary, secondary and FGR fans.
+  const fans = (['idFan', 'primaryAirFan', 'secondaryAirFan', 'fgrFan'] as const).map((fan) => at(fan, 1).amps);
+  expect(fans).toEqual([...fans].sort((a, b) => b - a));
+  expect(new Set(fans).size).toBe(4);
+});
+
 test('what is seen to turn and the pitch of its sound follow the same speed', () => {
   for (const p of [setAir(setFeedwater(running, 1.4), 0.2), breakDown(running, 'primaryAirFan')]) {
     const now = readPlant(p);
     for (const motor of EACH) {
       expect(speedsNow(now)[motor], motor).toBe(now.motorSpeed[motor]);
-      expect(spinsNow(now).speeds[motor], motor).toBe(now.motorSpeed[motor]);
+      // Only the pumps and the two first fans have a voice of their own.
+      const heard = spinsNow(now).speeds as Partial<Record<Motor, number>>;
+      if (motor in heard) expect(heard[motor], motor).toBe(now.motorSpeed[motor]);
     }
   }
 });

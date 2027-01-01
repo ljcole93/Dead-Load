@@ -6,7 +6,7 @@ import { type Motor, type Plant, readPlant, runningPlant, startMachine, stepPlan
 import { press, SWITCHES } from '../../src/ui/boardActions.ts';
 import { blackOut } from '../../src/ui/testPlant.ts';
 
-const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', primaryAirFan: 'Primary air fan', idFan: 'ID fan' };
+const MOTORS: Partial<Record<Motor, string>> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', primaryAirFan: 'Primary air fan', idFan: 'ID fan' };
 const EACH = Object.keys(MOTORS) as Motor[];
 const KINDS = [
   { trip: breakDown, where: 'controller' },

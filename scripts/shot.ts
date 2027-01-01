@@ -734,7 +734,7 @@ async function worst(say: Say): Promise<void> {
  * is stopped and started at the board, and the chute cleared under it.
  */
 async function casualty(say: Say): Promise<void> {
-  const stage = await open(`${RUNNING}&seed=48&at=24.5,23.5,4,-90,0`, { breakdowns: true, step: 0.1 });
+  const stage = await open(`${RUNNING}&seed=170&at=24.5,23.5,4,-90,0`, { breakdowns: true, step: 0.1 });
   const { page } = stage;
   const { goTo, face } = walkerOn(stage, say);
   const panel = page.locator('#job .words');
@@ -785,7 +785,7 @@ async function casualty(say: Say): Promise<void> {
   await says('Turning, but no fuel is coming down');
   await stage.picture('casualty-sign');
   await tap(stage, 'Clear chute A');
-  await says('Stop feeder A first, at the board.');
+  await says('Stop feeder A first, at its drive or the board.');
   await stage.picture('casualty-refused');
   await atBoard(2, 'Stopped', 'casualty-stopped');
   await toFeeder();

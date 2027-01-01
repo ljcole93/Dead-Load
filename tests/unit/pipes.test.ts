@@ -134,8 +134,10 @@ test('each feed pump sends some water back past an automatic valve and a limiter
 
 test('air goes from its fan to the boiler, and smoke by way of the dust collector up the stack', () => {
   const ends = DUCTS.map((d) => [d.points[0]!, d.points.at(-1)!].map((at) => EQUIPMENT.find((e) => nearTo(e, at, 0.1))?.name));
-  expect(ends).toEqual([['Primary air fan', 'Boiler'], ['Boiler', 'Dust collector'], ['Dust collector', 'ID fan'], ['ID fan', 'Stack']]);
-  expect(DUCTS.map((d) => d.valves.map((v) => v.kind))).toEqual([['damper'], ['damper'], [], []]);
+  expect(ends).toEqual([['Primary air fan', 'Boiler'], ['Boiler', 'Dust collector'], ['Dust collector', 'ID fan'], ['ID fan', 'Stack'],
+    // The secondary air and its riser, the gas taken back and what blows it on into the primary air, and the bed drain.
+    ['Secondary air fan', 'Boiler'], [undefined, 'Boiler'], [undefined, 'FGR fan'], ['FGR fan', undefined], ['Boiler', 'Ash hopper']]);
+  expect(DUCTS.map((d) => d.valves.map((v) => v.kind))).toEqual([['damper'], ['damper'], [], [], [], [], [], [], []]);
 });
 
 /** Every kind of fitting on the pipes that a pipe from one machine reaches, before any other machine. */

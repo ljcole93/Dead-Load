@@ -79,7 +79,7 @@ test('a plugged chute: stop the feeder, clear it and start the feeder again', ()
     expect(labels(at, p)).toEqual([`Clear chute ${letter}`]);
     // It can't be cleared while the feeder turns under it.
     const clearing = JOBS.find((j) => j.id === `fix chute${letter}`)!;
-    expect(startJob(IDLE, p, clearing).reason).toBe(`Stop feeder ${letter} first, at the board.`);
+    expect(startJob(IDLE, p, clearing).reason).toBe(`Stop feeder ${letter} first, at its drive or the board.`);
     // The feeder is stopped and started from the board.
     p = stopMachine(p, feeder);
     expect(lookAt(at, p)).toBe('Stopped. Its chute is plugged');

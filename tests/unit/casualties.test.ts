@@ -49,6 +49,7 @@ function secondsToTrip(plant: Plant): number {
   return Infinity;
 }
 
+
 test('every casualty leaves at least 45 seconds before a trip, except a fan trip, which is instant', () => {
   for (const load of [0.3, 0.6, 1]) {
     for (const levelControl of [false, true]) {
@@ -185,7 +186,7 @@ test('casualties strike between the shortest and the longest wait apart, and soo
 test('the four casualties are equally likely, and strike only what is running', () => {
   const struck = strikes(1, runningPlant(1), 1000).map((s) => s.equipment);
   const shareOf = (...equipment: Equipment[]): number => mean(struck.map((e) => Number(equipment.includes(e))));
-  for (const share of [shareOf('feedPumpA'), shareOf('feedwaterValve'), shareOf('chuteA', 'chuteB'), shareOf('primaryAirFan', 'idFan')]) {
+  for (const share of [shareOf('feedPumpA'), shareOf('feedwaterValve'), shareOf('chuteA', 'chuteB', 'feederA', 'feederB'), shareOf('primaryAirFan', 'idFan', 'secondaryAirFan', 'fgrFan')]) {
     expect(share).toBeGreaterThan(0.2);
     expect(share).toBeLessThan(0.3);
   }
@@ -201,7 +202,7 @@ test('the four casualties are equally likely, and strike only what is running', 
     schedule = next.schedule;
     for (const e of EQUIPMENT) if (stopped(next.plant, e) && !stopped(oneFeeder, e)) left.add(e);
   }
-  expect(left).toEqual(new Set(['feedPumpA', 'chuteA', 'primaryAirFan', 'idFan']));
+  expect(left).toEqual(new Set(['feedPumpA', 'chuteA', 'feederA', 'primaryAirFan', 'idFan', 'secondaryAirFan', 'fgrFan']));
 });
 
 test('the clock stops while the plant is down, but not for a casualty that is ignored', () => {
