@@ -8,15 +8,18 @@ import type { Doing, Where } from '../combat/dead.ts';
 export interface State {
   movement?: string | { movement: string; where: string; strength?: 'far' | 'near' }[];
   holds?: Doing;
+  /** What is done instead where there isn't room to go any way but down. */
+  cramped?: string;
   into: number;
   once?: boolean;
 }
 
 export type States = Record<Doing, State> & { once: string[] };
 
-export function movementOf(doing: Doing, struck: Where, states = data.states as unknown as States, near = false): string {
-  const { movement, holds } = states[doing];
-  if (holds) return movementOf(holds, struck, states, near);
+export function movementOf(doing: Doing, struck: Where, states = data.states as unknown as States, near = false, cramped = false): string {
+  const { movement, holds, cramped: instead } = states[doing];
+  if (holds) return movementOf(holds, struck, states, near, cramped);
+  if (cramped && instead) return instead;
   if (typeof movement === 'string') return movement;
   // One for a shot from close by wins wherever it landed.
   const thrown = near ? movement!.find((m) => m.strength === 'near') : undefined;

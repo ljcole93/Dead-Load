@@ -63,6 +63,8 @@ export interface Shown {
   /** Where the last shot landed. */
   struck: Where;
   near: boolean;
+  /** Whether there is only room to fall where it stands. */
+  cramped?: boolean;
   /** How long it has been doing that, in ticks, which can fall between two. */
   ticks: number;
 }
@@ -483,7 +485,7 @@ export async function buildZombies(lamps: Lamps, surroundings: Texture | undefin
         const off = Math.atan2(Math.sin(shown.yaw - one.yaw), Math.cos(shown.yaw - one.yaw));
         one.yaw = fresh ? shown.yaw : one.yaw + off * Math.min(1, seconds * TURNING);
         if (!pose) {
-          const movement = movementOf(shown.doing, shown.struck, undefined, shown.near);
+          const movement = movementOf(shown.doing, shown.struck, undefined, shown.near, shown.cramped);
           if (shown.doing !== one.doing || movement !== one.movement) change(one, shown.doing, movement, slot);
           pace(one, shown, slot);
           one.mixer.update(seconds);

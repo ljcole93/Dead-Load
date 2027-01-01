@@ -11,6 +11,7 @@ import data from '../data/combat.json' with { type: 'json' };
 import night from '../data/night.json' with { type: 'json' };
 import { nextRandom } from '../sim/rng.ts';
 import { type Rect, floorUnder, inTheWay, slide } from '../world/collision.ts';
+import { type Face, type Faces, across, along, cramped, crowded, faceOf, facesOf, holdOff, keptOff, onLevel, upFaces } from './faces.ts';
 import type { Barrier, Barriers } from './ground.ts';
 import { type Grid, type Spot, RADIUS } from './grid.ts';
 import type { Noise } from './noise.ts';
@@ -50,6 +51,8 @@ export interface Walker {
   struck: Where;
   /** Whether it came from within about 2 m, hard enough to throw it off its feet. */
   near: boolean;
+  /** Whether it is too close to a door or a section to fall any way but where it stands. */
+  cramped: boolean;
   /** Its own speed, as a part of the usual one. */
   pace: number;
   /** Ticks left before it forgets the player. More than 0 and it is after them. */
@@ -104,6 +107,7 @@ export function addWalker(dead: Dead, at: Spot, yaw = 0): Dead {
     health: rules.health,
     struck: 'chest',
     near: false,
+    cramped: false,
     pace: 1 + (roll.value * 2 - 1) * rules.paceSpread,
     seen: 0,
     heard: null,
@@ -146,7 +150,7 @@ export function createSiege(grid: Grid) {
     }
     return found.get(at);
   };
-  return { grid, paths: createPaths(grid), sight: createSight(grid.ground), nearest };
+  return { grid, faces: facesOf(grid.ground), paths: createPaths(grid), sight: createSight(grid.ground), nearest };
 }
 
 export type Siege = ReturnType<typeof createSiege>;
@@ -175,16 +179,39 @@ function listen(w: Walker, noises: readonly (Spot & { loudness: number })[]): { 
   return { heard, sounding };
 }
 
-/** The door or section it would have to break, if it is up against it. */
-function touching(grid: Grid, at: Spot, barriers: Barriers, on: Barrier): boolean {
-  const door = on.kind === 'door';
-  if (!(door ? barriers.doors : barriers.sections)[on.index]) return false;
-  const r = (door ? grid.ground.doors : grid.ground.sections)[on.index]!;
-  if (!inTheWay(r, at.x, at.z, at.y)) return false;
-  const dx = at.x - Math.min(r.maxX, Math.max(r.minX, at.x));
-  const dz = at.z - Math.min(r.maxZ, Math.max(r.minZ, at.z));
-  return Math.hypot(dx, dz) < RADIUS + rules.beatMetres;
+/** How far in from the sides of what it beats on one has to stand, so that its hands land on it. */
+const inFrom = (on: Barrier) => (on.kind === 'door' ? data.face.handsMetres : 0);
+
+/** The door or section it would have to break, if its hands can get at it. */
+function touching(faces: Faces, w: Walker, barriers: Barriers, on: Barrier): boolean {
+  if (!(on.kind === 'door' ? barriers.doors : barriers.sections)[on.index]) return false;
+  const face = faceOf(faces, on);
+  if (!onLevel(face, w)) return false;
+  const a = along(face, w);
+  if (a < face.low + inFrom(on) - 1e-6 || a > face.high - inFrom(on) + 1e-6) return false;
+  return Math.abs(across(face, w) - face.middle) < keptOff(face, w.id) + rules.beatMetres;
 }
+
+/** The place in front of it to pound from, for one that has nearly got there. */
+function stanceAt(grid: Grid, faces: Faces, w: Walker, barriers: Barriers, on: Barrier): { x: number; z: number } | undefined {
+  const face = faceOf(faces, on);
+  if (!onLevel(face, w)) return undefined;
+  const a = along(face, w);
+  const from = across(face, w) - face.middle;
+  const off = keptOff(face, w.id);
+  if (Math.abs(from) > off + 1 || a < face.low - 1 || a > face.high + 1) return undefined;
+  const to = Math.min(face.high - inFrom(on), Math.max(face.low + inFrom(on), a));
+  const out = face.middle + (Math.sign(from) || 1) * off;
+  const at = face.axis === 'x' ? { x: out, y: w.y, z: to } : { x: to, y: w.y, z: out };
+  const number = on.kind === 'door' ? on.index : grid.ground.doors.length + on.index;
+  return grid.straight(w, at, barriers, number) ? at : undefined;
+}
+
+/** Which way is square on to a face from where it stands. */
+const facing = (face: Face, at: Spot): number => {
+  const back = Math.sign(across(face, at) - face.middle);
+  return face.axis === 'x' ? Math.atan2(-back, 0) : Math.atan2(0, -back);
+};
 
 /** How far a body at a place is into whatever of these it is furthest into. */
 export function sunk(at: Spot, solids: readonly Rect[]): number {
@@ -203,7 +230,7 @@ export const hunt = (dead: Dead): Dead => ({ ...dead, walkers: dead.walkers.map(
 
 /** A tick of the dead. */
 export function stepDead(siege: Siege, dead: Dead, around: Around): { dead: Dead; blows: Blow[] } {
-  const { grid, paths, sight } = siege;
+  const { grid, paths, sight, faces } = siege;
   const { barriers, player } = around;
   const tick = dead.tick + 1;
   let rng = dead.rng;
@@ -270,14 +297,16 @@ export function stepDead(siege: Siege, dead: Dead, around: Around): { dead: Dead
    * thing at a time, so a gap narrower than a body would leave it in one side or
    * the other: a step that ends further into anything than it began isn't taken.
    */
-  const move = (w: Walker, dx: number, dz: number) => {
+  const up = upFaces(faces, barriers);
+  const move = (w: Walker, dx: number, dz: number, held = true) => {
     const solids = grid.solidsAlong(w, { x: w.x + dx, z: w.z + dz }, barriers);
     const was = sunk(w, solids);
     for (const [x, z] of [[dx, dz], [dx, 0], [0, dz]] as const) {
-      const to = slide(w, x, z, RADIUS, solids, grid.ground.floors);
+      const slid = slide(w, x, z, RADIUS, solids, grid.ground.floors);
+      const to = held ? holdOff(up, w.id, w, slid) : slid;
       if (sunk(to, solids) > was + 1e-7) continue;
       w.x = to.x;
-      w.y = to.y;
+      w.y = slid.y;
       w.z = to.z;
       return;
     }
@@ -287,6 +316,22 @@ export function stepDead(siege: Siege, dead: Dead, around: Around): { dead: Dead
   /** How far each meant to go. */
   const meant: number[] = [];
   const doing: Doing[] = walkers.map((w) => w.doing);
+  // One that a door has shut on, or that came at it from the side, is pushed back
+  // to arm's length, whether it is on its feet or not.
+  for (const w of walkers) {
+    const out = crowded(up, w.id, w, w.doing === 'reach');
+    const far = Math.hypot(out.x, out.z);
+    if (far > 1e-9) {
+      const part = Math.min(1, data.face.pushMetres / far);
+      move(w, out.x * part, out.z * part, false);
+    }
+    if (standing(w)) w.cramped = cramped(faces, barriers, w);
+  }
+
+  /** Whether one that is pounding already has the place where this one is. */
+  const taken = (i: number): boolean =>
+    walkers.some((o, j) => j !== i && doing[j] === 'beat' && apartBy(o, walkers[i]!) < rules.apart * rules.abreast);
+
   walkers.forEach((w, i) => {
     meant[i] = 0;
     if (w.doing === 'down') return;
@@ -344,15 +389,27 @@ export function stepDead(siege: Siege, dead: Dead, around: Around): { dead: Dead
 
     w.head = head;
     if (!head) return;
-    const [dx, dz] = [head.x - w.x, head.z - w.z];
+    const on = head.breaks;
+    // There is only room for so many abreast. The rest wait behind them.
+    const beating = on && touching(faces, w, barriers, on) && (w.doing === 'beat' || !taken(i));
+    const to = (on && !beating && stanceAt(grid, faces, w, barriers, on)) || head;
+    const [dx, dz] = [to.x - w.x, to.z - w.z];
     const far = Math.hypot(dx, dz);
     if (far > 1e-6) w.yaw = Math.atan2(dx, dz);
-    if (head.breaks && touching(grid, w, barriers, head.breaks)) {
+    if (on && beating) {
       doing[i] = 'beat';
+      const face = faceOf(faces, on);
+      w.yaw = facing(face, w);
       w.stuck = 0;
+      // Right up to where its hands get to it.
+      const short = Math.abs(across(face, w) - face.middle) - keptOff(face, w.id);
+      if (short > 1e-3) {
+        const by = -Math.sign(across(face, w) - face.middle) * Math.min(short, speed * TICK);
+        move(w, face.axis === 'x' ? by : 0, face.axis === 'z' ? by : 0);
+      }
       // It lands halfway through each swing.
       const swung = w.doing === 'beat' ? w.ticks : 0;
-      if (swung % BLOW_TICKS === Math.floor(BLOW_TICKS / 2)) blows.push({ walker: w.id, on: head.breaks });
+      if (swung % BLOW_TICKS === Math.floor(BLOW_TICKS / 2)) blows.push({ walker: w.id, on });
       return;
     }
     const step = Math.min(far, speed * w.pace * TICK);
@@ -398,10 +455,12 @@ function keepApart(walkers: Walker[], doing: readonly Doing[], player: Spot | un
       if (!up[j]) continue;
       const by = between(a, walkers[j]!, rules.apart, a.id);
       if (!by) continue;
-      push[i]!.x += by.x / 2;
-      push[i]!.z += by.z / 2;
-      push[j]!.x -= by.x / 2;
-      push[j]!.z -= by.z / 2;
+      // One that is pounding stands its ground, and the other gives way.
+      const part = (doing[i] === 'beat') === (doing[j] === 'beat') ? 0.5 : doing[i] === 'beat' ? 0 : 1;
+      push[i]!.x += by.x * part;
+      push[i]!.z += by.z * part;
+      push[j]!.x -= by.x * (1 - part);
+      push[j]!.z -= by.z * (1 - part);
     }
     const off = player && between(a, player, 2 * RADIUS, a.id);
     if (off) {
