@@ -18,17 +18,26 @@ import {
   turnFeedwaterValve,
 } from '../../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../../src/sim/world.ts';
-import { createControllers, glyphAt } from '../../src/world/controllers.ts';
+import { createControllers } from '../../src/world/controllers.ts';
 import { createDischargeGauges } from '../../src/world/discharge.ts';
-import { ammeterShare, dischargeShare, driveScreen, overloadLit, speedsNow } from '../../src/world/signs.ts';
+import { type DriveReadout, dischargeShare, driveReadout, overloadLit, speedsNow } from '../../src/world/signs.ts';
 import { spinsNow } from '../../src/world/soundMix.ts';
-import { CONTROLLER_PARTS, SCREEN_GLYPHS } from '../../src/world/textures.ts';
+import { doorSwatchAt, type DoorSwatch } from '../../src/world/textures.ts';
 import { STATION } from '../../src/world/layout.ts';
 import { workplace } from '../../src/world/work.ts';
 import { type Rect, apart } from './rects.ts';
 
-// There is no page here to paint the faces on.
-vi.mock('../../src/world/textures.ts', async (original) => ({ ...(await original<object>()), controllerFace: () => new Texture(), pressureFace: () => new Texture() }));
+// There is no page here to paint the faces on. What each cabinet's screen was last asked to show is kept instead.
+const screens = vi.hoisted(() => [] as { tag: string; shown: unknown; stoppedAt: number }[]);
+vi.mock('../../src/world/textures.ts', async (original) => ({
+  ...(await original<object>()),
+  controllerFace: ([tag]: string[]) => {
+    const screen = { tag: tag!, shown: undefined as unknown, stoppedAt: 0 };
+    screens.push(screen);
+    return { map: new Texture(), show: (shown: unknown, stoppedAt: number) => void Object.assign(screen, { shown, stoppedAt }) };
+  },
+  pressureFace: () => new Texture(),
+}));
 
 const MOTORS: Record<Motor, string> = { feedPumpA: 'Feed pump A', feedPumpB: 'Feed pump B', primaryAirFan: 'Primary air fan', idFan: 'ID fan' };
 const EACH = Object.keys(MOTORS) as Motor[];
@@ -90,21 +99,30 @@ test('with little water getting away the gauge of a running pump stands higher',
   expect(readPlant(after(setFeedwater(running, 0), 10)).dischargePressure.feedPumpA).toBeGreaterThan(readPlant(after(running, 10)).dischargePressure.feedPumpA);
 });
 
-test('the screen shows the speed, 0 after an overload, and nothing at all without power', () => {
+test('the keypad reads the speed, what goes with it, a fault after an overload, and nothing at all without power', () => {
   for (const motor of EACH) {
     const now = readPlant(allOn);
-    expect(driveScreen(now, motor), motor).toBe(Math.round(now.motorSpeed[motor] * 100));
-    expect(driveScreen(readPlant(stopMachine(allOn, motor)), motor), motor).toBe(0);
+    const speed = now.motorSpeed[motor];
+    const shown = driveReadout(now, motor)!;
+    expect(shown, motor).toMatchObject({ state: 'run', percent: Math.round(speed * 100), rpm: Math.round(speed * 1800), torque: Math.round(speed * speed * 100), busVolts: 655 });
+    expect(shown.hz, motor).toBeCloseTo(speed * 60);
+    expect(shown.amps, motor).toBeGreaterThan(48);
+    expect(driveReadout(readPlant(stopMachine(allOn, motor)), motor), motor).toMatchObject({ state: 'ready', percent: 0, rpm: 0, hz: 0, amps: 0, torque: 0, busVolts: 655 });
     const overload = readPlant(breakDown(allOn, motor));
-    expect([driveScreen(overload, motor), ammeterShare(overload, motor), overloadLit(overload, motor)], motor).toEqual([0, 0, true]);
+    expect([driveReadout(overload, motor)?.state, overloadLit(overload, motor)], motor).toEqual(['fault', true]);
     const breaker = readPlant(tripBreaker(allOn, motor));
-    expect([driveScreen(breaker, motor), ammeterShare(breaker, motor), overloadLit(breaker, motor)], motor).toEqual([undefined, 0, false]);
+    expect([driveReadout(breaker, motor), overloadLit(breaker, motor)], motor).toEqual([undefined, false]);
     // Even if the overload was already out, a tripped breaker leaves its lamp dark.
     expect(overloadLit(readPlant(tripBreaker(breakDown(allOn, motor), motor)), motor), motor).toBe(false);
     for (const p of [blackout, dark({ ...breakDown(allOn, motor), breakerClosed: false })]) {
-      expect([driveScreen(readPlant(p), motor), ammeterShare(readPlant(p), motor), overloadLit(readPlant(p), motor)], motor).toEqual([undefined, 0, false]);
+      expect([driveReadout(readPlant(p), motor), overloadLit(readPlant(p), motor)], motor).toEqual([undefined, false]);
     }
   }
+});
+
+test('the numbers are the ones the drawing shows at 64% speed', () => {
+  const now = { ...readPlant(allOn), motorSpeed: { ...readPlant(allOn).motorSpeed, feedPumpA: 0.64 } };
+  expect(driveReadout(now, 'feedPumpA')).toMatchObject({ percent: 64, rpm: 1152, amps: 102, torque: 41 });
 });
 
 test('what is seen to turn and the pitch of its sound follow the same speed', () => {
@@ -124,59 +142,55 @@ const isAt = (middle: Vector3, place: string): boolean => {
 };
 const corners = (mesh: Mesh, from: number, count: number): number[] => Array.from((mesh.geometry.getAttribute('position') as BufferAttribute).array.slice(from * 3, (from + count) * 3));
 
-test('each controller’s screen and needle show its own motor, and go dead without power', () => {
-  const { things, watch } = createControllers((paint) => paint, () => [1, 0, 0]);
-  const faces = (things as Mesh[]).filter((thing) => thing.geometry.hasAttribute('lit'));
-  const lamps = (things as Mesh[]).filter((thing) => !thing.geometry.hasAttribute('lit'));
-  expect(faces).toHaveLength(EACH.length);
-  // The screen's glass and four figures are the last twenty corners, and the needle the three before them.
-  const figures = (mesh: Mesh): string => {
-    const uv = mesh.geometry.getAttribute('uv');
-    const first = uv.count - 16;
-    return Array.from({ length: 4 }, (_, i) => {
-      const at = [uv.getX(first + i * 4) * 512, (1 - uv.getY(first + i * 4)) * 512];
-      if (Math.abs(at[0]! - CONTROLLER_PARTS.dead[0]) < 1) return '-';
-      return [...SCREEN_GLYPHS].find((glyph) => Math.abs(glyphAt(glyph)[0] - at[0]!) < 1 && Math.abs(glyphAt(glyph)[1] - at[1]!) < 1)!;
-    }).join('');
-  };
-  const needle = (mesh: Mesh) => corners(mesh, mesh.geometry.getAttribute('position').count - 23, 3);
-  const faceAt = (motor: Motor): number => {
-    const found = faces.findIndex((mesh) => {
+test('each cabinet’s screen and lamps show its own motor, and go dead without power', () => {
+  screens.length = 0;
+  const { things, watch } = createControllers((paint) => paint, () => [0.5, 0, 0]);
+  const meshes = things as Mesh[];
+  expect(meshes).toHaveLength(EACH.length);
+  const own = (motor: Motor): number => {
+    const found = meshes.findIndex((mesh) => {
       mesh.geometry.computeBoundingBox();
       return isAt(mesh.geometry.boundingBox!.getCenter(new Vector3()), `${MOTORS[motor]} controller`);
     });
     expect(found, motor).toBeGreaterThanOrEqual(0);
+    expect(screens[found]!.tag, motor).toBe(MOTORS[motor].toUpperCase());
     return found;
   };
-  const lit = (i: number) => (lamps[i]!.material as MeshBasicMaterial).color.getHex() === 0xffae1a;
+  /** Which of these colors a mesh shows anywhere. */
+  const showsColor = (i: number, swatch: DoorSwatch): boolean => {
+    const uv = meshes[i]!.geometry.getAttribute('uv');
+    const [u, v] = doorSwatchAt(swatch);
+    return Array.from({ length: uv.count }, (_, k) => k).some((k) => Math.abs(uv.getX(k) - u) < 1e-4 && Math.abs(uv.getY(k) - v) < 1e-4);
+  };
+  const lamps = (i: number) => (['powerOn', 'runOn', 'overloadOn'] as const).map((swatch) => showsColor(i, swatch));
+  const state = (i: number) => (screens[i]!.shown as DriveReadout | undefined)?.state;
+  /** How many corners glow by themselves. */
+  const glowing = (i: number) => {
+    const lit = meshes[i]!.geometry.getAttribute('lit');
+    return Array.from({ length: lit.count }, (_, k) => lit.getY(k)).filter((y) => y === 1).length;
+  };
 
-  const allOff = EACH.reduce(stopMachine, allOn);
-  watch(readPlant(allOff));
-  expect(faces.map(figures)).toEqual(EACH.map(() => '  0%'));
-  const rest = faces.map(needle);
+  // Set straight, as some fans can't be started on their own.
+  const off = readPlant(EACH.reduce(stopMachine, allOn));
+  watch(off);
   for (const motor of EACH) {
-    const own = faceAt(motor);
-    // Set straight, as the primary air fan can't be started on its own.
-    const on = readPlant({ ...allOff, running: { ...allOff.running, [motor]: true } });
+    const i = own(motor);
+    expect([state(i), lamps(i)], motor).toEqual(['ready', [true, false, false]]);
+    const on = readPlant(allOn);
     watch(on);
-    faces.forEach((mesh, i) => {
-      expect(figures(mesh), motor).toBe(i === own ? `${driveScreen(on, motor)}%`.padStart(4) : '  0%');
-      if (i === own) expect(needle(mesh), motor).not.toEqual(rest[i]);
-      else expect(needle(mesh), motor).toEqual(rest[i]);
-    });
-    watch(readPlant(tripBreaker(allOn, motor)));
-    expect(figures(faces[own]!), motor).toBe('----');
-    expect(needle(faces[own]!), motor).toEqual(rest[own]);
-    expect(lit(own), motor).toBe(false);
-    expect(faces.filter((mesh) => figures(mesh) === '----'), motor).toHaveLength(1);
+    expect([state(i), lamps(i)], motor).toEqual(['run', [true, true, false]]);
+    const rpm = (screens[i]!.shown as DriveReadout).rpm;
     watch(readPlant(breakDown(allOn, motor)));
-    expect(figures(faces[own]!), motor).toBe('  0%');
-    expect(lamps.map((_, i) => lit(i)), motor).toEqual(lamps.map((_, i) => i === own));
-    watch(readPlant(blackout));
-    expect(faces.map(figures), motor).toEqual(EACH.map(() => '----'));
-    expect(faces.map(needle), motor).toEqual(rest);
-    expect(lamps.some((_, i) => lit(i)), motor).toBe(false);
-    watch(readPlant(allOff));
+    expect([state(i), lamps(i), screens[i]!.stoppedAt], motor).toEqual(['fault', [true, false, true], rpm]);
+    // The speed it stopped at is still there when the power comes back.
+    watch(readPlant(dark({ ...breakDown(allOn, motor), breakerClosed: false })));
+    expect([state(i), lamps(i), glowing(i)], motor).toEqual([undefined, [false, false, false], 0]);
+    watch(readPlant(breakDown(allOn, motor)));
+    expect(screens[i]!.stoppedAt, motor).toBe(rpm);
+    watch(readPlant(tripBreaker(allOn, motor)));
+    expect([state(i), lamps(i), glowing(i)], motor).toEqual([undefined, [false, false, false], 0]);
+    expect(screens.filter((screen) => !screen.shown), motor).toHaveLength(1);
+    watch(off);
   }
 });
 
@@ -218,10 +232,10 @@ test('nothing on a drive’s door overlaps: 2 cm between any two, and 3 cm from 
   });
 });
 
-test('what the game draws on a door stays inside its own places, and leaves the warning sign’s bare', () => {
+test('what the game draws on a door stays inside its own places', () => {
   const { things, watch } = createControllers((paint) => paint, () => [1, 0, 0]);
   watch(readPlant(allOn));
-  const places = items.filter(([name]) => name !== 'warningSign');
+  const places = items;
   for (const mesh of things as Mesh[]) {
     mesh.geometry.computeBoundingBox();
     const { min, max } = mesh.geometry.boundingBox!;

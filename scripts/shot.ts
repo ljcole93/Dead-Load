@@ -577,7 +577,7 @@ async function breakers(say: Say): Promise<void> {
       await stage.play(4.5);
     };
 
-    // As it is with nothing wrong: the ammeter up and the handle on.
+    // As it is with nothing wrong: the drive running and the handle on.
     await walk([22, 6], [24.2, 9.5], [24.2, 12], places.controller.stand);
     await lookAtPlace('controller');
     if (kind === 'overload') await straight('lamp-running');

@@ -126,6 +126,8 @@ const SPOTS: Record<string, string> = {
   'drive-door': '8.05,2,0,0,-22',
   'arm-cabinet': '26.65,12.8,0,180,0',
   'arm-breaker': '17.8,21.5,0,90,0',
+  'arm-dc-panel': '25.05,28.8,0,180,-11',
+  'arm-charger': '24.2,28.75,0,180,-12',
   'strip-north': '22,-10,0,180',
   'strip-south': '22,40,0,0',
   'fuel-piles': '-4,24.5,0,90,-10',

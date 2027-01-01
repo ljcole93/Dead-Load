@@ -202,9 +202,9 @@ test('the names on the turbine hall’s machines are of things the station has',
 
 test('the names on the electrical room’s cabinets are of things the station has', () => {
   const { dials, signs, words } = electrical.plates;
-  // One picture holds them all, and has room for four gauges. No phone takes one over 4096 high.
-  expect(dials.length).toBeLessThanOrEqual(4);
-  expect(signCells(signs).end + 64 * Math.ceil(words.length / 4)).toBeLessThanOrEqual(4096);
+  // One picture holds them all, with a row for every four gauges. No phone takes one over 4096 high.
+  expect(new Set(dials.map((d) => ('key' in d ? d.key : d.unit))).size).toBe(dials.length);
+  expect(signCells(signs, dials.length).end + 64 * Math.ceil(words.length / 4)).toBeLessThanOrEqual(4096);
   expect(new Set(signs).size).toBe(signs.length);
   expect(new Set(words.map(String)).size).toBe(words.length);
   const machines = [...STATION.EQUIPMENT.map((e) => e.name), ...electrical.fixtures.map((f) => f.model.replace(/ \d$/, ''))];
@@ -213,7 +213,9 @@ test('the names on the electrical room’s cabinets are of things the station ha
   expect(named.length).toBeGreaterThan(20);
   // Part of the motor control center, and the fan beside its louvre.
   const within = { 'Main breaker': 'Motor control center', 'Room fan': 'Fan and louvre', 'Chemical feed pump': 'Chemical feed tank and pump' } as Record<string, string>;
-  for (const name of named) expect(machines, name).toContain(within[name] ?? name);
+  // The DC panel's plate is in capitals.
+  const known = machines.map((name) => name.toLowerCase());
+  for (const name of named) expect(known, name).toContain((within[name] ?? name).toLowerCase());
 });
 
 test('the electrical room has an extinguisher by each door and an eye wash near the batteries', () => {

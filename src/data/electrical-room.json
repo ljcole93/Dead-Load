@@ -1,5 +1,5 @@
 {
-  "about": "The electrical room. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points. A fixture hangs on a wall or from something: x and z are the middle of its back, height is its foot, and it faces away from the wall. Plates holds all that is written in the room: gauge faces with how far round each needle is, signs by their names in safety-signs.json, and the words on the nameplates. Wall signs are the ones painted straight on a wall: x and z are the middle of its back, and height its middle. A plate is four times as wide as it is tall unless a number beside its words says otherwise, and \"|\" starts a new line. After changing Plates, run art/electrical_room.py again, as the models know each one by its place in the list.",
+  "about": "The electrical room. Positions are cells and heights metres. A key lamp is one of the map's lamps, lit in real time with shadows while the player is in its zone, and aim is where it points. A fixture hangs on a wall or from something: x and z are the middle of its back, height is its foot, and it faces away from the wall. Plates holds all that is written in the room: gauge faces with how far round each needle is (a key tells apart two faces with one unit, and centerZero puts zero at the top with the scale running both ways), signs by their names in safety-signs.json, and the words on the nameplates. Wall signs are the ones painted straight on a wall: x and z are the middle of its back, and height its middle. A plate is four times as wide as it is tall unless a number beside its words says otherwise, \"no rivets\" after that leaves off its two rivets, and \"|\" starts a new line. After changing Plates, run art/electrical_room.py again, as the models know each one by its place in the list.",
   "area": "Electrical room",
   "top": 3.8,
   "zones": [
@@ -24,6 +24,7 @@
     "dials": [
       { "unit": "V", "top": 200, "step": 50, "reading": 124 },
       { "unit": "A", "top": 200, "step": 50, "reading": 76 },
+      { "unit": "A", "key": "DC A", "top": 200, "step": 50, "reading": 112, "centerZero": true },
       { "unit": "°F", "top": 300, "step": 100, "reading": 180 },
       { "unit": "MW", "top": 0.6, "step": 0.2, "reading": 0.38 }
     ],
@@ -51,9 +52,12 @@
       "Diesel", "Spare breaker", "Lighting panel LP-1|208Y/120 V|Fed from T3",
       "Lighting panel LP-2|208Y/120 V|Fed from T3", "Lighting panel LP-3|208Y/120 V|Fed from T3", ["Transfer switch TS1|Picks SG1 supply", 5.3],
       ["Station service|transformer", 3.8], ["Backup|generator", 3.8], ["Battery charger CH-1|480 V in · 125 V DC out", 4.3],
-      ["Battery charger CH-2|480 V in · 125 V DC out", 4.3], ["DC panel DP-1|125 V DC", 4.5], ["Emergency|lights", 3.7],
-      ["Gauges", 3.7], ["Breaker|controls", 3.7], ["Emergency|oil pump", 3.7],
-      ["Relays", 3.7], ["Spare", 3.7], ["Battery|disconnect", 1.6],
+      ["Battery charger CH-2|480 V in · 125 V DC out", 4.3], ["DC PANEL DP-1|125 V DC · from batteries", 4.5], ["Emergency|lights", 4.7],
+      ["Board|instruments", 4.7], ["Switchgear|control", 4.7], ["Emergency|oil pump", 4.7],
+      ["Protective|relays", 4.7], ["Turbine|trip", 4.7], ["Generator|field flash", 4.7],
+      ["Spare", 4.7], ["DC GROUND", 5.5], ["+", 1], ["−", 1],
+      ["AC ON", 3.1, "no rivets"], ["FLOAT", 3.1, "no rivets"], ["EQUALIZE", 3.1, "no rivets"], ["ALARM", 3.1, "no rivets"],
+      ["Battery|disconnect", 1.6],
       "Room fan", ["Oil|pump", 2.9]
     ]
   },
