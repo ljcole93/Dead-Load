@@ -23,7 +23,9 @@ const VALVE = 'Feedwater valve';
 const GENERATOR = 'Backup generator';
 const ISOLATION = 'Steam isolation valve';
 const BREAKER = 'Generator breaker';
-const BOILER_HOUSE = ['Fuel feeder A', 'Fuel feeder B', 'ID fan controller', 'ID fan breaker', 'ID fan', 'Primary air fan controller', 'Primary air fan breaker', 'Primary air fan', 'Boiler drain', 'Sight glass', 'Level gauge'];
+const BOILER_HOUSE = ['Fuel feeder A', 'Fuel feeder B', 'ID fan controller', 'ID fan breaker', 'Primary air fan controller', 'Primary air fan breaker', 'Boiler drain'];
+/** Places that only show something. The feeders do too, and are listed above. */
+const READ_ONLY = [PUMP_A, PUMP_B, 'ID fan', 'Primary air fan', 'Sight glass', 'Level gauge'];
 
 const job = (id: string): Job => JOBS.find((j) => j.id === id)!;
 const labels = (place: string, p: Plant): string[] => jobsAt(place, p).map((j) => j.label);
@@ -67,13 +69,29 @@ test('every job is at a place on the map and is for something in the plant', () 
     expect(seconds).toBeLessThan(15);
   }
   expect(new Set(JOBS.map((j) => j.id)).size).toBe(JOBS.length);
-  expect(WORKPLACES).toEqual([PUMP_A, CONTROLLER_A, BREAKER_A, PUMP_B, CONTROLLER_B, BREAKER_B, VALVE, GENERATOR, ISOLATION, BREAKER, ...BOILER_HOUSE]);
+  expect(WORKPLACES).toEqual([CONTROLLER_A, BREAKER_A, CONTROLLER_B, BREAKER_B, VALVE, GENERATOR, ISOLATION, BREAKER, ...BOILER_HOUSE, ...READ_ONLY]);
+});
+
+test('nothing is started or stopped at a machine: drives have both, and feeders only the board', () => {
+  const plants = [runningPlant(0.6), coldPlant(), breakDown(runningPlant(0.6), 'feedPumpA'), blackOut(runningPlant(0.6))];
+  for (const p of plants) {
+    for (const machine of [PUMP_A, PUMP_B, 'ID fan', 'Primary air fan']) expect(labels(machine, p)).toEqual([]);
+    for (const feeder of ['Fuel feeder A', 'Fuel feeder B']) expect(labels(feeder, p).filter((label) => /^(Start|Stop) /.test(label))).toEqual([]);
+  }
+  for (const [at, what] of [[CONTROLLER_A, 'pump A'], [CONTROLLER_B, 'pump B'], ['ID fan controller', 'fan'], ['Primary air fan controller', 'fan']] as const) {
+    expect(labels(at, runningPlant(0.6))).toEqual([at === CONTROLLER_B ? `Start ${what}` : `Stop ${what}`]);
+    expect(labels(at, coldPlant())).toEqual([`Start ${what}`]);
+  }
+  expect(jobsAt(CONTROLLER_A, coldPlant())[0]!.whyNot(coldPlant())).toMatch(/no power/);
 });
 
 test('with nothing wrong, the jobs are to start the standby pump, shut the steam off, stop a feeder or open the drain', () => {
   const steady = runningPlant(0.6);
-  expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Start pump B', 'Close valve', 'Stop feeder A', 'Stop feeder B', 'Open drain']);
-  expect(WORKPLACES.map((place) => lookAt(place, steady))).toEqual(['Running', 'Running', 'Running', 'Stopped', 'Stopped', 'Stopped', '60%, set from the board', 'Running', 'Open', 'Closed', 'Running', 'Running', 'Running', 'Running', 'Running', 'Running', 'Running', 'Running', 'Shut', 'Drum level 50%', 'Drum level 50%']);
+  expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Stop pump A', 'Start pump B', 'Close valve', 'Stop fan', 'Stop fan', 'Open drain']);
+  const said = (place: string) => lookAt(place, steady);
+  expect(WORKPLACES.map((place) => [place, said(place)]).filter(([, words]) => words !== 'Running')).toEqual([
+    [CONTROLLER_B, 'Stopped'], [BREAKER_B, 'Stopped'], [VALVE, '60%, set from the board'], [ISOLATION, 'Open'], [BREAKER, 'Closed'], ['Boiler drain', 'Shut'], [PUMP_B, 'Stopped'], ['Sight glass', 'Drum level 50%'], ['Level gauge', 'Drum level 50%'],
+  ]);
 });
 
 test('a tripped pump: start the standby by hand, then reset the first one to be the next standby', () => {
@@ -81,18 +99,19 @@ test('a tripped pump: start the standby by hand, then reset the first one to be 
     const [here, there] = [`Feed pump ${letters[0]}`, `Feed pump ${letters[1]}`];
     let p = breakDown(startMachine(stopMachine(runningPlant(0.6), 'feedPumpA'), struck), struck);
     expect(readPlant(p).feedwaterFlow).toBe(0);
-    // It won't start until it is reset, at its controller or its breaker and not at the pump.
+    // It is offered nothing but its reset until it is reset, and nothing at the pump.
     const controller = `${here} controller`;
     expect(lookAt(here, p)).toBe('Stopped');
+    expect(labels(here, p)).toEqual([]);
     expect(startJob(IDLE, p, job(`start ${struck}`)).reason).toBe('It won’t start.');
     expect(labels(controller, p)).toEqual([`Reset pump ${letters[0]}`]);
     p = finish(p, `start ${standby}`);
     expect(readPlant(p).feedwaterFlow).toBeGreaterThan(0.5);
-    expect(labels(there, p)).toEqual([]);
+    expect(labels(`${there} controller`, p)).toEqual([`Stop pump ${letters[1]}`]);
     p = finish(p, `fix ${struck}`);
     // A reset pump waits to be started, and takes over when the other one trips.
     expect(readPlant(p).running[struck]).toBe(false);
-    expect(labels(here, p)).toEqual([`Start pump ${letters[0]}`]);
+    expect(labels(controller, p)).toEqual([`Start pump ${letters[0]}`]);
     p = finish(breakDown(p, standby), `start ${struck}`);
     expect(readPlant(p).feedwaterFlow).toBeGreaterThan(0.5);
   }
@@ -162,7 +181,7 @@ test('a job the plant refuses says why, before it starts or partway through', ()
   const refused = startJob(IDLE, dark, job('start feedPumpA'));
   expect(refused.hands).toBe(IDLE);
   expect(refused.reason).toMatch(/no power/);
-  expect(jobText(PUMP_A, IDLE, dark, refused.reason)).toEqual({ title: PUMP_A, words: refused.reason, bar: undefined, full: undefined });
+  expect(jobText(CONTROLLER_A, IDLE, dark, refused.reason)).toEqual({ title: CONTROLLER_A, words: refused.reason, bar: undefined, full: undefined });
 
   const half = pass(begin(runningPlant(0.6), 'start feedPumpB'), 20);
   const stopped = stepJobs(half.hands, dark);

@@ -112,9 +112,9 @@ it watches, so some come after milestone 3.
 
 | # | Casualty | What the player notices | Where to go and what to do | If ignored |
 | --- | --- | --- | --- | --- |
-| 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily. Its outlet gauge drops right down | Start the standby pump from the board, or by hand at the pump. Reset the tripped one, at the drive by it or at its breaker | Boiler trips on low level |
+| 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily. Its outlet gauge drops right down | Start the standby pump from the board, or at its drive. Reset the tripped one, at the drive by it or at its breaker | Boiler trips on low level |
 | 15 | Feedwater valve sticks | Valve demand moves but flow doesn't. With little water getting away, the running pump's outlet gauge stands high | Free it or work it by hand at the valve | Level drifts to a trip |
-| 16 | Fuel chute plugs | Pressure sags, one feeder turns with no fuel | Stop that feeder, clear the chute at the boiler | Pressure and output keep falling |
+| 16 | Fuel chute plugs | Pressure sags, one feeder turns with no fuel | Stop that feeder at the board, clear the chute at the boiler | Pressure and output keep falling |
 | 17 | Fan trips | The draft noise stops and the boiler trips | Reset the fan, at the drive by it or at its breaker, purge, relight | No power until it's fixed |
 | 18 | Drum level gauge drifts | One gauge disagrees with the others. Automatic control follows the bad one and drives real level the opposite way | Switch to a good gauge, or read the sight glass at the drum | Trip with the board showing nothing wrong |
 | 19 | Wet fuel | Pressure and furnace temperature fall while fuel feed climbs | Lower load, switch to dry stock in the yard | Slow loss of the fire |

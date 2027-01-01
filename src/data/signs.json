@@ -44,7 +44,7 @@
     "busVolts": 655
   },
   "gauge": {
-    "about": "The live discharge gauge on each feed pump. fullPressure is the end of its scale, in the plant's units, and normal is the green band. easeSeconds is how long the needle takes to get most of the way. at is its face, metres east, up and south of the middle of the pump's foot, and faces is degrees anticlockwise from south, seen from above, toward where the pump is started. tap is where its small pipe goes from behind the case into the pump's outlet end. Each was put where no pipe, valve, flange or other dial is behind or in front of it from the aisle between the pumps. From the motor end of pump B a pipe crosses it.",
+    "about": "The live discharge gauge on each feed pump. fullPressure is the end of its scale, in the plant's units, and normal is the green band. easeSeconds is how long the needle takes to get most of the way. at is its face, metres east, up and south of the middle of the pump's foot, and faces is degrees anticlockwise from south, seen from above, toward where it is read from. tap is where its small pipe goes from behind the case into the pump's outlet end. Each was put where no pipe, valve, flange or other dial is behind or in front of it from the aisle between the pumps. From the motor end of pump B a pipe crosses it.",
     "fullPressure": 2,
     "normal": [1.05, 1.25],
     "easeSeconds": 0.2,
