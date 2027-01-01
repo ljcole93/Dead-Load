@@ -9,8 +9,8 @@ import { nextRandom } from './rng.ts';
 const CASUALTIES: readonly (readonly Equipment[])[] = [
   ['feedPumpA', 'feedPumpB'],
   ['feedwaterValve'],
-  ['chuteA', 'chuteB'],
-  ['primaryAirFan', 'idFan'],
+  ['chuteA', 'chuteB', 'feederA', 'feederB'],
+  ['primaryAirFan', 'idFan', 'secondaryAirFan', 'fgrFan'],
 ];
 
 export const EQUIPMENT: readonly Equipment[] = CASUALTIES.flat();
