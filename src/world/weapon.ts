@@ -187,6 +187,7 @@ export async function buildWeapon(lamps: Lamps, surroundings: Texture, asked: st
     listen: motion.listen,
     update(walker, seconds) {
       const now = motion.advance(seconds, walker);
+      (window as unknown as Record<string, unknown>)['now_'] = { move: now.move, age: now.age, shot: now.shot, camera: now.camera.x };
       bones.gun.position.copy(now.gun);
       bones.gun.quaternion.copy(now.gunTurn);
       bones.pump.position.copy(pumpRest);

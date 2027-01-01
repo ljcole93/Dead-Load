@@ -66,6 +66,8 @@ function handOf(side: Side, arm: Arm): Quaternion {
 
 // --- Finger angles ------------------------------------------------------------------
 
+/** The hand on its way: half curled, its fingers together. */
+const TRAVELLING = weapon.life.leaving.pose as Pose;
 const LIMITS = { thumb: data.limits.thumb, finger: data.limits.finger };
 const limitsOf = (name: Finger) => (name === 'thumb' ? LIMITS.thumb : LIMITS.finger);
 const directions = (points: Vector3[]) => [0, 1, 2].map((i) => points[i + 1]!.clone().sub(points[i]!).normalize());
@@ -354,6 +356,33 @@ function ease(samples: Sample[]): void {
   console.log('  came away by up to', round(Math.max(...moves.map((m) => m.length())) * 1000), 'mm; still in by up to', samples.map((s) => round(sunk(s, new Vector3(), s.fingers.left).deep * 1000 + MOST * 1000, 1)).join(' '));
 }
 
+/** Opens each finger that is in the gun, no more than it takes, and gently over time. */
+function unsink(samples: Sample[]): void {
+  for (const name of FINGERS) {
+    const of = ON_FINGER.get(name)!;
+    const opened = (s: Sample, share: number) => {
+      const limits = limitsOf(name);
+      return s.fingers.left[name].map((v, i) => clamp(v + (POSES.open[name][i]! - v) * share, limits[i]![0]!, limits[i]![1]!));
+    };
+    // Finely, and once more after smoothing, so that a short dip is not lost.
+    const needs = samples.map((s) => {
+      if (s.held >= 0.9995) return 0;
+      let [best, low] = [0, Infinity];
+      for (const share of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1]) {
+        const now = sunk(s, new Vector3(), { ...s.fingers.left, [name]: opened(s, share) }, of).sum;
+        if (now < low - 1e-9) [best, low] = [share, now];
+      }
+      return best;
+    });
+    gentle(needs.map((_, n) => Math.max(...needs.slice(Math.max(0, n - 5), n + 6))), 2.8).forEach((share, n) => {
+      // The ends are shared with the movements either side.
+      // None where it has hold, where the game shows the grip itself.
+      const own = share * smooth((1 - samples[n]!.held) / 0.12);
+      if (n > 0 && n < samples.length - 1) samples[n]!.fingers.left = { ...samples[n]!.fingers.left, [name]: opened(samples[n]!, own) };
+    });
+  }
+}
+
 /** Takes the corners out of the file's movements: theirs turn sharply from picture to picture. */
 function smoothOut(samples: Sample[]): void {
   const apply = (get: (s: Sample) => number[], set: (s: Sample, v: number[]) => void) => {
@@ -432,7 +461,7 @@ const movements = Object.fromEntries(
         // before they close.
         const uw = Math.max(0, u - apart * (order.length - 1));
         const gone = smooth((uw - 0.02) / 0.27);
-        s.left.at = GRIPS.left.at.clone().lerp(s.left.at, gone).add(new Vector3(-0.02, -0.038, 0).multiplyScalar(smooth(uw / 0.11) * (1 - smooth((uw - 0.13) / 0.22))));
+        s.left.at = GRIPS.left.at.clone().lerp(s.left.at, gone).add(new Vector3(-0.009, -0.045, 0).multiplyScalar(smooth(uw / 0.11) * (1 - smooth((uw - 0.13) / 0.22))));
         const theirTurn = s.left.turn.clone();
         if (theirTurn.dot(way ?? GRIPS.left.turn) < 0) theirTurn.set(-theirTurn.x, -theirTurn.y, -theirTurn.z, -theirTurn.w);
         way = theirTurn;
@@ -444,9 +473,10 @@ const movements = Object.fromEntries(
           FINGERS.map((name) => {
             const place = order.indexOf(name);
             const own = u - apart * (move === 'loadStart' ? place : order.length - 1 - place);
-            const half = smooth(own / 0.14) * (1 - smooth((own - 0.22) / 0.22)) * curl;
+            // Off the wood first, as it is gripped, and only then into its own shape.
+            const half = smooth((own - 0.05) / 0.14) * (1 - smooth((own - 0.24) / 0.22)) * curl * smooth(gone / 0.5);
             const on = add(POSES.grip.left, theirs, POSES.grip.left, smooth((own - 0.04) / 0.2));
-            const curled = add(on, POSES.relaxed, on, half)[name];
+            const curled = add(on, TRAVELLING, on, half)[name];
             // Together only once the hand is clear: sideways by the wood, a finger goes into it.
             curled[3] = on[name][3]! + (curled[3]! - on[name][3]!) * gone;
             return [name, curled];
@@ -474,7 +504,6 @@ const movements = Object.fromEntries(
         if (sunk(s, new Vector3(), s.fingers.left, GLOVES.right).deep <= 0.0004) break;
       }
     }
-    if (move === 'loadShell') shells(samples);
     return [move, samples];
   }),
 ) as Record<Move, Sample[]>;
@@ -496,6 +525,45 @@ for (const [samples, end] of [
     const theirs = s.fingers.left;
     s.fingers.left = Object.fromEntries(FINGERS.map((name) => [name, theirs[name].map((v, i) => v + (round_[0]!.fingers.left[name][i]! - v) * near)])) as Pose;
   }
+
+// Whenever the hand is on its way, it hangs half curled with its fingers
+// together: theirs are spread wide there, which on ours is a star. Only a shell
+// is held between the thumb and the forefinger.
+const { travel } = weapon.life.leaving;
+for (const move of ['loadStart', 'loadShell', 'loadEnd'] as const)
+  for (const s of movements[move]) {
+    const theirs = s.fingers.left;
+    // From the pouch to the port and until the catch has it, the shell is in them.
+    const holding = move === 'loadShell' ? smooth(s.t / 0.14) * (1 - smooth((s.t - weapon.load.click) / 0.1)) : 0;
+    // At the port the fingers are as they were eased there, clear of the gun.
+    const port = move === 'loadShell' ? smooth((s.t - 0.02) / 0.22) * (1 - smooth((s.t - weapon.load.click) / 0.16)) : 0;
+    s.fingers.left = Object.fromEntries(
+      FINGERS.map((name, f) => {
+        // One after another, from the little finger.
+        const clear = clamp((0.55 - s.held - (4 - f) * 0.02) / 0.55);
+        const much = travel * smooth(clear) * (1 - (name === 'thumb' || name === 'index' ? 0.8 : 0.25) * holding) * (1 - port);
+        const angles = theirs[name].map((v, i) => v + (TRAVELLING[name][i]! - v) * much);
+        return [name, angles];
+      }),
+    ) as Pose;
+  }
+// Whatever that has put into the gun, its fingers open out of, gently.
+for (const move of ['loadStart', 'loadShell', 'loadEnd'] as const) {
+  const samples = movements[move];
+  for (const name of FINGERS) {
+    const columns = [0, 1, 2, 3].map((k) => gentle(samples.map((s) => s.fingers.left[name][k]!), 1.8));
+    samples.forEach((s, n) => {
+      if (n > 0 && n < samples.length - 1 && s.held < 0.9995) s.fingers.left = { ...s.fingers.left, [name]: columns.map((c) => c[n]!) };
+    });
+    // And they come to the grip as the hand does, with no step at the end.
+    for (const s of samples) {
+      const off = smooth((1 - s.held) / 0.6);
+      if (off < 1) s.fingers.left = { ...s.fingers.left, [name]: s.fingers.left[name].map((v, i) => POSES.grip.left[name][i]! + (v - POSES.grip.left[name][i]!) * off) };
+    }
+  }
+  unsink(samples);
+}
+shells(movements.loadShell);
 
 // --- Written down -------------------------------------------------------------------------
 
