@@ -467,7 +467,9 @@ export function createMotion(asked = ''): Motion {
       rightLead.copy(vectorAt(clip, 'rightElbow', u));
       // A hand on its way somewhere is led by its elbow.
       if (loads) trail.add(vectorAt(clip, 'leftAt', timeIn(clip, into + life.elbow.lead)).sub(vectorAt(clip, 'leftAt', u)).applyQuaternion(gunTurn));
-      lifts = fingersIn(clip, into, clock, unrest, clip === 'loadShell' ? loaded : 0);
+      // Under the port the left hand's fingers are against the gun: no unrest there.
+      const braced = clip === 'loadShell' ? smooth((u - 0.12) / 0.08) * (1 - smooth((u - load.click) / 0.08)) : 0;
+      lifts = fingersIn(clip, into, clock, unrest, clip === 'loadShell' ? loaded : 0, unrest * (1 - braced));
       for (const name of FINGERS) lifts.left[name] += slack;
       give = track(clip, 'giveLeft', into) * RADIANS;
       rightGive = track(clip, 'giveRight', into) * RADIANS;

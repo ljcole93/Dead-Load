@@ -275,7 +275,7 @@ export function patches(end: 'L' | 'R', side: Side) {
     // A finger round a stock presses with its end pad: its middle or its end,
     // whichever is nearer. The index round the fore-end still lies by its middle.
     ...Object.fromEntries(fingers.map((name) => [`${name} finger`, of((bone) => bone === `${name}${end}2` || (side === 'right' && bone === `${name}${end}3`))])),
-    ...(side === 'right' ? { "thumb's end": of((bone) => bone === `thumb${end}3`) } : {}),
+    ...(side === 'right' ? { "thumb's end": of((bone) => bone === `thumb${end}3`) } : { thumb: of((bone) => bone === `thumb${end}2` || bone === `thumb${end}3`) }),
   };
 }
 
@@ -301,7 +301,9 @@ export function gaps(frame: Frame, of: ReturnType<typeof patches>): Record<strin
           const { low, high } = piece;
           if (local.x < low.x - reach || local.y < low.y - reach || local.z < low.z - reach || local.x > high.x + reach || local.y > high.y + reach || local.z > high.z + reach) continue;
           const far = off(piece, local) * 1000;
-          nearest = Math.min(nearest, inside(piece, local) ? -far : far);
+          // A ray can be fooled by an open piece from outside the box round it.
+          const within = local.x > low.x && local.y > low.y && local.z > low.z && local.x < high.x && local.y < high.y && local.z < high.z;
+          nearest = Math.min(nearest, within && inside(piece, local) ? -far : far);
         }
       }
       return [name, nearest];

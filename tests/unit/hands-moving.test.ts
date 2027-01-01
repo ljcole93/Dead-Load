@@ -144,36 +144,45 @@ test('through the whole load the wrist is never flung, jerked or lifted after th
   }
 });
 
+/**
+ * How much further off the gun a finger may be, in millimetres, at the moments it
+ * is not meant to be holding tight: the blow of a shot, the raise until the butt
+ * is home and the fingers close, and the two times a hand takes a new grip.
+ */
+function loose(frame: Frame, t: number, side: Side, part: string): number {
+  if (frame.move === 'fire' && t < 0.35) return 6;
+  if (frame.move === 'raise' && t < 0.45) return 6;
+  if (frame.move === 'fire' && t > 0.55 && t < 0.85) {
+    if (side === 'left' && part === 'thumb') return 5;
+    if (side === 'right' && /^(little|ring|middle) /.test(part)) return 5;
+  }
+  return 0;
+}
+
 test.each([
   ['L', 'left'],
   ['R', 'right'],
-] as const)('wherever the %s hand holds the gun, its web, thumb and fingers lie on it', (end, side) => {
+] as const)('wherever the %s hand is meant to hold the gun, its web, thumb and fingers lie on it', (end, side) => {
   const of = patches(end, side);
   const at = gripOf(side).at;
-  // Each way of holding once: it is the same wherever the gun has moved to, but for the pump's place.
-  const seen = new Set<string>();
-  for (const [move, frames] of MOVIES)
+  const measured = new Set<string>();
+  const worst: Record<string, [number, string]> = {};
+  for (const [name, frames] of [...moving(), ['hold', film('hold', 0.5, 0.5)] as [string, Frame[]]])
     frames.forEach((frame, n) => {
-      const wrist = side === 'left' ? frame.hand : frame.rightWrist;
-      const on = at.clone().add(new Vector3(0, 0, side === 'left' ? frame.pump : 0)).applyQuaternion(frame.gunTurn).add(frame.gun);
-      if (wrist.distanceTo(on) > 0.001) return;
-      // While a finger is off the grip, lifted or on its way off or on, that hand
-      // is not measured; at every other time it is meant to be holding.
-      const apart = FINGERS.flatMap((name) => frame.fingers[side][name].map((v, i) => Math.abs(v - POSES.grip[side][name][i]!)));
-      if (Math.max(...apart) > 1) return;
-      const way = `${frame.pump.toFixed(3)} ${Object.values(frame.fingers[side]).flat().map((v) => v.toFixed(0))}`;
-      if (seen.has(way)) return;
-      seen.add(way);
-      const found = gaps(frame, of);
-      const said = `${move} at ${n}: ${Object.entries(found).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`;
-      for (const [part, gap] of Object.entries(found)) {
+      // The right hand never lets go. The left does to load, and is not holding until it is back.
+      const on = at.clone().add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);
+      if (side === 'left' && frame.move.startsWith('load') && frame.hand.distanceTo(on) > 0.001) return;
+      measured.add(frame.move);
+      for (const [part, gap] of Object.entries(gaps(frame, of))) {
         // The little finger alone may stand off further: a wrong shape would be worse.
-        expect(gap, said).toBeLessThan(part.startsWith('little') ? 6 : side === 'right' && part.startsWith('base') ? 10 : 3);
-        expect(gap, said).toBeGreaterThan(-2);
+        const limit = (part.startsWith('little') ? 6 : side === 'right' && part.startsWith('base') ? 10 : 3) + loose(frame, n / 60, side, part);
+        const over = Math.max(gap - limit, -2 - gap);
+        if (over > (worst[part]?.[0] ?? 0)) worst[part] = [over, `${part} ${gap.toFixed(1)} mm, allowed ${limit}, in ${name} picture ${n}`];
       }
     });
-  expect(seen.size).toBeGreaterThan(0);
-}, 60_000);
+  for (const move of ['raise', 'hold', 'fire', 'lower']) expect(measured).toContain(move);
+  expect(Object.values(worst).map(([, said]) => said)).toEqual([]);
+}, 300_000);
 
 test('the right hand is placed by what can be seen: the middle finger, the thumb, the forefinger, the arm', () => {
   const frame = film('hold', 0.5, 0.1)[0]!;

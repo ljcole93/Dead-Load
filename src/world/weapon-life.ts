@@ -85,7 +85,7 @@ const rises = (t: number, rise: number, hold: number, fall: number) => smooth(t 
  * clock keeps the small unrest going from one movement into the next, and share
  * is how much of that there is.
  */
-export function fingersIn(clip: Clip, t: number, clock: number, share: number, seed = 0): Lifted {
+export function fingersIn(clip: Clip, t: number, clock: number, share: number, seed = 0, leftShare = share): Lifted {
   const out = unlifted();
   const order = [...ORDER];
   if (seed) {
@@ -107,7 +107,7 @@ export function fingersIn(clip: Clip, t: number, clock: number, share: number, s
   for (const side of ['left', 'right'] as const)
     FINGERS.forEach((name, i) => {
       const phase = phases[i]! + (side === 'right' ? 0.43 : 0);
-      out[side][name] += share * degrees * (0.5 - 0.5 * Math.cos(Math.PI * 2 * (clock * rate + phase)));
+      out[side][name] += (side === 'left' ? leftShare : share) * life.ripple.shares[side][i]! * degrees * (0.5 - 0.5 * Math.cos(Math.PI * 2 * (clock * rate + phase)));
     });
   return out;
 }

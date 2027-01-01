@@ -501,7 +501,7 @@ const movements = Object.fromEntries(
         // before they close.
         const uw = Math.max(0, u - apart * (order.length - 1));
         const gone = smooth((uw - 0.02) / 0.27);
-        s.left.at = GRIPS.left.at.clone().lerp(s.left.at, gone).add(new Vector3(-0.009, -0.045, 0).multiplyScalar(smooth(uw / 0.11) * (1 - smooth((uw - 0.13) / 0.22))));
+        s.left.at = GRIPS.left.at.clone().lerp(s.left.at, gone).add(new Vector3(-0.015, -0.043, 0).multiplyScalar(smooth(uw / 0.11) * (1 - smooth((uw - 0.13) / 0.22))));
         const theirTurn = s.left.turn.clone();
         if (theirTurn.dot(way ?? GRIPS.left.turn) < 0) theirTurn.set(-theirTurn.x, -theirTurn.y, -theirTurn.z, -theirTurn.w);
         way = theirTurn;
@@ -546,7 +546,7 @@ const movements = Object.fromEntries(
     // The right hand's fingers stay with the stock: as much of theirs as sinks no further into it.
     for (const s of samples) {
       const theirs = s.fingers.right;
-      for (const share of [0.3, 0]) {
+      for (const share of [0]) {
         s.fingers.right = add(POSES.grip.right, theirs, POSES.grip.right, share);
         s.fingers.right.index = POSES.grip.right.index;
         if (sunk(s, new Vector3(), s.fingers.left, GLOVES.right).deep <= 0.0004) break;
