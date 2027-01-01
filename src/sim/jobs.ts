@@ -101,8 +101,9 @@ export type Wheel = keyof typeof WHEELS;
 
 function starting(machine: Machine): Task {
   return {
-    // A tripped one is offered too, and refused: nothing here says what is wrong.
-    wanted: (p) => !p.running[machine],
+    // A drive that has tripped offers only its reset. Without power it offers this
+    // and refuses, as the board does.
+    wanted: (p) => !p.running[machine] && !(isMotor(machine) && motorTripped(p, machine)),
     whyNot: (p) => whyNot(p, machine),
     bitByBit: false,
     act: (p) => startMachine(p, machine),
@@ -234,7 +235,8 @@ export function stepJobs(hands: Hands, p: Plant): { hands: Hands; plant: Plant; 
 export const wheelTurn = (valve: Wheel, p: Plant): number => WHEELS[valve].read(p) / WHEELS[valve].most;
 
 const isWheel = (name: string): name is Wheel => name in WHEELS;
-const whatIsAt = (place: string): string => [...data.jobs, ...data.reads].find((at) => at.at === place)?.what ?? '';
+// A read comes first, as a feeder's is the feeder and its only job is its chute.
+const whatIsAt = (place: string): string => [...data.reads, ...data.jobs].find((at) => at.at === place)?.what ?? '';
 
 /** The sight glass and the drum gauges show the real level, with or without power. */
 const readsLevel = (place: string): boolean => data.reads.some((at) => at.at === place && at.what === 'drumLevel');

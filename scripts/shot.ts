@@ -358,7 +358,8 @@ async function jobs(say: Say): Promise<void> {
     await toggleTestMenu(stage);
   }
 
-  // Trip the running pump, start the standby by hand and reset the first one at its controller.
+  // Trip the running pump, start the standby at its drive and reset the first one at its own.
+  // Nothing is offered at a pump itself.
   const [pumpA, pumpB] = ['Feed pump A', 'Feed pump B'].map((name) => {
     const at = workplace(name);
     return { x: at.minX + 0.5, z: (at.minZ + at.maxZ) / 2 };
@@ -374,13 +375,21 @@ async function jobs(say: Say): Promise<void> {
   await face(pumpB.x, pumpB.z);
   await says(/^Stopped$/);
   await stage.picture('pump-standby');
+  if (!(await nothingToDo())) errors.push('A stopped pump offered something to do');
+  const [door, doorB] = ['Feed pump A controller', 'Feed pump B controller'].map((name) => {
+    const at = workplace(name);
+    return { x: (at.minX + at.maxX) / 2, z: at.minZ };
+  }) as [{ x: number; z: number }, { x: number; z: number }];
+  await goTo(24.2, doorB.z - 1);
+  await goTo(doorB.x, doorB.z - 1);
+  await face(doorB.x, doorB.z);
   await tap(stage, 'Start pump B');
   await says(/^Running$/);
+  await goTo(24.2, doorB.z - 1);
+  await goTo(24.2, (pumpA.z + pumpB.z) / 2);
   await face(pumpA.x, pumpA.z);
   await says(/^Stopped$/);
-  if (await page.getByRole('button', { name: 'Reset pump A', exact: true }).isVisible()) errors.push('A tripped pump could be reset at the pump');
-  const controller = workplace('Feed pump A controller');
-  const door = { x: (controller.minX + controller.maxX) / 2, z: controller.minZ };
+  if (!(await nothingToDo())) errors.push('A tripped pump offered something to do at the pump');
   await goTo(24.2, door.z - 1);
   await goTo(door.x, door.z - 1);
   await face(door.x, door.z);
@@ -391,11 +400,8 @@ async function jobs(say: Say): Promise<void> {
   await stage.picture('pump-resetting');
   await says(/^Stopped$/);
   await stage.picture('controller-reset');
-  await goTo(24.2, door.z - 1);
-  await goTo(24.2, (pumpA.z + pumpB.z) / 2);
-  await face(pumpA.x, pumpA.z);
   if (!(await stage.until(() => page.getByRole('button', { name: 'Start pump A', exact: true }).isVisible(), 5))) throw new Error('Pump A was never reset');
-  say('Tripped feed pump A, started pump B by hand and reset pump A at its controller.');
+  say('Tripped feed pump A, started pump B at its drive and reset pump A at its own.');
 
   // Stick the valve. Turn it by hand and let go, then start to free it, look
   // away, walk off partway, come back and finish.
@@ -454,8 +460,9 @@ async function jobs(say: Say): Promise<void> {
     if (!there) throw new Error(`The lamps never reached ${station} and ${emergency}: ${JSON.stringify((await stage.state()).lamps)}`);
   }
   await goTo(22, 9.8);
-  await goTo(24.2, (pumpA.z + pumpB.z) / 2);
-  await face(pumpA.x, pumpA.z);
+  await goTo(24.2, door.z - 1);
+  await goTo(door.x, door.z - 1);
+  await face(door.x, door.z);
   await lampsReach(1, 0);
   await test('Black out');
   await lampsReach(0, 1);
@@ -470,6 +477,7 @@ async function jobs(say: Say): Promise<void> {
     for (const problem of await crowded(page)) errors.push(`In a blackout on a screen ${width} by ${height}: ${problem}`);
   }
   await stage.resize(FULL.width, FULL.height);
+  await goTo(24.2, door.z - 1);
   await visit('electrical room in the dark', 0, [24, 12.5], [24, 17]);
   const generator = workplace('Backup generator');
   const panelAt = { x: (generator.minX + generator.maxX) / 2, z: generator.minZ + 1 };
@@ -590,11 +598,11 @@ async function breakers(say: Say): Promise<void> {
     await test(TRIPS[kind]);
     await lookAtPlace('pump');
     await listen();
-    await tap(stage, 'Start pump A');
-    await listen();
+    if ((await page.locator('.use:visible').count()) > 0) errors.push(`A tripped pump offered something to do at the pump (${kind})`);
     await walk([24.2, 12], places.controller.stand);
     await lookAtPlace('controller');
     await listen();
+    if (await page.getByRole('button', { name: 'Start pump A', exact: true }).isVisible()) errors.push(`A tripped drive offered to start (${kind})`);
     await straight(`lamp-${kind}`);
     await toElectrical();
     await lookAtPlace('breaker');
@@ -632,6 +640,7 @@ async function breakers(say: Say): Promise<void> {
     await goToPlace(right);
     await reset();
     if (await page.getByRole('button', { name: 'Reset pump A', exact: true }).isVisible()) errors.push(`The right reset did not reset (${kind})`);
+    if (right === 'controller' && !(await page.getByRole('button', { name: 'Start pump A', exact: true }).isVisible())) errors.push('A reset drive did not offer to start');
     await straight(`reset-${kind}`);
     heard[kind] = words;
     await stage.close();
@@ -677,8 +686,8 @@ async function gauges(say: Say): Promise<void> {
 }
 
 /**
- * The longest way round for a tripped breaker: from the board to the controller,
- * try to start the pump, on to the breaker and back to the board, walking.
+ * The longest way round for a tripped breaker: from the board to the drive, on
+ * to the breaker and back to the board, walking.
  */
 async function worst(say: Say): Promise<void> {
   const places = pumpPlaces();
@@ -700,11 +709,6 @@ async function worst(say: Say): Promise<void> {
   await tap(stage, 'Reset pump A');
   await stage.play(4.5);
   const controller = await lap();
-  await walk([24.2, 12], places.pump.stand);
-  await face(...places.pump.face);
-  await tap(stage, 'Start pump A');
-  await stage.play(1);
-  const tried = await lap();
   await walk([24.2, 12], [24, 13], [24, 16.5], [18.2, 16.5], places.breaker.stand);
   await face(...places.breaker.face);
   await tap(stage, 'Reset pump A');
@@ -713,16 +717,17 @@ async function worst(say: Say): Promise<void> {
   await walk([18.2, 16.5], [24, 16.5], [24, 13], ...[...toPumps].reverse(), [24.5, 23.5]);
   await face(26.5, 23.5);
   const back = await lap();
-  say(`Worst case for a tripped breaker, walking: controller reset at ${controller} s, start tried at ${tried} s, breaker reset at ${reset} s, back at the board at ${back} s.`);
+  say(`Worst case for a tripped breaker, walking: controller reset at ${controller} s, breaker reset at ${reset} s, back at the board at ${back} s.`);
   await stage.close();
 }
 
 /**
  * One breakdown nobody asked for, from its sign on the handheld to its fix by
- * thumb. With this seed the first to go is the chute above feeder A.
+ * thumb. With this seed the first to go is the chute above feeder A. The feeder
+ * is stopped and started at the board, and the chute cleared under it.
  */
 async function casualty(say: Say): Promise<void> {
-  const stage = await open(`${RUNNING}&seed=48&at=14,17,4,0,0`, { breakdowns: true, step: 0.1 });
+  const stage = await open(`${RUNNING}&seed=48&at=24.5,23.5,4,-90,0`, { breakdowns: true, step: 0.1 });
   const { page } = stage;
   const { goTo, face } = walkerOn(stage, say);
   const panel = page.locator('#job .words');
@@ -747,19 +752,70 @@ async function casualty(say: Say): Promise<void> {
     if (waited > 140) throw new Error('Nothing broke down');
     await stage.play(5);
   }
-  await goTo(13.8, 12);
-  await goTo(10.6, 12);
-  await face(9, 12);
+  const toFeeder = async (): Promise<void> => {
+    for (const [x, z] of [[21, 17], [21, 12], [21, 7], [17, 7], [14, 7], [13.8, 12], [10.6, 12]] as const) await goTo(x, z);
+    await face(9, 12);
+  };
+  /** Back to the board, to stop the feeder or start it. Stopping asks for a second press. */
+  const atBoard = async (presses: number, then: 'Stopped' | 'Running', name: string): Promise<void> => {
+    for (const [x, z] of [[13.8, 12], [14, 7], [17, 7], [21, 7], [21, 12], [21, 17], [24.5, 23.5]] as const) await goTo(x, z);
+    await face(26.5, 23.5);
+    await tap(stage, 'Use board');
+    await tap(stage, 'Machines');
+    const feeder = page.locator('#board button.switch', { hasText: 'Feeder A' });
+    await feeder.tap();
+    await stage.pictures(1);
+    // A stop asks first, and the button says that in place of its name.
+    if (presses === 2) {
+      await page.locator('#board button.switch', { hasText: 'Press again to stop' }).tap();
+      await stage.pictures(1);
+    }
+    if (!(await stage.until(async () => ((await feeder.textContent()) ?? '').includes(then), 10))) errors.push(`Feeder A never said ${then} on the board: ${await feeder.textContent()}`);
+    await stage.picture(name);
+    await tap(stage, 'Leave');
+  };
+  await toFeeder();
   await says('Turning, but no fuel is coming down');
   await stage.picture('casualty-sign');
-  await tap(stage, 'Stop feeder A');
+  await tap(stage, 'Clear chute A');
+  await says('Stop feeder A first, at the board.');
+  await stage.picture('casualty-refused');
+  await atBoard(2, 'Stopped', 'casualty-stopped');
+  await toFeeder();
   await says('Stopped. Its chute is plugged');
   await tap(stage, 'Clear chute A');
-  await tap(stage, 'Start feeder A', 30);
-  await says('Running');
-  await stage.picture('casualty-fixed');
+  await says('Stopped');
+  await atBoard(1, 'Running', 'casualty-fixed');
   say(`A chute plugged by itself after about ${waited} s, and was cleared by thumb.`);
   await stage.close();
+}
+
+/** Every drive from in front, with its button, stopped and running. Nothing is offered at the machines. */
+async function drives(say: Say): Promise<void> {
+  const motors = [
+    { name: 'Feed pump A', label: 'pump A', runs: true },
+    { name: 'Feed pump B', label: 'pump B', runs: false },
+    { name: 'ID fan', label: 'fan', runs: true },
+    { name: 'Primary air fan', label: 'fan', runs: true },
+  ];
+  for (const { name, label, runs } of motors) {
+    const cabinet = STATION.EQUIPMENT.find((e) => e.name === `${name} controller`)!;
+    const south = cabinet.faces === 'south';
+    const x = (cabinet.minX + cabinet.maxX) / 2;
+    const z = south ? cabinet.maxZ + 1.4 : cabinet.minZ - 1.4;
+    const stage = await open(`${RUNNING}&at=${x},${z},0,${south ? 0 : 180},-7`);
+    const slug = name.toLowerCase().replaceAll(' ', '-');
+    const order = runs ? ['Stop', 'Start'] : ['Start', 'Stop'];
+    for (const does of [...order, order[0]!]) {
+      if (!(await stage.until(() => stage.page.getByRole('button', { name: `${does} ${label}`, exact: true }).isVisible(), 20))) throw new Error(`The ${name} drive never offered "${does} ${label}"`);
+      if ((await stage.page.locator('.use:visible').count()) !== 1) errors.push(`The ${name} drive offered more than "${does} ${label}"`);
+      await stage.play(0.5);
+      await stage.picture(`drive-${slug}-${does.toLowerCase()}`);
+      await tap(stage, `${does} ${label}`);
+    }
+    await stage.close();
+  }
+  say('Stopped and started every motor at its drive.');
 }
 
 /** The floor plans, and the notice on a phone held upright. */
@@ -1084,10 +1140,10 @@ async function cold(say: Say): Promise<void> {
 }
 
 // The longest first, so that none is left running alone at the end.
-const PARTS = { doors, chased, indoors, gauges, breakers, jobs, worst, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
+const PARTS = { doors, chased, indoors, gauges, breakers, jobs, drives, worst, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
 type Part = keyof typeof PARTS;
 /** The order to report them in. */
-const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'gauges', 'breakers', 'worst', 'casualty', 'outdoors', 'chased', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
+const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'drives', 'gauges', 'breakers', 'worst', 'casualty', 'outdoors', 'chased', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
 const TOGETHER = 4;
 
 const asked = process.argv.slice(2);

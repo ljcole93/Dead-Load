@@ -136,16 +136,20 @@ function shift() {
       // The standby first, as the drum is falling.
       const other = side === 'A' ? 'B' : 'A';
       wait(WALK_SECONDS);
-      job(`Feed pump ${other}`, `Start pump ${other}`);
+      job(`Feed pump ${other} controller`, `Start pump ${other}`);
       job(`Feed pump ${side} controller`, `Reset pump ${side}`);
     } else if (what === 'feedwaterValve') {
       wait(WALK_SECONDS);
       job('Feedwater valve', 'Free valve');
     } else if (what === 'chuteA' || what === 'chuteB') {
       wait(WALK_SECONDS);
-      job(`Fuel feeder ${side}`, `Stop feeder ${side}`);
+      // Stopped at the board, cleared at the feeder, and started again at the board.
+      const feeder = side === 'A' ? SWITCHES.feederA : SWITCHES.feederB;
+      button(feeder);
+      wait(WALK_SECONDS);
       job(`Fuel feeder ${side}`, `Clear chute ${side}`);
-      job(`Fuel feeder ${side}`, `Start feeder ${side}`);
+      wait(WALK_SECONDS);
+      button(feeder);
     } else {
       const fan = what === 'primaryAirFan' ? 'Primary air fan' : 'ID fan';
       expect(now()).toMatchObject({ boilerTripped: true, fireLit: false });
@@ -154,7 +158,7 @@ function shift() {
       set('Feedwater', 0.2);
       wait(WALK_SECONDS);
       job(`${fan} controller`, 'Reset fan');
-      job(fan, 'Start fan');
+      job(`${fan} controller`, 'Start fan');
       wait(WALK_SECONDS);
       startFans();
       button(SWITCHES.boiler);

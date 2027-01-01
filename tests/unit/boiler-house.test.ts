@@ -10,7 +10,7 @@ import {
   resetTurbine,
   runningPlant,
   setFuel,
-  startMachine,
+  startMachine, stopMachine,
   startPurge,
   stepPlant,
   turnBoilerDrain,
@@ -76,15 +76,16 @@ test('a plugged chute: stop the feeder, clear it and start the feeder again', ()
     const feeder = `feeder${letter}` as const;
     let p = breakDown(runningPlant(0.6), `chute${letter}`);
     expect(lookAt(at, p)).toBe('Turning, but no fuel is coming down');
-    expect(labels(at, p)).toEqual([`Stop feeder ${letter}`, `Clear chute ${letter}`]);
+    expect(labels(at, p)).toEqual([`Clear chute ${letter}`]);
     // It can't be cleared while the feeder turns under it.
     const clearing = JOBS.find((j) => j.id === `fix chute${letter}`)!;
-    expect(startJob(IDLE, p, clearing).reason).toBe(`Stop feeder ${letter} first.`);
-    p = does(p, `stop ${feeder}`);
+    expect(startJob(IDLE, p, clearing).reason).toBe(`Stop feeder ${letter} first, at the board.`);
+    // The feeder is stopped and started from the board.
+    p = stopMachine(p, feeder);
     expect(lookAt(at, p)).toBe('Stopped. Its chute is plugged');
     p = does(p, `fix chute${letter}`);
-    expect(labels(at, p)).toEqual([`Start feeder ${letter}`]);
-    p = does(p, `start ${feeder}`);
+    expect(labels(at, p)).toEqual([]);
+    p = startMachine(p, feeder);
     expect(readPlant(p).feederFlow[feeder]).toBeGreaterThan(0.2);
     expect(lookAt(at, p)).toBe('Running');
   }
@@ -95,10 +96,10 @@ test('a tripped fan: reset it and start it by hand, then purge and relight', () 
     let p = pass(breakDown(runningPlant(0.6), fan), 1).plant;
     expect(readPlant(p).boilerTripped).toBe(true);
     expect(lookAt(at, p)).toBe('Stopped');
-    expect(labels(at, p)).toEqual(['Start fan']);
+    expect(labels(at, p)).toEqual([]);
     expect(labels(`${at} controller`, p)).toEqual(['Reset fan']);
     p = does(p, `fix ${fan}`);
-    expect(labels(at, p)).toEqual(['Start fan']);
+    expect(labels(`${at} controller`, p)).toEqual(['Start fan']);
     p = does(p, `start ${fan}`);
     // The ID fan takes the primary air fan down with it.
     if (fan === 'idFan') p = does(p, 'start primaryAirFan');
