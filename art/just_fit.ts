@@ -356,29 +356,33 @@ function ease(samples: Sample[]): void {
   console.log('  came away by up to', round(Math.max(...moves.map((m) => m.length())) * 1000), 'mm; still in by up to', samples.map((s) => round(sunk(s, new Vector3(), s.fingers.left).deep * 1000 + MOST * 1000, 1)).join(' '));
 }
 
-/** Opens each finger that is in the gun, no more than it takes, and gently over time. */
+/** Takes each finger that is in the gun out of it, moving it no more than it takes, and gently over time. */
 function unsink(samples: Sample[]): void {
   for (const name of FINGERS) {
     const of = ON_FINGER.get(name)!;
-    const opened = (s: Sample, share: number) => {
-      const limits = limitsOf(name);
-      return s.fingers.left[name].map((v, i) => clamp(v + (POSES.open[name][i]! - v) * share, limits[i]![0]!, limits[i]![1]!));
-    };
-    // Finely, and once more after smoothing, so that a short dip is not lost.
+    const limits = limitsOf(name);
+    // Two ways out of the wood: opening, and drawing back and aside.
+    const ways = [POSES.open[name], [limits[0]![0]!, POSES.open[name][1]!, POSES.open[name][2]!, limits[3]![1]!]];
+    const moved = (s: Sample, way: number, share: number) => s.fingers.left[name].map((v, i) => clamp(v + (ways[way]![i]! - v) * share, limits[i]![0]!, limits[i]![1]!));
     const needs = samples.map((s) => {
-      if (s.held >= 0.9995) return 0;
-      let [best, low] = [0, Infinity];
-      for (const share of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1]) {
-        const now = sunk(s, new Vector3(), { ...s.fingers.left, [name]: opened(s, share) }, of).sum;
-        if (now < low - 1e-9) [best, low] = [share, now];
-      }
-      return best;
+      let [way, share, low] = [0, 0, Infinity];
+      if (s.held < 0.9995)
+        for (let w = 0; w < ways.length; w++)
+          for (const part of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1]) {
+            const now = sunk(s, new Vector3(), { ...s.fingers.left, [name]: moved(s, w, part) }, of).sum;
+            if (now < low - 1e-9) [way, share, low] = [w, part, now];
+          }
+      return { way, share };
     });
-    gentle(needs.map((_, n) => Math.max(...needs.slice(Math.max(0, n - 5), n + 6))), 2.8).forEach((share, n) => {
-      // The ends are shared with the movements either side.
-      // None where it has hold, where the game shows the grip itself.
-      const own = share * smooth((1 - samples[n]!.held) / 0.12);
-      if (n > 0 && n < samples.length - 1) samples[n]!.fingers.left = { ...samples[n]!.fingers.left, [name]: opened(samples[n]!, own) };
+    const shares = ways.map((_, w) => {
+      const own = needs.map((n) => (n.way === w ? n.share : 0));
+      return gentle(own.map((_, n) => Math.max(...own.slice(Math.max(0, n - 5), n + 6))), 2.8);
+    });
+    samples.forEach((s, n) => {
+      // The ends are shared with the movements either side, and where the hand has hold the game shows the grip itself.
+      if (n === 0 || n === samples.length - 1) return;
+      const near = smooth((1 - s.held) / 0.12);
+      for (let w = 0; w < ways.length; w++) s.fingers.left = { ...s.fingers.left, [name]: moved(s, w, shares[w]![n]! * near) };
     });
   }
 }

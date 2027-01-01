@@ -448,9 +448,10 @@ export function createMotion(asked = ''): Motion {
       at.y -= track(clip, 'handDown', into);
       handTurn = gunTurn.clone().multiply(round.multiply(turnAt(clip, 'leftTurn', u)));
       // Fingers come last, a moment after the wrist.
-      const late = timeIn(clip, into - life.fingersLast * (1 - holds) ** 3);
+      // Not at the port, where they must be where the gun is at that moment.
+      const late = clip === 'loadShell' ? u : timeIn(clip, into - life.fingersLast * (1 - holds) ** 3);
       // Taken over a short while, so that no finger snaps as it leaves the wood or comes to it.
-      const over = [-0.024, -0.016, -0.008, 0, 0.008, 0.016, 0.024].map((by) => read(clip, 'leftFingers', Math.max(0, late + by), true));
+      const over = [-3, -2, -1, 0, 1, 2, 3].map((k) => read(clip, 'leftFingers', Math.max(0, late + (clip === 'loadShell' ? 0 : k * 0.008)), true));
       left = holds === 1 ? POSES.grip.left : held(posed(over[0]!.map((_, i) => over.reduce((sum, each) => sum + each[i]!, 0) / over.length)));
       right = held(posed(read(clip, 'rightFingers', late, true)));
       lead.copy(vectorAt(clip, 'leftElbow', u));
