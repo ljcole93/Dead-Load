@@ -14,7 +14,9 @@ import {
   setFeedwater,
   startMachine,
   stepPlant,
+  stopAtDrive,
   stopMachine,
+  switchToRemote,
   turnFeedwaterValve,
 } from '../../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../../src/sim/world.ts';
@@ -250,5 +252,21 @@ test('what the game draws on a door stays inside its own places', () => {
       const inside = places.some(([, [x, y, w, h]]) => points.every(([px, py]) => px! > x - 0.001 && px! < x + w + 0.001 && py! > y - 0.001 && py! < y + h + 0.001));
       expect(inside, `${motor} ${JSON.stringify(points)} between ${min.y} and ${max.y}`).toBe(true);
     }
+  }
+});
+
+test('each drive’s knob turns with its own switch, with power or without, and its screen says where it is', () => {
+  const { things, watch } = createControllers((paint) => paint, () => [1, 0, 0]);
+  const corners = () => (things as Mesh[]).map((mesh) => Array.from(mesh.geometry.getAttribute('position').array));
+  watch(readPlant(allOn));
+  const remote = corners();
+  for (const motor of EACH) {
+    for (const p of [stopAtDrive(allOn, motor), dark(stopAtDrive(allOn, motor))]) {
+      watch(readPlant(p));
+      expect(corners().filter((now, i) => now.join() !== remote[i]!.join()), motor).toHaveLength(1);
+    }
+    expect(driveReadout(readPlant(stopAtDrive(allOn, motor)), motor)?.from).toBe('LOCAL');
+    watch(readPlant(switchToRemote(stopAtDrive(allOn, motor), motor)));
+    expect(corners(), motor).toEqual(remote);
   }
 });

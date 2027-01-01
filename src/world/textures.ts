@@ -300,6 +300,8 @@ const DOOR_SWATCHES = {
   runOn: '#58b67d', runOff: '#2c4535',
   overloadOn: '#ffae1a', overloadOff: '#4a3410',
   ledGreen: '#4fae74', ledRed: '#c2453a', ledOff: '#33383a',
+  // The selector's bar, and the mark on the end that points.
+  knob: '#8b8f88', knobTip: '#e9e4d6',
 } as const;
 export type DoorSwatch = keyof typeof DOOR_SWATCHES;
 const swatchLeft = (i: number) => 4 + i * 24;
@@ -380,7 +382,7 @@ function screen(pen: Pen, wide: number, tall: number, shown: DriveReadout | unde
   fill(pen, LCD_INK, 0, 0, wide, 12 * u);
   const fault = shown.state === 'fault';
   const bar = { color: LCD };
-  label(pen, 'REMOTE', 3 * u, 8.7 * u, 6.6 * u, { ...bar, align: 'left' });
+  label(pen, shown.from, 3 * u, 8.7 * u, 6.6 * u, { ...bar, align: 'left' });
   label(pen, { run: 'RUNNING', ready: 'READY', fault: 'FAULT' }[shown.state], 58 * u, 8.7 * u, 6.6 * u, bar);
   if (!fault) label(pen, `${shown.percent}%`, 97 * u, 8.7 * u, 6.6 * u, { ...bar, align: 'right' });
   const ink = { color: LCD_INK };

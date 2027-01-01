@@ -114,13 +114,18 @@ milestone 5.
   trip, and each is reset only where it is. Nothing is started or stopped at a
   machine: a pump or a fan on a drive is started and stopped at its drive or the
   board, and a fuel feeder at the board. A tripped motor is reset, then started
-  at its drive or the board. No alarm or words on the board or the handheld say
-  which it was: the player has to look. An overload trip lights the controller's amber lamp. A tripped breaker
+  at its drive: the board can't start it until it has been. One that stopped for
+  any other reason starts from the board. Each drive's switch is on REMOTE or
+  LOCAL. Start or Stop at the drive turns it to LOCAL, and then the board can
+  neither start nor stop that motor, though a trip still stops it and its speed
+  still follows the plant. It is turned back to REMOTE at the drive. No alarm or
+  words on the board or the handheld say which it was: the player has to look.
+  An overload trip lights the controller's amber lamp. A tripped breaker
   cuts the controller's power, so the lamp stays dark, and the breaker's handle
   rests halfway. In a blackout the lamp is dark for both.
 - A drive's keypad shows the motor's speed in rpm, with Hz, amps, torque, DC bus
-  volts and the demand in percent. After an overload trip it says "Motor
-  overload" with the speed it stopped at. With the breaker out, or in a blackout,
+  volts and the demand in percent, and LOCAL or REMOTE at the top. After an
+  overload trip it says "Motor overload" with the speed it stopped at. With the breaker out, or in a blackout,
   the screen and the lamps are all dead.
 - Speed follows demand: the fans the primary air, the pumps the feedwater. A pump alone at
   the most feedwater is at 100%, and two running share the work and turn slower.

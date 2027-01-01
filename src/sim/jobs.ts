@@ -11,11 +11,15 @@ import {
   type Equipment,
   type Machine,
   type Motor,
+  MOTORS,
   motorTripped,
   type Plant,
   readPlant,
+  startAtDrive,
   startMachine,
+  stopAtDrive,
   stopMachine,
+  switchToRemote,
   turnBoilerDrain,
   turnFeedwaterValve,
   turnIsolationValve,
@@ -106,7 +110,7 @@ function starting(machine: Machine): Task {
     wanted: (p) => !p.running[machine] && !(isMotor(machine) && motorTripped(p, machine)),
     whyNot: (p) => whyNot(p, machine),
     bitByBit: false,
-    act: (p) => startMachine(p, machine),
+    act: (p) => (isMotor(machine) ? startAtDrive(p, machine) : startMachine(p, machine)),
   };
 }
 
@@ -115,12 +119,21 @@ function stopping(machine: Machine): Task {
     wanted: (p) => p.running[machine],
     whyNot: () => undefined,
     bitByBit: false,
-    act: (p) => stopMachine(p, machine),
+    act: (p) => (isMotor(machine) ? stopAtDrive(p, machine) : stopMachine(p, machine)),
   };
 }
 
-const MOTORS: readonly string[] = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'] satisfies Motor[];
-const isMotor = (name: string): name is Motor => MOTORS.includes(name);
+const isMotor = (name: string): name is Motor => (MOTORS as readonly string[]).includes(name);
+
+/** Turns a drive's switch back. One that has tripped offers only its reset. */
+function remoting(motor: Motor): Task {
+  return {
+    wanted: (p) => p.inLocal[motor] && !motorTripped(p, motor),
+    whyNot: () => undefined,
+    bitByBit: false,
+    act: (p) => switchToRemote(p, motor),
+  };
+}
 
 /**
  * A reset at a motor's controller or at its breaker. Both are offered after a
@@ -156,6 +169,8 @@ function task({ does, what }: { does: string; what: string }, ticks: number): Ta
       return starting(what as Machine);
     case 'stop':
       return stopping(what as Machine);
+    case 'remote':
+      return remoting(what as Motor);
     case 'fix':
       return fixing(what as Equipment);
     case 'reset':

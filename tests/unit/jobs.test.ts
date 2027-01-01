@@ -61,11 +61,11 @@ test('every job is at a place on the map and is for something in the plant', () 
   const { running, broken } = coldPlant();
   for (const { at, does, what, seconds } of data.jobs) {
     expect(workplace(at), at).toBeDefined();
-    const things = does === 'start' || does === 'stop' ? running : does === 'fix' ? broken : does === 'reset' ? coldPlant().motorBreakerTripped : { feedwaterValve: 0, isolationValve: 0, boilerDrain: 0, breaker: 0 };
+    const things = does === 'start' || does === 'stop' ? running : does === 'fix' ? broken : does === 'reset' ? coldPlant().motorBreakerTripped : does === 'remote' ? coldPlant().inLocal : { feedwaterValve: 0, isolationValve: 0, boilerDrain: 0, breaker: 0 };
     expect(Object.keys(things), `${does} ${what}`).toContain(what);
     // Closing the breaker is all in the timing, so it is the one job done at a touch.
     if (does === 'connect') expect(seconds).toBe(0);
-    else expect(seconds).toBeGreaterThan(1);
+    else expect(seconds).toBeGreaterThanOrEqual(1);
     expect(seconds).toBeLessThan(15);
   }
   expect(new Set(JOBS.map((j) => j.id)).size).toBe(JOBS.length);
@@ -107,7 +107,7 @@ test('a tripped pump: start the standby by hand, then reset the first one to be 
     expect(labels(controller, p)).toEqual([`Reset pump ${letters[0]}`]);
     p = finish(p, `start ${standby}`);
     expect(readPlant(p).feedwaterFlow).toBeGreaterThan(0.5);
-    expect(labels(`${there} controller`, p)).toEqual([`Stop pump ${letters[1]}`]);
+    expect(labels(`${there} controller`, p)).toEqual([`Stop pump ${letters[1]}`, 'Switch to REMOTE']);
     p = finish(p, `fix ${struck}`);
     // A reset pump waits to be started, and takes over when the other one trips.
     expect(readPlant(p).running[struck]).toBe(false);

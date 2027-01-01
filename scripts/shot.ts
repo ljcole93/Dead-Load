@@ -687,7 +687,7 @@ async function gauges(say: Say): Promise<void> {
 
 /**
  * The longest way round for a tripped breaker: from the board to the drive, on
- * to the breaker and back to the board, walking.
+ * to the breaker, back to the drive to start it and then to the board, walking.
  */
 async function worst(say: Say): Promise<void> {
   const places = pumpPlaces();
@@ -714,10 +714,17 @@ async function worst(say: Say): Promise<void> {
   await tap(stage, 'Reset pump A');
   await stage.play(4.5);
   const reset = await lap();
-  await walk([18.2, 16.5], [24, 16.5], [24, 13], ...[...toPumps].reverse(), [24.5, 23.5]);
+  await walk([18.2, 16.5], [24, 16.5], [24, 13], [24.2, 12], places.controller.stand);
+  await face(...places.controller.face);
+  await tap(stage, 'Start pump A');
+  await stage.play(2.5);
+  await tap(stage, 'Switch to REMOTE');
+  await stage.play(1.5);
+  const started = await lap();
+  await walk([24.2, 12], ...[...toPumps].reverse(), [24.5, 23.5]);
   await face(26.5, 23.5);
   const back = await lap();
-  say(`Worst case for a tripped breaker, walking: controller reset at ${controller} s, breaker reset at ${reset} s, back at the board at ${back} s.`);
+  say(`Worst case for a tripped breaker, walking: controller reset at ${controller} s, breaker reset at ${reset} s, started at the drive and back in REMOTE at ${started} s, back at the board at ${back} s.`);
   await stage.close();
 }
 
@@ -805,17 +812,92 @@ async function drives(say: Say): Promise<void> {
     const z = south ? cabinet.maxZ + 1.4 : cabinet.minZ - 1.4;
     const stage = await open(`${RUNNING}&at=${x},${z},0,${south ? 0 : 180},-7`);
     const slug = name.toLowerCase().replaceAll(' ', '-');
-    const order = runs ? ['Stop', 'Start'] : ['Start', 'Stop'];
-    for (const does of [...order, order[0]!]) {
-      if (!(await stage.until(() => stage.page.getByRole('button', { name: `${does} ${label}`, exact: true }).isVisible(), 20))) throw new Error(`The ${name} drive never offered "${does} ${label}"`);
-      if ((await stage.page.locator('.use:visible').count()) !== 1) errors.push(`The ${name} drive offered more than "${does} ${label}"`);
+    const [first, second] = runs ? (['Stop', 'Start'] as const) : (['Start', 'Stop'] as const);
+    /** Waits for just these buttons, then pictures the door with them. */
+    const offers = async (buttons: string[], picture: string): Promise<void> => {
+      for (const button of buttons) {
+        if (!(await stage.until(() => stage.page.getByRole('button', { name: button, exact: true }).isVisible(), 20))) throw new Error(`The ${name} drive never offered "${button}"`);
+      }
+      if ((await stage.page.locator('.use:visible').count()) !== buttons.length) errors.push(`The ${name} drive offered more than ${buttons.join(' and ')}`);
+      for (const problem of await crowded(stage.page)) errors.push(`At the ${name} drive: ${problem}`);
       await stage.play(0.5);
-      await stage.picture(`drive-${slug}-${does.toLowerCase()}`);
-      await tap(stage, `${does} ${label}`);
-    }
+      await stage.picture(`drive-${slug}-${picture}`);
+    };
+    await offers([`${first} ${label}`], 'remote');
+    await tap(stage, `${first} ${label}`);
+    await offers([`${second} ${label}`, 'Switch to REMOTE'], `local-${second.toLowerCase()}`);
+    await tap(stage, `${second} ${label}`);
+    await offers([`${first} ${label}`, 'Switch to REMOTE'], `local-${first.toLowerCase()}`);
+    await tap(stage, 'Switch to REMOTE');
+    await offers([`${first} ${label}`], 'remote-again');
     await stage.close();
   }
   say('Stopped and started every motor at its drive.');
+}
+
+/**
+ * A tripped pump from start to finish: reset at its drive, refused at the board,
+ * started at the drive, refused again and then turned back to REMOTE.
+ */
+async function local(say: Say): Promise<void> {
+  const places = pumpPlaces();
+  const drive = `${places.controller.stand[0]},${places.controller.stand[1]},0,180,-7`;
+  const desk = '24.5,23.5,4,-90,0';
+  const stage = await open(`${RUNNING}&at=${drive}`);
+  const { page } = stage;
+  const { face } = walkerOn(stage, say);
+  const stand = async (place: string): Promise<void> => {
+    await page.evaluate((at) => (window as unknown as Game).standAt(at), place);
+    await stage.play(0.5);
+  };
+  const button = page.locator('#board button.switch', { hasText: 'Feed pump A' });
+  /** Presses pump A on the board, which has to answer with these words and change nothing. */
+  const refused = async (words: RegExp, state: RegExp, picture: string): Promise<void> => {
+    await stand(desk);
+    await face(26.5, 23.5);
+    await tap(stage, 'Use board');
+    await tap(stage, 'Machines');
+    await button.tap();
+    await stage.pictures(1);
+    if (!(await stage.until(() => page.locator('#board').getByText(words).isVisible(), 3))) errors.push(`The board never said ${words}`);
+    const said = (await button.textContent()) ?? '';
+    if (!state.test(said)) errors.push(`Pump A on the board said "${said}", not ${state}`);
+    await stage.picture(picture);
+    // Its words stay inside it on every size of phone.
+    for (const [width, height] of SIZES) {
+      await stage.resize(width, height);
+      const spills = await button.evaluate((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
+      if (spills) errors.push(`Pump A’s words spill out of its button on a screen ${width} by ${height}`);
+    }
+    await stage.resize(FULL.width, FULL.height);
+    await tap(stage, 'Leave');
+    await stand(drive);
+  };
+  await toggleTestMenu(stage);
+  await tap(stage, 'Trip feed pump');
+  await toggleTestMenu(stage);
+  await tap(stage, 'Reset pump A');
+  await stage.play(4.5);
+  await refused(/Start it at its drive/, /Stopped/, 'local-board-refused');
+  await stage.picture('local-drive-reset');
+  await tap(stage, 'Start pump A');
+  await stage.play(2.5);
+  await stage.picture('local-drive-local');
+  await refused(/REMOTE at its drive/, /Running\sin local/, 'local-board-in-local');
+  await tap(stage, 'Switch to REMOTE');
+  await stage.play(1.5);
+  await stage.picture('local-drive-remote');
+  // The board has it again.
+  await stand(desk);
+  await face(26.5, 23.5);
+  await tap(stage, 'Use board');
+  await tap(stage, 'Machines');
+  await button.tap();
+  await stage.pictures(1);
+  await page.locator('#board button.switch', { hasText: 'Press again to stop' }).tap();
+  if (!(await stage.until(async () => /Stopped/.test((await button.textContent()) ?? ''), 5))) errors.push(`The board did not stop pump A in REMOTE: ${await button.textContent()}`);
+  say('Reset pump A, was refused at the board, started it at its drive, was refused again, turned it to REMOTE and stopped it from the board.');
+  await stage.close();
 }
 
 /** The floor plans, and the notice on a phone held upright. */
@@ -1140,10 +1222,10 @@ async function cold(say: Say): Promise<void> {
 }
 
 // The longest first, so that none is left running alone at the end.
-const PARTS = { doors, chased, indoors, gauges, breakers, jobs, drives, worst, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
+const PARTS = { doors, chased, indoors, gauges, breakers, jobs, drives, local, worst, menu, outdoors, start, broken, operate, board, sprint, casualty, cold, thumbs, plans };
 type Part = keyof typeof PARTS;
 /** The order to report them in. */
-const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'drives', 'gauges', 'breakers', 'worst', 'casualty', 'outdoors', 'chased', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
+const ORDER: Part[] = ['thumbs', 'board', 'operate', 'sprint', 'indoors', 'jobs', 'drives', 'local', 'gauges', 'breakers', 'worst', 'casualty', 'outdoors', 'chased', 'plans', 'menu', 'start', 'broken', 'doors', 'cold'];
 const TOGETHER = 4;
 
 const asked = process.argv.slice(2);
