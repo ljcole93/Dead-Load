@@ -78,7 +78,7 @@ describe('A feed pump or a fan can also stop because its breaker tripped. Only r
       const fixed = reset(tripped, motor, right);
       expect(readPlant(fixed).running[motor]).toBe(false);
       expect(readPlant(startMachine(fixed, motor)).running[motor]).toBe(true);
-      for (const where of ['controller', 'breaker'] as const) expect(jobsAt(`${MOTORS[motor]} ${where}`, fixed)).toEqual([]);
+      expect([jobsAt(`${MOTORS[motor]} controller`, fixed).map((job) => job.label.split(' ')[0]), jobsAt(`${MOTORS[motor]} breaker`, fixed)]).toEqual([['Start'], []]);
     }
   });
 
