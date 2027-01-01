@@ -38,11 +38,19 @@
     "hz": [6.7, 10.9]
   },
   "drive": {
-    "about": "What a drive's keypad reads at 100% speed, and the volts on its DC bus while it has power. Torque goes with the square of the speed, and the current rises with torque from what the motor draws just turning. All of it is invented.",
+    "about": "What a drive's keypad reads at 100% speed, and the volts on its DC bus while it has power. Each motor has its own current just turning, idleAmps, and at full torque, fullAmps, and the current rises between them with torque. A pump's or a fan's torque goes with the square of the speed. A feeder drags a steady load, so its torque stays between the two shares in steadyTorque, from stopped to top speed. All of it is invented.",
     "topRpm": 1800,
     "topHz": 60,
-    "idleAmps": 48,
-    "fullAmps": 180,
+    "motors": {
+      "feedPumpA": { "idleAmps": 48, "fullAmps": 180 },
+      "feedPumpB": { "idleAmps": 48, "fullAmps": 180 },
+      "idFan": { "idleAmps": 44, "fullAmps": 165 },
+      "primaryAirFan": { "idleAmps": 34, "fullAmps": 128 },
+      "secondaryAirFan": { "idleAmps": 26, "fullAmps": 96 },
+      "fgrFan": { "idleAmps": 18, "fullAmps": 68 },
+      "feederA": { "idleAmps": 4, "fullAmps": 10, "steadyTorque": [0.6, 0.7] },
+      "feederB": { "idleAmps": 4, "fullAmps": 10, "steadyTorque": [0.6, 0.7] }
+    },
     "busVolts": 655
   },
   "gauge": {
