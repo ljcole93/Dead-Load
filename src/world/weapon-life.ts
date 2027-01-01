@@ -3,6 +3,7 @@
 // works the pump, and a time of its own for each movement. All of it is numbers
 // in weapon.json under life. Nothing here is drawn, and nothing presses a finger
 // further into the gun than the grip does.
+import { Quaternion, Vector3 } from 'three';
 import data from '../data/weapon.json' with { type: 'json' };
 import { type Clip, secondsOf } from './hand-moves.ts';
 import { along } from './hand-path.ts';
@@ -103,22 +104,53 @@ export function fingersIn(clip: Clip, t: number, seed = 0): Lifted {
   return out;
 }
 
-/** The fingers while it is only held: now and then a few of one hand's take a new hold. */
-export function fingersIdle(clock: number): Lifted {
-  const out = unlifted();
-  const { every, degrees, rise, fall } = life.idle;
+/** What is done just holding it, one of these at a time. */
+export type Shift = 'hold' | 'cant' | 'thumb';
+const SHIFTS: Shift[] = ['hold', 'cant', 'thumb'];
+
+/** One clear shift every so often, never the same twice running: by a random of its own. */
+export function shifts(): (clock: number) => { kind: Shift; age: number; way: number; is: number } {
   const next = chances(517);
   const between = ([low, high]: number[]) => low! + next() * (high! - low!);
-  for (let at = between(every) / 2; at <= clock; at += between(every)) {
-    const side = next() < 0.6 ? 'left' : 'right';
-    // The right forefinger is the trigger's.
-    const free = FINGERS.filter((name) => side === 'left' || name !== 'index');
-    const first = Math.floor(next() * free.length);
-    const names = Array.from({ length: next() < 0.5 ? 2 : 3 }, (_, i) => free[(first + i) % free.length]!);
-    const much = between(degrees);
-    names.forEach((name, i) => raise_(out, side, name, much * rises(clock - at - i * life.stagger * 2, rise, 0, fall)));
-  }
-  return out;
+  let at = between(life.idle.first);
+  let now = { kind: 'cant' as Shift, at: -99, way: 1, is: 0 };
+  return (clock) => {
+    if (clock >= at) {
+      const others = SHIFTS.filter((kind) => kind !== now.kind);
+      now = { kind: now.is ? others[Math.floor(next() * others.length)]! : 'hold', at, way: next() < 0.5 ? -1 : 1, is: now.is + 1 };
+      at += between(life.idle.every);
+    }
+    return { kind: now.kind, age: clock - now.at, way: now.way, is: now.is };
+  };
+}
+
+/** Up and down again: from nought to 1 in rise seconds, there for hold, and back in fall. */
+export const bump = (t: number, [rise, hold, fall]: number[]): number => rises(t, rise!, hold!, fall!);
+
+const WOOD = new Vector3(0, -0.013, 0);
+const PADS = new Vector3(0.04, -0.035, 0);
+const ALONG = new Vector3(0, 0, 1);
+
+/**
+ * The left hand's other hold on the wood, so far on the way to it from 0 to 1:
+ * slid along it and rolled round it, the heel coming off on the way. at and turn
+ * are the hand's on the gun, and are changed.
+ */
+export function newHold(at: Vector3, turn: Quaternion, far: number): void {
+  if (far <= 0) return;
+  const { slide, roll, heel } = life.newHold;
+  const about = (axis: Vector3, degrees: number) => {
+    const by = new Quaternion().setFromAxisAngle(ALONG, degrees * (Math.PI / 180));
+    const from = axis.clone().setZ(at.z);
+    at.sub(from).applyQuaternion(by).add(from);
+    turn.premultiply(by);
+  };
+  about(WOOD, roll * smooth((far - 0.2) / 0.8));
+  about(PADS, heel * Math.sin(Math.PI * far) ** 2 + life.newHold.set * smooth(far));
+  at.z -= slide * smooth(far / 0.85);
+  const [x, y] = life.newHold.off;
+  at.x += x! * smooth(far);
+  at.y += y! * smooth(far);
 }
 
 /** A hand's pose with its fingers lifted so far. */

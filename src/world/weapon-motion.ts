@@ -8,8 +8,8 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 import data from '../data/weapon.json' with { type: 'json' };
 import { type Clip, pumpTimes, read, secondsOf, turnAt, vectorAt } from './hand-moves.ts';
-import { FINGERS, POSES, type Pose, between, forearmOf, gripOf, held, shellIn } from './hands.ts';
-import { fingersIdle, fingersIn, lengthOf, lifted, timeIn, timeOf, track, unlifted } from './weapon-life.ts';
+import { FINGERS, type Finger, POSES, type Pose, between, forearmOf, gripOf, held, shellIn } from './hands.ts';
+import { bump, fingersIn, lengthOf, lifted, newHold, shifts, timeIn, timeOf, track, unlifted } from './weapon-life.ts';
 import { chances } from './weapon-shot.ts';
 import type { Walker } from './walker.ts';
 
@@ -54,6 +54,8 @@ export interface Frame {
   gunTurn: Quaternion;
   /** How far back the fore-end is. */
   pump: number;
+  /** How far the left hand is on the way to its other hold on the wood, from 0 to 1. */
+  regrip: number;
   /** How far back the trigger is drawn. */
   trigger: number;
   /** The left wrist, and how that hand is turned. */
@@ -100,6 +102,7 @@ const blend = (a: Frame, b: Frame, t: number): Frame => ({
   gunTurn: a.gunTurn.clone().slerp(b.gunTurn, t),
   pump: a.pump + (b.pump - a.pump) * t,
   trigger: a.trigger + (b.trigger - a.trigger) * t,
+  regrip: a.regrip + (b.regrip - a.regrip) * t,
   hand: mix(a.hand, b.hand, t),
   lead: mix(a.lead, b.lead, t),
   rightLead: mix(a.rightLead, b.rightLead, t),
@@ -196,6 +199,14 @@ export function createMotion(asked = ''): Motion {
   /** When in its movement a called pump began. */
   let began = 0;
 
+  /** The left hand's hold on the wood: where it is wanted, and how far it is on the way, from 0 to 1. */
+  let wanted = false;
+  let far = 0;
+  /** How much longer it keeps the new hold that a shot gave it. */
+  let stays = Infinity;
+  const shifting = shifts();
+  let shift = shifting(0);
+
   let steps = 0;
   /** How much longer everything is kept still. */
   let stopped = 0;
@@ -241,8 +252,10 @@ export function createMotion(asked = ''): Motion {
     const turned = turn(
       pitch + Math.sin(breath + 0.7) * carry.nod + lagPitch.at,
       yaw + Math.sin(breath / 2) * carry.drift + lagYaw.at,
-      roll + Math.sin(pace * Math.PI * 2) * carry.bobRoll * moving + lagRoll.at,
+      roll + Math.sin(pace * Math.PI * 2) * carry.bobRoll * moving + lagRoll.at + canted(part),
     );
+    // Canted, it swings about a line under the hands, as wrists turn it.
+    at.add(new Vector3(Math.sin(canted(part) * RADIANS) * life.idle.under, 0, 0));
     at.add(theirs.at);
     turned.premultiply(theirs.turn);
     // The body's own part: into the shoulder and out, and what a free hand leaves the other to carry.
@@ -268,6 +281,8 @@ export function createMotion(asked = ''): Motion {
     at.add(new Vector3(0, 0, back.at).applyQuaternion(turned));
     return { at, turned: turned.multiply(kicked) };
   };
+
+  const canted = (part: Part) => (part.move === 'hold' && shift.kind === 'cant' ? shift.way * life.idle.cant * bump(shift.age, life.idle.canting) : 0);
 
   /** How far back the fore-end is, in metres. */
   const pumped = (part: Part, t: number) => (part.move === 'hold' ? 0 : pump.travel * read(part.move, 'pump', timeIn(part.move, (t / part.seconds) * lengthOf(part.move)), true)[0]!);
@@ -366,6 +381,7 @@ export function createMotion(asked = ''): Motion {
     lagPitch.step(most(-player.pitch * carry.lag));
     lagRoll.step(most(player.yaw * carry.roll));
 
+    regrip(part, t);
     now = frame({ ...part, seconds: length }, t);
     if (cut) {
       // Eased over from where the last movement was left, so that nothing jumps.
@@ -390,6 +406,22 @@ export function createMotion(asked = ''): Motion {
       length = parts[index]!.seconds;
       if (parts[index]!.move === 'loadShell') length *= 1 + (chances(++loaded + 90)() - 0.5) * 2 * load.spread;
     }
+  }
+
+  /** The left hand changes its hold, only ever while the fore-end is at rest. */
+  function regrip(part: Part, t: number): void {
+    const { out, back: home, after, keeps } = life.newHold;
+    const idle = shift.is;
+    shift = shifting(clock);
+    if (part.move === 'fire') {
+      // Back to its first hold after the blow and before the pull, and on to the other after the push.
+      if (passed(t, life.newHold.homeward)) wanted = false;
+      if (passed(t, PUMPS.fire.home + after)) [wanted, stays] = [true, keeps];
+    } else if (part.move !== 'hold') wanted = false;
+    else if (shift.is !== idle && shift.kind === 'hold') [wanted, stays] = [!wanted, Infinity];
+    if (pumped(part, t) > 0.0005) return;
+    if (wanted && (stays -= STEP) <= 0) wanted = false;
+    far = clamp(far + (wanted ? STEP / out : -STEP / home));
   }
 
   /** This shot's shakes: how far each of the six is off now, from -1 to 1. */
@@ -431,7 +463,9 @@ export function createMotion(asked = ''): Motion {
     if (been.length > Math.round(life.elbow.follow * data.rate) + 1) been.shift();
     const trail = been[0]!.clone().sub(gun);
     const rightTrail = trail.clone();
-    let lifts = part.move === 'hold' ? fingersIdle(clock) : unlifted();
+    let lifts = unlifted();
+    const onWood = LEFT.at.clone();
+    const woodTurn = LEFT.turn.clone();
 
     if (part.move !== 'hold') {
       const clip = part.move;
@@ -451,9 +485,22 @@ export function createMotion(asked = ''): Motion {
       const over = [-3, -2, -1, 0, 1, 2, 3].map((k) => read(clip, 'leftFingers', Math.max(0, late + (clip === 'loadShell' ? 0 : k * 0.008)), true));
       left = holds === 1 ? POSES.grip.left : held(posed(over[0]!.map((_, i) => over.reduce((sum, each) => sum + each[i]!, 0) / over.length)));
       right = held(posed(read(clip, 'rightFingers', late, true)));
+      // The shell gone, the forefinger and thumb fold: after the push, and on the way back.
+      const folds =
+        clip === 'loadShell' ? smooth((u - load.click) / life.fold.seconds) * (1 - smooth((u - secondsOf(clip) + life.fold.open) / (life.fold.open - 0.02)))
+        : clip === 'loadEnd' ? smooth(into / life.fold.seconds) * (1 - smooth((into - 0.04) / life.fold.back))
+        : 0;
+      if (folds > 0) for (const name of ['thumb', 'index'] as const) left = { ...left, [name]: left[name].map((v, i) => v + (life.fold.pose[name][i]! - v) * folds) };
       lead.copy(vectorAt(clip, 'leftElbow', u));
       rightLead.copy(vectorAt(clip, 'rightElbow', u));
       // A hand on its way somewhere is led by its elbow.
+      if (holds > 0) {
+        const [was, turned] = [at.clone(), turnAt(clip, 'leftTurn', u)];
+        const moved = turned.clone();
+        newHold(was, moved, far);
+        at.lerp(was, holds);
+        handTurn = gunTurn.clone().multiply(turned.slerp(moved, holds));
+      }
       if (loads) trail.add(vectorAt(clip, 'leftAt', timeIn(clip, into + life.elbow.lead)).sub(vectorAt(clip, 'leftAt', u)).applyQuaternion(gunTurn));
       lifts = fingersIn(clip, into, clip === 'loadShell' ? loaded : 0);
       give = track(clip, 'giveLeft', into) * RADIANS;
@@ -485,6 +532,16 @@ export function createMotion(asked = ''): Motion {
       }
       hand = onGun(at.add(stray));
     }
+    if (part.move === 'hold') {
+      newHold(onWood, woodTurn, far);
+      onWood.z += back_;
+      hand = onGun(onWood);
+      handTurn = gunTurn.clone().multiply(woodTurn);
+      if (shift.kind === 'thumb') lifts.right.thumb = life.idle.thumb * bump(shift.age, life.idle.thumbing);
+    }
+    // The fingers loosen as the hand goes, and close on the wood again.
+    const going_ = Math.sin(Math.PI * far) ** 2;
+    for (const [name, degrees] of Object.entries(life.newHold.fingers)) lifts.left[name as Finger] = Math.max(lifts.left[name as Finger], degrees * going_);
     trail.clampLength(0, life.elbow.most);
     rightTrail.clampLength(0, life.elbow.most);
     const pulled = drawing(drawn(part, t));
@@ -514,6 +571,7 @@ export function createMotion(asked = ''): Motion {
       gunTurn,
       pump: back_,
       trigger: pulled.back,
+      regrip: far,
       hand,
       handTurn,
       thumb,

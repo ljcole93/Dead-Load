@@ -7,10 +7,10 @@ is 60 pictures a second, quarter speed the same pictures at 15.
 - `two-shots-*.mp4`: two shots, the second as soon as the first is done.
 - `reload-*.mp4`: three shells, with the start and the end.
 - `idle-*.mp4`: twelve seconds of just holding it.
-- `close-hands-eyes.jpg`: the game's own pictures, three times the size, every
-  second picture of the quarter speed videos. From the top: the shot and pump
-  (`shot-quarter.mp4`), left hand then right; the first shell
-  (`reload-quarter.mp4`), left hand then right.
+- `close-hands-eyes.jpg`: the game's own pictures, every second one, cut to
+  300 by 300. From the top: the shot and pump (`shot-*`), left hand then right;
+  the first shell (`reload-*`), left hand then right. The number on each is the
+  picture in its video.
 
 Movements from "Animated Shotgun" by JUST (@teenjust500),
 https://sketchfab.com/3d-models/animated-shotgun-e048ba220f9e49c29a3e808cddc22a0a,

@@ -19,11 +19,15 @@ const REGRIPS: [move: string, from: number, to: number, side: Side, fingers: str
   ['fire', 0, 0.15, 'right', ['little', 'ring', 'middle'], 20],
   ['fire', 0.13, 0.46, 'left', ['little', 'ring', 'middle'], 22], // the new hold before the pull
   ['fire', 0.12, 0.36, 'left', ['thumb'], 22], // and its thumb with them
-  ['fire', 0.14, 0.38, 'right', ['thumb'], 20],
+  ['fire', 0, 0.38, 'right', ['thumb'], 20], // up off the stock with the shot
   ['fire', 0.6, 0.82, 'right', ['thumb'], 18],
   ['fire', 0.36, 0.8, 'right', ['index'], 22], // off the trigger while the fore-end works
   ['fire', 0.55, 0.83, 'left', ['little', 'ring', 'thumb'], 18], // settling
   ['fire', 0.55, 0.85, 'right', ['little', 'ring'], 18],
+  // The slide to the new hold, after the push: the heel comes off and the fingers loosen.
+  ['fire', 0.56, 0.75, 'left', ['web', 'base', 'little', 'ring', 'middle', 'index', 'thumb'], 12],
+  // And its slide home, if it is still on the new hold when the next shot goes.
+  ['fire', 0.1, 0.34, 'left', ['web', 'base', 'little', 'ring', 'middle', 'index', 'thumb'], 12],
   ['lower', 0.12, 0.7, 'left', ['little', 'ring', 'middle'], 18], // letting go
   ['lower', 0.12, 0.7, 'right', ['little', 'ring', 'middle', 'thumb'], 18],
   ['loadStart', 0, 0.2, 'left', ['little', 'ring', 'index'], 8], // peeling off the wood
@@ -67,7 +71,7 @@ test.each([
   const at = gripOf(side).at;
   const measured = new Set<string>();
   const worst: Record<string, [number, string]> = {};
-  for (const [name, frames] of [...moving(), ['hold', film('hold', 0.5, 0.5)] as [string, Frame[]]])
+  for (const [name, frames] of [...moving(), ['hold', film('hold', 0.5, 0.5)] as [string, Frame[]], ['new hold', film('hold', 0.5, 1.8, 'fire').slice(60)] as [string, Frame[]]])
     frames.forEach((frame, n) => {
       // The right hand never lets go. The left does to load, and is not holding until it is back.
       const on = at.clone().add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);

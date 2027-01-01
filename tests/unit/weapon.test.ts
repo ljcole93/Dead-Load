@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import data from '../../src/data/weapon.json' with { type: 'json' };
 import { type Frame, type Moment, arm, createMotion, playing, shoulder, strain } from '../../src/world/weapon-motion.ts';
+import { newHold } from '../../src/world/weapon-life.ts';
 import { FINGERS, POSES, gripOf } from '../../src/world/hands.ts';
 import { chances, flashAt, lightAt } from '../../src/world/weapon-shot.ts';
 import type { Walker } from '../../src/world/walker.ts';
@@ -160,10 +161,13 @@ test('the left hand stays on the fore-end whenever it holds it, rolling and slid
     frames.forEach((frame, i) => {
       // Loading, it has hold at the very start of the first movement and the very end of the last.
       if (loading(frame)) return;
-      const on = grip.at.clone().add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);
+      // The hold it has: its first, or so far on the way to the other, slid and rolled on the wood.
+      const [at, turned] = [grip.at.clone(), grip.turn.clone()];
+      newHold(at, turned, frame.regrip);
+      const on = at.add(new Vector3(0, 0, frame.pump)).applyQuaternion(frame.gunTurn).add(frame.gun);
       // 6 mm off the wood to move, and 5 mm along it.
       expect(frame.hand.distanceTo(on), `${frame.move} place at ${i}`).toBeLessThan(0.012);
-      expect(degrees(frame.handTurn.angleTo(frame.gunTurn.clone().multiply(grip.turn))), `${frame.move} turn at ${i}`).toBeLessThan(6.5);
+      expect(degrees(frame.handTurn.angleTo(frame.gunTurn.clone().multiply(turned))), `${frame.move} turn at ${i}`).toBeLessThan(6.5);
       // Its fingers lift and close again, and never press further than the grip does.
       for (const name of FINGERS)
         frame.fingers.left[name].forEach((angle, k) => {
@@ -177,6 +181,20 @@ test('the left hand stays on the fore-end whenever it holds it, rolling and slid
         });
     });
   }
+});
+
+test('the left hand changes its hold only while the fore-end is at rest, and slides 1.5 to 2.5 cm', () => {
+  for (const frames of [...everything(), film('double', 3), film('hold', 25)]) {
+    frames.slice(1).forEach((b, i) => {
+      if (Math.min(frames[i]!.pump, b.pump) > 0.001) expect(Math.abs(b.regrip - frames[i]!.regrip), `${b.move} at ${i}`).toBeLessThan(1e-9);
+    });
+  }
+  const [at, turned] = [grip.at.clone(), grip.turn.clone()];
+  newHold(at, turned, 1);
+  expect(Math.abs(at.z - grip.at.z)).toBeGreaterThan(0.015);
+  expect(Math.abs(at.z - grip.at.z)).toBeLessThan(0.025);
+  expect(degrees(turned.angleTo(grip.turn))).toBeGreaterThan(6);
+  expect(degrees(turned.angleTo(grip.turn))).toBeLessThan(11);
 });
 
 test('neither wrist bends further than a wrist does', () => {
