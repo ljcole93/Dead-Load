@@ -49,6 +49,9 @@ function secondsToTrip(plant: Plant): number {
   return Infinity;
 }
 
+/** For the tests that play out hours of the plant a tick at a time: past Vitest's five seconds on a slow machine. */
+const SLOW = 30_000;
+
 test('every casualty leaves at least 45 seconds before a trip, except a fan trip, which is instant', () => {
   for (const load of [0.3, 0.6, 1]) {
     for (const levelControl of [false, true]) {
@@ -75,7 +78,7 @@ test('a fix made 40 seconds late still saves the plant, with the level controlle
       expect(readPlant(run(p, 600))).toMatchObject({ drumLevel: expect.closeTo(0.5, 1), steamPressure: expect.closeTo(1, 1) });
     }
   }
-});
+}, SLOW);
 
 test('a tripped pump or fan is refused until it is reset, and then waits to be started', () => {
   for (const machine of TRIPPING) {
@@ -168,8 +171,6 @@ function strikes(seed: number, plant: Plant, count: number): { seconds: number; 
   }
   return seen;
 }
-/** For the two tests that play out hours of the plant a tick at a time: past Vitest's five seconds on a slow machine. */
-const SLOW = 30_000;
 const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 test('casualties strike between the shortest and the longest wait apart, and sooner on a worn plant', () => {
