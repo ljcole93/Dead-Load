@@ -112,16 +112,17 @@ milestone 5.
   drive close by, in the motor controller cabinet, with an overload inside, and a
   breaker in the electrical room's switchgear. Either can
   trip, and each is reset only where it is. A tripped motor is then started at
-  the machine or the board. No alarm or words say which it was: the player has to
-  look. An overload trip lights the controller's amber lamp. A tripped breaker
+  the machine or the board. No alarm or words on the board or the handheld say
+  which it was: the player has to look. An overload trip lights the controller's amber lamp. A tripped breaker
   cuts the controller's power, so the lamp stays dark, and the breaker's handle
   rests halfway. In a blackout the lamp is dark for both.
-- A drive's screen shows motor speed in percent and nothing else, never a fault
-  code or a word. After an overload trip it shows 0. With the breaker out, or in a
-  blackout, the screen, the ammeter and the lamp are all dead.
+- A drive's keypad shows the motor's speed in rpm, with Hz, amps, torque, DC bus
+  volts and the demand in percent. After an overload trip it says "Motor
+  overload" with the speed it stopped at. With the breaker out, or in a blackout,
+  the screen and the lamps are all dead.
 - Speed follows demand: the fans the primary air, the pumps the feedwater. A pump alone at
   the most feedwater is at 100%, and two running share the work and turn slower.
-  The screen, the ammeter, the shaft and the pitch of the sound all show it. It
+  The screen, the shaft and the pitch of the sound all show it. It
   is a reading only: the feedwater valve still sets the flow.
 - Each feed pump has a mechanical gauge on its outlet, ahead of its own check
   valve, so it shows that pump alone and works in a blackout. A running pump holds

@@ -2,6 +2,7 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import { nextRandom } from '../sim/rng.ts';
 import { paintSign, signCells } from './signs-paint.ts';
+import type { DriveReadout } from './signs.ts';
 
 type Pen = CanvasRenderingContext2D;
 
@@ -107,9 +108,12 @@ export interface DialFace {
   reading: number;
   /** The game turns its needle, so none is painted. */
   live?: boolean;
+  /** Tells this face apart from another with the same unit. */
+  key?: string;
+  /** Zero is at the top, and the scale runs both ways from it. */
+  centerZero?: boolean;
 }
 
-const AMMETER: DialFace = { unit: 'A', top: 200, step: 50, reading: 0 };
 const LEVEL: DialFace = { unit: 'Level', top: 100, step: 25, reading: 0 };
 
 /** Round gauge faces side by side, four to a row. */
@@ -184,8 +188,8 @@ export const pressureFace = ([from, to]: [number, number]) =>
     }
   });
 
-function gauges(pen: Pen, faces: readonly DialFace[], needles = true): void {
-  faces.forEach(({ unit, top, step, ticks = 10, reading, live }, i) => {
+function gauges(pen: Pen, faces: readonly DialFace[]): void {
+  faces.forEach(({ unit, top, step, ticks = 10, reading, live, centerZero }, i) => {
     const x = 128 + (i % 4) * 256;
     pen.save();
     pen.translate(0, Math.floor(i / 4) * 256);
@@ -208,7 +212,8 @@ function gauges(pen: Pen, faces: readonly DialFace[], needles = true): void {
       pen.strokeStyle = '#1d1d1b';
       pen.lineWidth = 5;
       for (const way of [-1, 1]) {
-        pen.fillText(way < 0 ? 'SLOW' : 'FAST', x + way * 52, 70);
+        // Inside the arrows, clear of them.
+        pen.fillText(way < 0 ? 'SLOW' : 'FAST', x + way * 36, 95);
         const [from, to] = [-Math.PI / 2 + way * 0.34, -Math.PI / 2 + way * 0.95];
         pen.beginPath();
         pen.arc(x, 128, 92, from, to, way < 0);
@@ -240,12 +245,19 @@ function gauges(pen: Pen, faces: readonly DialFace[], needles = true): void {
       pen.moveTo(x + Math.cos(a) * (long ? 88 : 98), 128 + Math.sin(a) * (long ? 88 : 98));
       pen.lineTo(x + Math.cos(a) * 112, 128 + Math.sin(a) * 112);
       pen.stroke();
-      if (t % ticks === 0) pen.fillText(String(Number(((t / ticks) * step).toFixed(2))), x + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
+      if (t % ticks === 0) {
+        const number = String(Number(Math.abs((t / ticks) * step - (centerZero ? top / 2 : 0)).toFixed(2)));
+        // One that a painted needle would stand on is moved along, clear of it.
+        const room = (pen.measureText(number).width / 2 + 6) / 66;
+        const off = a - Math.PI * (0.75 + (reading / top) * 1.5);
+        const at = live || unit === 'Level' || Math.abs(off) >= room ? a : a - off + (off > 0 || (off === 0 && share <= 0.5) ? room : -room);
+        pen.fillText(number, x + Math.cos(at) * 66, 128 + Math.sin(at) * 66);
+      }
     }
     if (unit === 'Match') return pen.restore();
     // Under the ends of the scale on a level gauge, where it is clear of the numbers.
     pen.fillText(unit === 'Level' ? 'LEVEL %' : unit, x, unit === 'Level' ? 212 : 198);
-    if (unit === 'Level' || !needles || live) return pen.restore();
+    if (unit === 'Level' || live) return pen.restore();
     const needle = Math.PI * (0.75 + (reading / top) * 1.5);
     pen.lineWidth = 6;
     pen.beginPath();
@@ -259,60 +271,192 @@ function gauges(pen: Pen, faces: readonly DialFace[], needles = true): void {
   });
 }
 
-/**
- * What is written on a motor controller: its name plate, the ammeter's face, the
- * lamp's name, and what its screen and needle are drawn from. Each part is where
- * CONTROLLER_PARTS says.
- */
-export const controllerFace = (name: string) =>
-  canvas(512, 512, (pen) => {
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    const plate = (x: number, y: number, wide: number, tall: number, words: string) => {
-      pen.fillStyle = '#d8d5c8';
-      pen.fillRect(x, y, wide, tall);
-      pen.strokeStyle = '#8b897f';
-      pen.lineWidth = 4;
-      pen.strokeRect(x + 3, y + 3, wide - 6, tall - 6);
-      pen.fillStyle = '#1c1d1d';
-      const size = tall * 0.66;
-      pen.font = `bold ${size}px sans-serif`;
-      pen.font = `bold ${Math.min(size, (size * (wide - 28)) / pen.measureText(words).width)}px sans-serif`;
-      pen.fillText(words, x + wide / 2, y + tall / 2 + 2);
-    };
-    const { ammeter, lamp, needle, dead, glyphs } = CONTROLLER_PARTS;
-    plate(...CONTROLLER_PARTS.name, name);
-    plate(...lamp, 'Overload');
-    pen.save();
-    pen.translate(ammeter[0], ammeter[1]);
-    gauges(pen, [AMMETER], false);
-    pen.restore();
-    for (const [color, part] of [['#151513', needle], ['#131716', dead]] as const) {
-      pen.fillStyle = color;
-      pen.fillRect(part[0], part[1], part[2], part[3]);
-    }
-    // The screen's figures, four to a row, pale on a dim green. The one after the
-    // percent sign is left blank.
-    const [left, top, wide, tall] = glyphs;
-    pen.fillStyle = SCREEN_ON;
-    pen.fillRect(left, top, wide * 4, tall * 3);
-    pen.fillStyle = '#d3ecc8';
-    pen.font = `bold ${tall * 0.86}px monospace`;
-    [...SCREEN_GLYPHS].forEach((glyph, i) => pen.fillText(glyph, left + ((i % 4) + 0.5) * wide, top + (Math.floor(i / 4) + 0.55) * tall));
-  });
+/** Pixels of a cabinet's picture to a metre of its door, and the units its parts are drawn in: src/data sizes are 560 of them to a metre. */
+const DOOR_PIXELS = 1250;
+const DOOR_UNITS = 560;
+const INK = '#1b1d1e';
+const PALE = '#d5d2c6';
+const LCD = '#b9c8b4';
+const LCD_INK = '#1d2a22';
+const DOOR_PICTURE = [1024, 768] as const;
 
-const SCREEN_ON = '#2b4436';
-/** What a drive's screen can show, in the order they are in the picture. */
-export const SCREEN_GLYPHS = '0123456789% ';
-/** Where each part is in that picture: left, top, width and height in pixels. For glyphs it is where the first is, and its size. */
+/** Where each part of a cabinet's picture is: left, top, width and height in pixels. */
 export const CONTROLLER_PARTS = {
-  name: [0, 0, 512, 128],
-  ammeter: [0, 128, 256, 256],
-  lamp: [256, 128, 256, 64],
-  needle: [272, 200, 32, 32],
-  dead: [336, 200, 32, 32],
-  glyphs: [256, 256, 64, 80],
+  keypad: [0, 0, 319, 535],
+  screen: [328, 0, 268, 177],
+  namePlate: [328, 184, 500, 175],
+  warningSign: [328, 366, 275, 338],
+  disconnect: [610, 366, 325, 400],
+  selectorPlate: [0, 545, 263, 45],
+  platePower: [0, 595, 138, 38],
+  plateRun: [144, 595, 138, 38],
+  plateOverload: [0, 640, 138, 38],
+  plateReset: [144, 640, 125, 38],
 } as const;
+
+/** Plain colors for the lamps, lit and not, and for the keypad's own light. */
+const DOOR_SWATCHES = {
+  powerOn: '#efece0', powerOff: '#6b6a62',
+  runOn: '#58b67d', runOff: '#2c4535',
+  overloadOn: '#ffae1a', overloadOff: '#4a3410',
+  ledGreen: '#4fae74', ledRed: '#c2453a', ledOff: '#33383a',
+} as const;
+export type DoorSwatch = keyof typeof DOOR_SWATCHES;
+const swatchLeft = (i: number) => 4 + i * 24;
+const SWATCH_TOP = 700;
+
+/** The middle of a swatch, as a shape names it. */
+export const doorSwatchAt = (swatch: DoorSwatch): [number, number] => [
+  (swatchLeft(Object.keys(DOOR_SWATCHES).indexOf(swatch)) + 8) / DOOR_PICTURE[0],
+  1 - (SWATCH_TOP + 8) / DOOR_PICTURE[1],
+];
+
+/** Writes in drawing units, centered on x unless told otherwise, with y at the foot of the letters. */
+function label(pen: Pen, text: string, x: number, y: number, size: number, { color = INK, align = 'center', bold = true }: { color?: string; align?: CanvasTextAlign; bold?: boolean } = {}): void {
+  pen.fillStyle = color;
+  pen.textAlign = align;
+  pen.textBaseline = 'alphabetic';
+  pen.font = `${bold ? 'bold ' : ''}${size}px sans-serif`;
+  pen.fillText(text, x, y);
+}
+
+const fill = (pen: Pen, color: string, x: number, y: number, wide: number, tall: number) => {
+  pen.fillStyle = color;
+  pen.fillRect(x, y, wide, tall);
+};
+
+/** Draws one part of the picture, in drawing units from its top left corner. */
+function part(pen: Pen, name: keyof typeof CONTROLLER_PARTS, draw: (wide: number, tall: number) => void): void {
+  const [left, top, wide, tall] = CONTROLLER_PARTS[name];
+  const k = DOOR_PIXELS / DOOR_UNITS;
+  pen.save();
+  pen.beginPath();
+  pen.rect(left, top, wide, tall);
+  pen.clip();
+  pen.translate(left, top);
+  pen.scale(k, k);
+  draw(wide / k, tall / k);
+  pen.restore();
+}
+
+function plate(pen: Pen, wide: number, tall: number): void {
+  fill(pen, PALE, 0, 0, wide, tall);
+  pen.strokeStyle = INK;
+  pen.lineWidth = 1.5;
+  pen.strokeRect(0.75, 0.75, wide - 1.5, tall - 1.5);
+}
+
+/** The keypad's case and keys. The screen and the little light are drawn over it. */
+function keys(pen: Pen, wide: number, tall: number): void {
+  const u = wide / 100;
+  fill(pen, '#26292b', 0, 0, wide, tall);
+  fill(pen, '#4d5650', 8 * u, 9 * u, 84 * u, 84 * 0.66 * u);
+  const key = (x: number, y: number, w: number, h: number, words: string, color = '#767d7e') => {
+    pen.fillStyle = color;
+    pen.beginPath();
+    pen.roundRect(x * u, y * u, w * u, h * u, 2.4 * u);
+    pen.fill();
+    label(pen, words, (x + w / 2) * u, (y + h / 2 + 2.4) * u, (words.length > 4 ? 5.6 : 7) * u, { color: '#f0efe9' });
+  };
+  key(8, 80, 24, 13, 'MENU');
+  key(68, 80, 24, 13, 'BACK');
+  key(38, 80, 24, 13, '▲');
+  key(38, 97, 24, 13, 'ENTER');
+  key(8, 97, 24, 13, '◀');
+  key(68, 97, 24, 13, '▶');
+  key(38, 114, 24, 13, '▼');
+  key(8, 114, 24, 13, 'HELP');
+  key(68, 114, 24, 13, 'LOG');
+  key(8, 136, 24, 20, 'START', '#3f7a58');
+  key(38, 136, 24, 20, 'LOCAL');
+  key(68, 136, 24, 20, 'STOP', '#8a3d36');
+}
+
+/** The keypad's screen: dark with no power, the fault it stopped on, or what the motor is doing. */
+function screen(pen: Pen, wide: number, tall: number, shown: DriveReadout | undefined, stoppedAt: number): void {
+  const u = wide / 100;
+  if (!shown) return fill(pen, '#4d5650', 0, 0, wide, tall);
+  fill(pen, LCD, 0, 0, wide, tall);
+  fill(pen, LCD_INK, 0, 0, wide, 12 * u);
+  const fault = shown.state === 'fault';
+  const bar = { color: LCD };
+  label(pen, 'REMOTE', 3 * u, 8.7 * u, 6.6 * u, { ...bar, align: 'left' });
+  label(pen, { run: 'RUNNING', ready: 'READY', fault: 'FAULT' }[shown.state], 58 * u, 8.7 * u, 6.6 * u, bar);
+  if (!fault) label(pen, `${shown.percent}%`, 97 * u, 8.7 * u, 6.6 * u, { ...bar, align: 'right' });
+  const ink = { color: LCD_INK };
+  if (fault) {
+    label(pen, 'Motor overload', 50 * u, 27 * u, 11.5 * u, ink);
+    if (stoppedAt > 0) label(pen, `Stopped at ${stoppedAt} rpm`, 50 * u, 40 * u, 7.6 * u, { ...ink, bold: false });
+    label(pen, 'Press RESET', 50 * u, 57 * u, 8.4 * u, ink);
+    return;
+  }
+  label(pen, String(shown.rpm), 66 * u, 32 * u, 20 * u, { ...ink, align: 'right' });
+  label(pen, 'rpm', 70 * u, 32 * u, 8.5 * u, { ...ink, align: 'left', bold: false });
+  fill(pen, LCD_INK, 3 * u, 37 * u, 94 * u, 0.5 * u);
+  fill(pen, LCD_INK, 3 * u, 50 * u, 94 * u, 0.5 * u);
+  fill(pen, LCD_INK, 50 * u, 37 * u, 0.5 * u, 26 * u);
+  label(pen, `${shown.hz.toFixed(1)} Hz`, 25 * u, 47 * u, 9.4 * u, ink);
+  label(pen, `${shown.amps} A`, 75 * u, 47 * u, 9.4 * u, ink);
+  label(pen, `Torque ${shown.torque}%`, 25 * u, 60 * u, 6.9 * u, { ...ink, bold: false });
+  label(pen, `Bus ${shown.busVolts} V`, 75 * u, 60 * u, 6.9 * u, { ...ink, bold: false });
+}
+
+/**
+ * What is painted on a drive's door: its tag, the disconnect's and selector's
+ * words, the plates, the warning sign and the keypad, each where
+ * CONTROLLER_PARTS says. show paints its screen afresh.
+ */
+export function controllerFace([tag, source]: readonly string[]): { map: CanvasTexture; show(shown: DriveReadout | undefined, stoppedAt: number): void } {
+  let pen!: Pen;
+  const map = canvas(...DOOR_PICTURE, (p) => {
+    pen = p;
+    part(pen, 'namePlate', (wide, tall) => {
+      plate(pen, wide, tall);
+      let size = 25;
+      pen.font = `bold ${size}px sans-serif`;
+      size *= Math.min(1, (wide - 16) / pen.measureText(tag!).width);
+      label(pen, tag!, wide / 2, 35, size);
+      label(pen, source!, wide / 2, 66, 13.5, { bold: false });
+    });
+    part(pen, 'disconnect', (wide, tall) => {
+      fill(pen, '#8f9797', 0, 0, wide, tall);
+      label(pen, 'ON', 61.6, 26.9, 14);
+      label(pen, 'OFF', 118.7, 100, 12);
+      label(pen, 'DISCONNECT', 72.8, 167, 11);
+    });
+    part(pen, 'selectorPlate', (wide, tall) => {
+      plate(pen, wide, tall);
+      label(pen, 'LOCAL', 21, 14, 10);
+      label(pen, 'OFF', 54, 14, 10);
+      label(pen, 'REMOTE', wide - 27, 14, 10);
+    });
+    for (const [name, words] of [['platePower', 'POWER'], ['plateRun', 'RUN'], ['plateOverload', 'OVERLOAD'], ['plateReset', 'RESET']] as const) {
+      part(pen, name, (wide, tall) => {
+        plate(pen, wide, tall);
+        label(pen, words, wide / 2, tall / 2 + 4, words.length > 6 ? 10 : 11);
+      });
+    }
+    part(pen, 'warningSign', (wide, tall) => {
+      plate(pen, wide, tall);
+      pen.lineWidth = 2.5;
+      pen.strokeRect(1.25, 1.25, wide - 2.5, tall - 2.5);
+      fill(pen, '#8c2f28', 3, 3, wide - 6, 32);
+      label(pen, 'DANGER', wide / 2, 27, 23, { color: '#e9e4d6' });
+      label(pen, 'STORED ENERGY', wide / 2, 62, 12);
+      ['Turn off and wait', '5 minutes before', 'opening'].forEach((line, i) => label(pen, line, wide / 2, 92 + i * 17, 12.5, { bold: false }));
+    });
+    part(pen, 'keypad', (wide, tall) => keys(pen, wide, tall));
+    part(pen, 'screen', (wide, tall) => screen(pen, wide, tall, undefined, 0));
+    Object.values(DOOR_SWATCHES).forEach((color, i) => fill(pen, color, swatchLeft(i), SWATCH_TOP, 16, 16));
+  });
+  return {
+    map,
+    show(shown, stoppedAt) {
+      part(pen, 'screen', (wide, tall) => screen(pen, wide, tall, shown, stoppedAt));
+      map.needsUpdate = true;
+    },
+  };
+}
 
 /** What a room's machines have written on them. */
 export interface PlateList {

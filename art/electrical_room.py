@@ -856,14 +856,20 @@ def battery_charger(name, tag):
     word(door, 'name', f'Battery charger {tag}|480 V in · 125 V DC out')
     for item, unit in (('meterV', 'V'), ('meterA', 'A')):
         meter(door, item, unit, 0.034)
-    row(door, 'lamps', (GREEN, PALE, GLASS), 0.019)
+    # Four lamps, each named: on AC and floating, with nothing to report. The switch stands at float.
+    for item, paint, words in (('acOn', GREEN, 'AC ON'), ('float', GREEN, 'FLOAT'), ('equalize', GLASS, 'EQUALIZE'), ('alarm', GLASS, 'ALARM')):
+        row(door, f'{item}Lamp', (paint,), door.size(f'{item}Lamp')[0] / 2.2)
+        word(door, f'{item}Plate', words)
+    word(door, 'toFloat', 'FLOAT')
+    word(door, 'toEqualize', 'EQUALIZE')
     x, y, _ = door.at('knob')
     with door.item('knob'):
-        m.tube([(x, y, at), (x, y, at + 0.03)], [0.045, 0.038], DARK, sides=12)
+        m.tube([(x, y, at), (x, y, at + 0.022)], [0.04, 0.035], DARK, sides=12)
+        m.tube([(x + 0.018, y - 0.018, at + 0.028), (x - 0.024, y + 0.024, at + 0.028)], 0.007, WORN, sides=6)
     _, y, _ = door.at('vent')
     with door.item('vent'):
-        for k in range(9):
-            foot = y - 0.178 + k * 0.045
+        for k in range(8):
+            foot = y - 0.152 + k * 0.042
             m.box((-0.24, foot, at), (0.24, foot + 0.013, at + 0.011), CABINET, skip='north')
             m.box((-0.24, foot - 0.017, at), (0.24, foot, at + 0.0015), GLASS, skip='north')
     x, y, _ = door.at('hinge')
@@ -882,28 +888,31 @@ def dc_panel(name):
     m.panel((0, h / 2, deep), SOUTH, w - 0.05, h - 0.05, 0.02, DOOR)
     at = deep + 0.02
     # The breakers stand in a dark recess.
-    m.flat((0, 0.375, at + 0.001), SOUTH, 0.66, 0.64, DARK)
+    m.flat((0, 0.4, at + 0.001), SOUTH, 0.66, 0.67, DARK)
     door = Door(m, 'battery panel', (-w / 2 + 0.025, 0.025, at), SOUTH, (w - 0.05, h - 0.05))
-    word(door, 'name', 'DC panel DP-1|125 V DC')
-    for item, unit in (('meterV', 'V'), ('meterA', 'A')):
-        meter(door, item, unit, 0.034)
+    word(door, 'name', 'DC PANEL DP-1|125 V DC · from batteries')
+    meter(door, 'meterV', 'V', 0.034)
+    # The batteries' ammeter has its zero in the middle, to show them charging or draining.
+    meter(door, 'meterA', 'DC A', 0.034)
     # Two lamps that burn alike as long as neither side of the supply touches the building's steel.
     x, y, _ = door.at('lamps')
     with door.item('lamps'):
-        for across in (x - 0.035, x + 0.035):
-            m.tube([(across, y, at), (across, y, at + 0.014)], 0.022, DARK, sides=8)
-            light(m, (across, y, at + 0.016), SOUTH, 0.015, WHITE, 'glow')
-    names = ('Emergency|lights', 'Gauges', 'Breaker|controls', 'Emergency|oil pump', 'Relays', 'Spare')
+        for across, sign in ((x - 0.043, '+'), (x + 0.043, '−')):
+            m.tube([(across, y + 0.025, at), (across, y + 0.025, at + 0.014)], 0.027, DARK, sides=8)
+            light(m, (across, y + 0.025, at + 0.016), SOUTH, 0.018, WHITE, 'glow')
+            PLATES.word(m, (across, y - 0.035, at + 0.003), SOUTH, 0.034, sign, 0.034)
+    word(door, 'ground', 'DC GROUND')
+    names = ('Emergency|lights', 'Board|instruments', 'Switchgear|control', 'Emergency|oil pump', 'Protective|relays', 'Turbine|trip', 'Generator|field flash', 'Spare')
     for i, name in enumerate(names):
-        off = name == 'Spare'
+        # Two poles, one for plus and one for minus, tied together. Down is off.
+        up = -0.012 if name == 'Spare' else 0.012
         x, y, _ = door.at(f'breaker{i}')
         with door.item(f'breaker{i}'):
             m.panel((x, y, at + 0.001), SOUTH, *door.size(f'breaker{i}'), 0.026, CABLE)
-            m.box((x - 0.02, y - (0.03 if off else 0.0), at + 0.026), (x + 0.02, y + (0.0 if off else 0.03), at + 0.045), PALE, skip='north')
+            for across in (x - 0.036, x + 0.036):
+                m.box((across - 0.014, y + up - 0.014, at + 0.026), (across + 0.014, y + up + 0.014, at + 0.042), PALE, skip='north')
+            m.box((x - 0.022, y + up - 0.005, at + 0.032), (x + 0.022, y + up + 0.005, at + 0.044), PALE, skip='north east west')
         word(door, f'label{i}', name)
-    x, y, _ = door.at('latch')
-    with door.item('latch'):
-        m.box((x - 0.01, y - 0.07, at), (x + 0.01, y + 0.07, at + 0.025), DARK)
     door.close()
     conduits(m, h, RUN, (-0.25, -0.12, 0.12), radius=0.021)
     return m

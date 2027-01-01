@@ -66,11 +66,33 @@ const driveLive = ({ stationPowered, motorBreakerTripped }: Readings, motor: Mot
 /** The lamp on a motor controller. It needs power, so in a blackout or with the breaker out it is dark whatever has tripped. */
 export const overloadLit = (now: Readings, motor: Motor): boolean => driveLive(now, motor) && now.overloadTripped[motor];
 
-/** The number on a drive's screen, the motor's speed in percent. Nothing at all on a dead one. */
-export const driveScreen = (now: Readings, motor: Motor): number | undefined => (driveLive(now, motor) ? Math.round(now.motorSpeed[motor] * 100) : undefined);
+/** What a drive's keypad reads. Percent is of top speed. */
+export interface DriveReadout {
+  state: 'run' | 'ready' | 'fault';
+  percent: number;
+  rpm: number;
+  hz: number;
+  amps: number;
+  torque: number;
+  busVolts: number;
+}
 
-/** How far round its scale a controller's ammeter stands, from 0 to 1. It is a sign of life, not a measurement. */
-export const ammeterShare = (now: Readings, motor: Motor): number => now.motorSpeed[motor] * data.drive.ammeterAtTopSpeed;
+/** What the keypad reads for the speed the plant has. Nothing at all on a dead one. */
+export function driveReadout(now: Readings, motor: Motor): DriveReadout | undefined {
+  if (!driveLive(now, motor)) return undefined;
+  const speed = now.motorSpeed[motor];
+  const { topRpm, topHz, idleAmps, fullAmps, busVolts } = data.drive;
+  const torque = speed * speed;
+  return {
+    state: now.overloadTripped[motor] ? 'fault' : speed > 0 ? 'run' : 'ready',
+    percent: Math.round(speed * 100),
+    rpm: Math.round(speed * topRpm),
+    hz: speed * topHz,
+    amps: speed > 0 ? Math.round(idleAmps + (fullAmps - idleAmps) * torque) : 0,
+    torque: Math.round(torque * 100),
+    busVolts,
+  };
+}
 
 /** The face of the oil pump's pressure gauge. */
 export const OIL_FACE = units.boilerHouseDials.faces[units.boilerHouseDials.machines[data.needle.on as keyof typeof units.boilerHouseDials.machines]]!;

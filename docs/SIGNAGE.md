@@ -69,8 +69,9 @@ center unit doors take no tag or feed line.
             +-- LP-1 (turbine hall), LP-2 (boiler house), LP-3 (pump room)
 
     Chargers CH-1, CH-2 and batteries BT1 (through the battery disconnect)
-      -- 125 V DC -- DC panel DP-1: emergency lights, gauges, breaker controls,
-                     emergency oil pump, relays
+      -- 125 V DC -- DC panel DP-1: emergency lights, board instruments,
+                     switchgear control, emergency oil pump, protective relays,
+                     turbine trip, generator field flash
 
 T3 and T1 are on paper only: nothing is modeled for them. Voltages: 13.8 kV on
 the generator, its breaker, T1 and T2's high side; 480 V on SG1, MCC1, TS1, DG1
@@ -78,8 +79,8 @@ and the charger inputs; 208Y/120 V on LP-1 to LP-3; 125 V DC on the batteries,
 battery disconnect, DP-1 and charger outputs.
 
 A load that stood on two doors stays on one; the other says "Spare": yard lights
-stay on the switchgear; gauges, breaker controls, emergency lights and the emergency
-oil pump stay on the DC panel.
+stay on the switchgear; board instruments, switchgear control, emergency lights and
+the emergency oil pump stay on the DC panel.
 
 ## Terms (pull request 2, receptacles in 1)
 | Was | Becomes |
