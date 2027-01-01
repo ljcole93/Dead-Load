@@ -27,16 +27,16 @@ BUCKSTAYS = (1.85, 2.9, 5.5, 7.7, 9.45, 11.1, 12.55)
 
 def port(m, at, way):
     """
-    An overfire air port, shut: a short nozzle with a cover and the lever of its
-    damper. There are many, so each has only the faces that can be seen.
+    An overfire air port, open: a short nozzle with the dark inside it and the
+    lever of its damper turned up. There are many, so each has only the faces that can be seen.
     """
     along = (way[2], 0, -way[0])
     step = lambda out, aside=0, up=0: [p + w * out + u * aside + (up if i == 1 else 0) for i, (p, w, u) in enumerate(zip(at, way, along))]
     for start, end, radius, paint in ((0, 0.04, 0.2, STEEL), (0.04, 0.11, 0.13, WORN)):
         m.tube([step(start), step(end)], radius, paint, sides=8, caps=False)
         turns = [2 * math.pi * i / 8 for i in range(8)]
-        m.face([step(end, math.cos(a) * radius, math.sin(a) * radius) for a in turns], paint)
-    m.tube([step(0.11), step(0.11, 0.2, 0.2)], 0.012, GRIP, sides=3, caps=False)
+        m.face([step(end, math.cos(a) * radius, math.sin(a) * radius) for a in turns], SOOT if paint == WORN else paint)
+    m.tube([step(0.11), step(0.11, 0, 0.26)], 0.012, GRIP, sides=3, caps=False)
 
 
 def boiler(name, w, h, d, bottom=0):
@@ -705,6 +705,8 @@ MAKERS = {
     'Fuel feeder B': feeder,
     'ID fan': fan,
     'Primary air fan': fan,
+    'Secondary air fan': fan,
+    'FGR fan': fan,
     'Ash hopper': ash_hopper,
     'Dust collector': dust_collector,
     'Blowdown tank': blowdown_tank,

@@ -180,7 +180,7 @@ export interface Readings {
   turbineTripped: boolean;
   /**
    * How fast each motor's drive turns it, from 0, stopped, to 1, its top speed.
-   * Fans follow the air demand and pumps the feedwater demand. It is only a
+   * Each fan follows its own air or gas demand, the pumps the feedwater demand and the feeders the fuel demand. It is only a
    * reading: the flows go by the controls, as they did before.
    */
   motorSpeed: Readonly<Record<Motor, number>>;

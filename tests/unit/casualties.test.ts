@@ -168,6 +168,8 @@ function strikes(seed: number, plant: Plant, count: number): { seconds: number; 
   }
   return seen;
 }
+/** For the two tests that play out hours of the plant a tick at a time: past Vitest's five seconds on a slow machine. */
+const SLOW = 30_000;
 const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 test('casualties strike between the shortest and the longest wait apart, and sooner on a worn plant', () => {
@@ -185,7 +187,7 @@ test('casualties strike between the shortest and the longest wait apart, and soo
 test('the four casualties are equally likely, and strike only what is running', () => {
   const struck = strikes(1, runningPlant(1), 1000).map((s) => s.equipment);
   const shareOf = (...equipment: Equipment[]): number => mean(struck.map((e) => Number(equipment.includes(e))));
-  for (const share of [shareOf('feedPumpA'), shareOf('feedwaterValve'), shareOf('chuteA', 'chuteB'), shareOf('primaryAirFan', 'idFan')]) {
+  for (const share of [shareOf('feedPumpA'), shareOf('feedwaterValve'), shareOf('chuteA', 'chuteB', 'feederA', 'feederB'), shareOf('primaryAirFan', 'idFan', 'secondaryAirFan', 'fgrFan')]) {
     expect(share).toBeGreaterThan(0.2);
     expect(share).toBeLessThan(0.3);
   }
@@ -201,8 +203,8 @@ test('the four casualties are equally likely, and strike only what is running', 
     schedule = next.schedule;
     for (const e of EQUIPMENT) if (stopped(next.plant, e) && !stopped(oneFeeder, e)) left.add(e);
   }
-  expect(left).toEqual(new Set(['feedPumpA', 'chuteA', 'primaryAirFan', 'idFan']));
-});
+  expect(left).toEqual(new Set(['feedPumpA', 'chuteA', 'feederA', 'primaryAirFan', 'idFan', 'secondaryAirFan', 'fgrFan']));
+}, SLOW);
 
 test('the clock stops while the plant is down, but not for a casualty that is ignored', () => {
   const steady = runningPlant(0.6);
@@ -243,4 +245,4 @@ test('the scripted operator keeps the town powered through a shift of random cas
     expect(shift.powerSent, `seed ${seed}`).toBeGreaterThan(calm.powerSent * 0.3);
     expect(shift.powerSent, `seed ${seed}`).toBeLessThan(calm.powerSent);
   }
-});
+}, SLOW);

@@ -24,8 +24,10 @@ const GENERATOR = 'Backup generator';
 const ISOLATION = 'Steam isolation valve';
 const BREAKER = 'Generator breaker';
 const BOILER_HOUSE = ['Fuel feeder A', 'Fuel feeder B', 'ID fan controller', 'ID fan breaker', 'Primary air fan controller', 'Primary air fan breaker', 'Boiler drain'];
+/** The drives and breakers of the two newer fans and of the feeders. */
+const NEWER = ['Secondary air fan', 'FGR fan', 'Fuel feeder A', 'Fuel feeder B'].flatMap((name) => [`${name} controller`, `${name} breaker`]);
 /** Places that only show something. The feeders do too, and are listed above. */
-const READ_ONLY = [PUMP_A, PUMP_B, 'ID fan', 'Primary air fan', 'Sight glass', 'Level gauge'];
+const READ_ONLY = [PUMP_A, PUMP_B, 'ID fan', 'Primary air fan', 'Secondary air fan', 'FGR fan', 'Sight glass', 'Level gauge'];
 
 const job = (id: string): Job => JOBS.find((j) => j.id === id)!;
 const labels = (place: string, p: Plant): string[] => jobsAt(place, p).map((j) => j.label);
@@ -69,16 +71,16 @@ test('every job is at a place on the map and is for something in the plant', () 
     expect(seconds).toBeLessThan(15);
   }
   expect(new Set(JOBS.map((j) => j.id)).size).toBe(JOBS.length);
-  expect(WORKPLACES).toEqual([CONTROLLER_A, BREAKER_A, CONTROLLER_B, BREAKER_B, VALVE, GENERATOR, ISOLATION, BREAKER, ...BOILER_HOUSE, ...READ_ONLY]);
+  expect(WORKPLACES).toEqual([CONTROLLER_A, BREAKER_A, CONTROLLER_B, BREAKER_B, VALVE, GENERATOR, ISOLATION, BREAKER, ...BOILER_HOUSE, ...NEWER, ...READ_ONLY]);
 });
 
-test('nothing is started or stopped at a machine: drives have both, and feeders only the board', () => {
+test('nothing is started or stopped at a machine: drives have both', () => {
   const plants = [runningPlant(0.6), coldPlant(), breakDown(runningPlant(0.6), 'feedPumpA'), blackOut(runningPlant(0.6))];
   for (const p of plants) {
-    for (const machine of [PUMP_A, PUMP_B, 'ID fan', 'Primary air fan']) expect(labels(machine, p)).toEqual([]);
+    for (const machine of [PUMP_A, PUMP_B, 'ID fan', 'Primary air fan', 'Secondary air fan', 'FGR fan']) expect(labels(machine, p)).toEqual([]);
     for (const feeder of ['Fuel feeder A', 'Fuel feeder B']) expect(labels(feeder, p).filter((label) => /^(Start|Stop) /.test(label))).toEqual([]);
   }
-  for (const [at, what] of [[CONTROLLER_A, 'pump A'], [CONTROLLER_B, 'pump B'], ['ID fan controller', 'fan'], ['Primary air fan controller', 'fan']] as const) {
+  for (const [at, what] of [[CONTROLLER_A, 'pump A'], [CONTROLLER_B, 'pump B'], ['ID fan controller', 'fan'], ['Primary air fan controller', 'fan'], ['Secondary air fan controller', 'secondary fan'], ['FGR fan controller', 'FGR fan'], ['Fuel feeder A controller', 'feeder A'], ['Fuel feeder B controller', 'feeder B']] as const) {
     expect(labels(at, runningPlant(0.6))).toEqual([at === CONTROLLER_B ? `Start ${what}` : `Stop ${what}`]);
     expect(labels(at, coldPlant())).toEqual([`Start ${what}`]);
   }
@@ -87,7 +89,7 @@ test('nothing is started or stopped at a machine: drives have both, and feeders 
 
 test('with nothing wrong, the jobs are to start the standby pump, shut the steam off, stop a feeder or open the drain', () => {
   const steady = runningPlant(0.6);
-  expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Stop pump A', 'Start pump B', 'Close valve', 'Stop fan', 'Stop fan', 'Open drain']);
+  expect(WORKPLACES.flatMap((place) => labels(place, steady))).toEqual(['Stop pump A', 'Start pump B', 'Close valve', 'Stop fan', 'Stop fan', 'Open drain', 'Stop secondary fan', 'Stop FGR fan', 'Stop feeder A', 'Stop feeder B']);
   const said = (place: string) => lookAt(place, steady);
   expect(WORKPLACES.map((place) => [place, said(place)]).filter(([, words]) => words !== 'Running')).toEqual([
     [CONTROLLER_B, 'Stopped'], [BREAKER_B, 'Stopped'], [VALVE, '60%, set from the board'], [ISOLATION, 'Open'], [BREAKER, 'Closed'], ['Boiler drain', 'Shut'], [PUMP_B, 'Stopped'], ['Sight glass', 'Drum level 50%'], ['Level gauge', 'Drum level 50%'],

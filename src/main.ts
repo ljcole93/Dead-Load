@@ -165,8 +165,9 @@ function inReach(): InReach {
   if (atBoard) return { choices: [] };
   const job = jobNow(hands);
   if (job) return { place: job.at, choices: [{ label: 'Let go', act: () => (hands = letGo(hands)) }] };
-  const near: (InReach & { distance: number | undefined })[] = PLACES.map(({ name, at }) => ({
+  const near: (InReach & { distance: number | undefined; at?: (typeof PLACES)[number]['at'] })[] = PLACES.map(({ name, at }) => ({
     distance: reachTo(walker, at, SOLIDS),
+    at,
     place: name,
     choices: jobsAt(name, plant).map((job) => ({ label: jobLabel(hands, job), act: () => begin(job) })),
   }));
@@ -182,7 +183,10 @@ function inReach(): InReach {
   }
   const close = near.filter((n) => n.distance !== undefined).sort((a, b) => a.distance! - b.distance!);
   // A machine with nothing to do at it is still worth a look, but never hides something to use.
-  return close.find((n) => n.choices.length > 0) ?? close[0] ?? { choices: [] };
+  const found: InReach & { at?: (typeof PLACES)[number]['at'] } = close.find((n) => n.choices.length > 0) ?? close[0] ?? { choices: [] };
+  // Two breaker doors one over the other are reached from the same spot, so both are offered.
+  const stacked = near.filter((n) => n !== found && n.distance !== undefined && n.at && n.at.minX === found.at?.minX && n.at.minZ === found.at.minZ && n.at.maxZ === found.at.maxZ);
+  return { ...(found.place && { place: found.place }), choices: [found, ...stacked].flatMap((n) => n.choices) };
 }
 let last = performance.now();
 

@@ -42,13 +42,17 @@ PLATES = Plates('electrical-room.json')
 # The doors whose breakers the player resets, each with a big handle. The game
 # draws the handle itself, as it moves, where src/world/breakers.ts says.
 HANDLED = ('Primary air fan', 'Feed pump A', 'Feed pump B', 'ID fan')
+# The two with half-height doors, one over the other, where five drawers were, from the top down.
+HALF_HEIGHT = (('Secondary air fan', 0.83, 1.515), ('FGR fan', 0.14, 0.825))
+# The feeders' breakers are in the motor control center, each with a smaller handle.
+FEEDERS = ('Fuel feeder A', 'Fuel feeder B')
 # How high the handle's hub is, as src/world/breakers.ts has it.
 HUB = 1.1
 
 # What fills each metre of the switchgear, from north to south.
 BAYS = (
     ('drawers', ('Turbine hall lights', 'Boiler house lights', 'Pump room lights', 'Lights and receptacles', 'Fence', 'Gate', 'Yard lights')),
-    ('drawers', ('Control room', 'Safe room', 'Spare', 'Spare', 'Spare', 'Spare', 'Spare')),
+    ('drawers', ('Control room', 'Safe room')),
     ('breaker', 'Primary air fan'),
     ('relays', 'Relays'),
     ('breaker', 'Feed pump A'),
@@ -63,6 +67,8 @@ BAYS = (
 # What the plate on each of the switchgear's upper doors says: the name, and what the board can't tell.
 CUBICLES = {
     'Primary air fan': 'Primary|air fan|F-1',
+    'Secondary air fan': 'Secondary|air fan F-3',
+    'FGR fan': 'FGR fan|F-4',
     'Relays': 'Relays',
     'Feed pump A': 'Feed pump A|P-1A',
     'Station service transformer': 'Station service transformer|Supply from T2',
@@ -171,6 +177,15 @@ def switchgear(name, w, h, d, bottom):
                 with door.item(item):
                     m.tube([(x, y - 0.035, z), (x, y + 0.035, z)], 0.013, DARK, sides=6)
 
+        def handle_plate(door, hub=None):
+            """The plate a handle turns on, and its hub. The game draws the handle."""
+            x, y, z = door.at('handle')
+            across, tall = door.size('handle')
+            with door.item('handle'):
+                m.box((x, y - tall / 2, z - across / 2), (x + 0.008, y + tall / 2, z + across / 2), DARK, bevel=0.008)
+                at = y if hub is None else hub
+                m.tube([(x + 0.008, at, z), (x + 0.022, at, z)], 0.062, WORN, sides=14)
+
         def upright(kind, y0, y1, left=0.45, wide=0.9):
             """The door from y0 to y1, as seen from in front: its left edge is to the south."""
             return Door(m, kind, (front + 0.028, y0, mid + left), EAST, (wide, y1 - y0))
@@ -188,6 +203,15 @@ def switchgear(name, w, h, d, bottom):
                     m.box((x + 0.014, y - 0.038, z - 0.011), (x + 0.038, y + 0.038, z + 0.011), WORN, skip='west')
                 row(door, 'lamps', (GREEN, PALE, GLASS), 0.017)
                 door.close()
+            if len(names) < len(rows):
+                for name, y0, y1 in HALF_HEIGHT:
+                    slab(y0, y1, -0.44, 0.3)
+                    door = upright('switchgear breaker half', y0, y1, 0.3, 0.74)
+                    word(door, 'name', CUBICLES[name])
+                    handle_plate(door)
+                    warning(door, 'sign', 'Arc flash')
+                    hinges(door)
+                    door.close()
             # The cables of every drawer run down behind one tall door.
             slab(0.14, 2.07, 0.32, 0.46)
             door = upright('switchgear cable door', 0.14, 2.07, 0.46, 0.14)
@@ -203,12 +227,7 @@ def switchgear(name, w, h, d, bottom):
         slab(0.63, 1.4)
         if names in HANDLED:
             door = upright('switchgear breaker middle', 0.63, 1.4)
-            # The plate the handle turns on, and its hub. The game draws the handle.
-            x, y, z = door.at('handle')
-            across, tall = door.size('handle')
-            with door.item('handle'):
-                m.box((x, y - tall / 2, z - across / 2), (x + 0.008, y + tall / 2, z + across / 2), DARK, bevel=0.008)
-                m.tube([(x + 0.008, HUB, z), (x + 0.022, HUB, z)], 0.062, WORN, sides=14)
+            handle_plate(door, HUB)
             warning(door, 'sign', 'Arc flash')
         else:
             door = upright('switchgear window middle', 0.63, 1.4)
@@ -532,14 +551,22 @@ def motor_side(sections, h, d):
             spare = name == 'Spare'
             m.panel((front, top - tall / 2, mid), EAST, across, tall - 0.005, 0.02, door_paint)
             face = front + 0.02
-            door = Door(m, f'motor cabinet unit {part}', (face, top - tall + 0.0025, mid + across / 2), EAST, (across, tall - 0.005))
+            feeder = name in FEEDERS
+            door = Door(m, f'motor cabinet {"breaker" if feeder else "unit"} {part}', (face, top - tall + 0.0025, mid + across / 2), EAST, (across, tall - 0.005))
             word(door, 'name', UNITS[name])
-            # The switch, on the left of the door. It can't be opened with the switch up.
-            x, y, z = door.at('switch')
-            with door.item('switch'):
-                m.flat((x + 0.001, y, z), EAST, 0.052, 0.12, DARK)
-                at = y + (-0.015 if spare else 0.015)
-                m.box((x, at - 0.026, z - 0.009), (x + 0.044, at + 0.026, z + 0.009), WORN, skip='west')
+            if feeder:
+                x, y, z = door.at('handle')
+                wide_of, high_of = door.size('handle')
+                with door.item('handle'):
+                    m.box((x, y - high_of / 2, z - wide_of / 2), (x + 0.008, y + high_of / 2, z + wide_of / 2), DARK, bevel=0.006)
+                    m.tube([(x + 0.008, y, z), (x + 0.015, y, z)], 0.034, WORN, sides=10)
+            else:
+                # The switch, on the left of the door. It can't be opened with the switch up.
+                x, y, z = door.at('switch')
+                with door.item('switch'):
+                    m.flat((x + 0.001, y, z), EAST, 0.052, 0.12, DARK)
+                    at = y + (-0.015 if spare else 0.015)
+                    m.box((x, at - 0.026, z - 0.009), (x + 0.044, at + 0.026, z + 0.009), WORN, skip='west')
             x, y, z = door.at('lamps')
             with door.item('lamps'):
                 m.flat((x + 0.001, y, z), EAST, 0.2, 0.046, DARK)
@@ -552,7 +579,7 @@ def motor_side(sections, h, d):
                 warning(door, 'sign', 'Arc flash')
                 vent(door, 'vent', 4, door_paint, out=0.01)
                 vent(door, 'ventLow', 3, door_paint, out=0.01)
-            elif part >= 4:
+            elif part >= 4 and not feeder:
                 vent(door, 'vent', 3, door_paint, out=0.01)
             door.close()
             top -= tall

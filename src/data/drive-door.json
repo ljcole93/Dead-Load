@@ -24,6 +24,10 @@
     "Feed pump A": ["FEED PUMP A", "P-1A drive · 480 V · from SG1"],
     "Feed pump B": ["FEED PUMP B", "P-1B drive · 480 V · from SG1"],
     "Primary air fan": ["PRIMARY AIR FAN", "F-1 drive · 480 V · from SG1"],
-    "ID fan": ["ID FAN", "F-2 drive · 480 V · from SG1"]
+    "ID fan": ["ID FAN", "F-2 drive · 480 V · from SG1"],
+    "Secondary air fan": ["SECONDARY AIR FAN", "F-3 drive · 480 V · from SG1"],
+    "FGR fan": ["FGR FAN", "F-4 drive · 480 V · from SG1"],
+    "Fuel feeder A": ["FUEL FEEDER A", "M-5A drive · 480 V · from MCC1"],
+    "Fuel feeder B": ["FUEL FEEDER B", "M-5B drive · 480 V · from MCC1"]
   }
 }

@@ -75,7 +75,7 @@ function shift() {
     if (!control.on(now())) plant = press(plant, control.press(now())).plant;
   }
 
-  /** Every fan that isn't running, the ID fan first. The two without drives only have board buttons so far. */
+  /** Every fan that isn't running, the ID fan first. */
   function startFans(): void {
     for (const fan of ['idFan', 'primaryAirFan', 'secondaryAirFan', 'fgrFan'] as const) {
       if (!now().running[fan]) button(SWITCHES[fan]);
@@ -150,6 +150,11 @@ function shift() {
       job(`Fuel feeder ${side}`, `Clear chute ${side}`);
       wait(WALK_SECONDS);
       button(feeder);
+    } else if (what === 'feederA' || what === 'feederB' || what === 'secondaryAirFan' || what === 'fgrFan') {
+      // Nothing trips: reset it at its drive, start it there and give it back to the board.
+      const [at, thing] = what === 'secondaryAirFan' ? ['Secondary air fan', 'secondary fan'] : what === 'fgrFan' ? ['FGR fan', 'FGR fan'] : [`Fuel feeder ${side}`, `feeder ${side}`];
+      wait(WALK_SECONDS);
+      for (const label of [`Reset ${thing}`, `Start ${thing}`, 'Switch to REMOTE']) job(`${at} controller`, label);
     } else {
       const fan = what === 'primaryAirFan' ? 'Primary air fan' : 'ID fan';
       expect(now()).toMatchObject({ boilerTripped: true, fireLit: false });
@@ -197,10 +202,11 @@ test('a whole shift: from cold, run, all four casualties fixed by hand, tripped 
   expect(s.now().townPower).toBeGreaterThan(0.4);
   expect(s.trips).toEqual([]);
 
-  const kind = (e: Equipment): string => e.replace(/[AB]$/, '').replace(/^(primaryAir|id)Fan$/, 'fan');
+  // The four casualties, with a feeder's motor as one way its fuel stops, and the two fans that trip nothing on their own.
+  const kind = (e: Equipment): string => e.replace(/[AB]$/, '').replace(/^feeder$/, 'chute').replace(/^(primaryAir|id)Fan$/, 'fan').replace(/^(secondaryAir|fgr)Fan$/, 'air');
   const seen = new Set<string>();
-  s.startBreakdowns(1);
-  for (let count = 0; seen.size < 4; count++) {
+  s.startBreakdowns(6);
+  for (let count = 0; ['feedPump', 'feedwaterValve', 'chute', 'fan'].some((wanted) => !seen.has(wanted)); count++) {
     expect(count, `only saw ${[...seen].join()}`).toBeLessThan(20);
     const before = s.struck.length;
     const tripsBefore = s.trips.length;

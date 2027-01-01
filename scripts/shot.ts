@@ -785,7 +785,7 @@ async function casualty(say: Say): Promise<void> {
   await says('Turning, but no fuel is coming down');
   await stage.picture('casualty-sign');
   await tap(stage, 'Clear chute A');
-  await says('Stop feeder A first, at the board.');
+  await says('Stop feeder A first, at its drive or the board.');
   await stage.picture('casualty-refused');
   await atBoard(2, 'Stopped', 'casualty-stopped');
   await toFeeder();

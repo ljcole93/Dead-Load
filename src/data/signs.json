@@ -4,6 +4,8 @@
   "movers": {
     "primaryAirFan": { "shakes": ["Primary air fan"], "turns": { "on": "Primary air fan", "model": "Primary air fan turning", "at": [0.12, 0.848], "along": "z", "revsPerSecond": 0.9 } },
     "idFan": { "shakes": ["ID fan"], "turns": { "on": "ID fan", "model": "ID fan turning", "at": [0.12, 1.02], "along": "z", "revsPerSecond": 0.8 } },
+    "secondaryAirFan": { "shakes": ["Secondary air fan"], "turns": { "on": "Secondary air fan", "model": "Primary air fan turning", "at": [0.12, 0.848], "along": "z", "revsPerSecond": 0.9 } },
+    "fgrFan": { "shakes": ["FGR fan"], "turns": { "on": "FGR fan", "model": "Primary air fan turning", "at": [-0.12, 0.848], "along": "z", "revsPerSecond": 0.9 } },
     "feedPumpA": { "shakes": ["Feed pump A"], "turns": { "on": "Feed pump A", "model": "Feed pump turning", "at": [0.6, 0], "along": "x", "revsPerSecond": 1.2 } },
     "feedPumpB": { "shakes": ["Feed pump B"], "turns": { "on": "Feed pump B", "model": "Feed pump turning", "at": [0.6, 0], "along": "x", "revsPerSecond": 1.2 } },
     "feederA": { "shakes": ["Fuel feeder A"], "turns": { "on": "Fuel feeder A", "model": "Fuel feeder turning", "at": [0.5, 0.4], "along": "x", "revsPerSecond": 0.5 } },
