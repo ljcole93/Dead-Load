@@ -143,6 +143,7 @@ may change `src/data/map.json`.
   at a time, and a count of shells.
 - **Done when:** you can put down one of them walking at you from 6 m, without
   thinking about the buttons.
+- Arms through doors is done: the dead keep arm's length off a shut door, a standing section and the gate.
 
 ### 6. Hurt, dead, and try again
 - Siege. Check: phone.

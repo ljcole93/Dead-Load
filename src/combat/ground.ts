@@ -56,6 +56,7 @@ export function buildGround(station: typeof STATION = STATION) {
     floors: [{ ...around, top: 0 }, ...DECKS, ...STAIRS] as readonly Rect[],
     /** What never moves. */
     fixed: [...SOLIDS.filter((s) => s.kind !== 'fence'), ...gate] as readonly Rect[],
+    gate: gate as readonly Rect[],
     doors: DOORS as readonly Rect[],
     sections: sectionSolids(station) as readonly Rect[],
   };

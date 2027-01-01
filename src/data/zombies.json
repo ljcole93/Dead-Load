@@ -15,7 +15,7 @@
   "row": { "about": "Where ?pose stands one of each look to show a movement, side on to whoever stands east of them.", "x": 10.6, "z": 24, "apart": 2.1, "facingDegrees": 0 },
   "states": {
     "once": ["Hit", "HitLeft", "HitRight", "FallChest", "FallHead", "FallLeft", "FallRight", "FallLegs", "FallBack"],
-    "about": "Which movement shows what one of the dead is doing. A list is picked from by where the shot landed, the first if none is named for that place; strength is near for a killing shot from within about 2 m, which throws it back. once is done one time and then holds its last pose, until the state after it. holds stays at the last pose of another state. into is how long to blend into it from any other movement, in seconds: nought where the pose before it is the same one.",
+    "about": "Which movement shows what one of the dead is doing. A list is picked from by where the shot landed, the first if none is named for that place; strength is near for a killing shot from within about 2 m, which throws it back. cramped is shown instead of any of them where a door or a section leaves no room for the fall to go anywhere, and drops where it stands. once is done one time and then holds its last pose, until the state after it. holds stays at the last pose of another state. into is how long to blend into it from any other movement, in seconds: nought where the pose before it is the same one.",
     "idle": { "movement": "Idle", "into": 0.6 },
     "walk": { "movement": "Walk", "into": 0.3 },
     "chase": { "movement": "Chase", "into": 0.3 },
@@ -38,6 +38,7 @@
         { "movement": "FallLegs", "where": "legs", "strength": "far" },
         { "movement": "FallBack", "where": "any", "strength": "near" }
       ],
+      "cramped": "FallHead",
       "into": 0.1, "once": true, "then": "down"
     },
     "down": { "holds": "fall", "into": 0 }
