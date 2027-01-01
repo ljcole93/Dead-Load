@@ -421,7 +421,7 @@ export function controllerFace([tag, source]: readonly string[]): { map: CanvasT
     part(pen, 'disconnect', (wide, tall) => {
       fill(pen, '#8f9797', 0, 0, wide, tall);
       label(pen, 'ON', 61.6, 26.9, 14);
-      label(pen, 'OFF', 118.7, 100, 12);
+      label(pen, 'OFF', 124, 100, 12);
       label(pen, 'DISCONNECT', 72.8, 167, 11);
     });
     part(pen, 'selectorPlate', (wide, tall) => {
@@ -492,7 +492,7 @@ export const plates = ({ dials: faces, signs, words }: PlateList) => {
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     words.forEach((word, i) => {
-      const [text, shape] = typeof word === 'string' ? [word, 4] : (word as [string, number]);
+      const [text, shape, rivets] = typeof word === 'string' ? [word, 4] : (word as [string, number, string?]);
       const [x, y] = [(i % 4) * 256, end + Math.floor(i / 4) * 64];
       // Drawn as wide as the plate is for its height, then squeezed into the cell, so that the mesh stretches it back.
       const wide = 64 * shape;
@@ -505,8 +505,8 @@ export const plates = ({ dials: faces, signs, words }: PlateList) => {
       pen.lineWidth = 3;
       pen.strokeRect(3, 3, wide - 6, 58);
       pen.fillStyle = '#5d5c56';
-      // A narrow plate has no room for its two screws.
-      for (const at of shape < 2 ? [] : [13, wide - 13]) {
+      // A narrow plate has no room for its two screws, and one may go without them for a long word.
+      for (const at of shape < 2 || rivets === 'no rivets' ? [] : [13, wide - 13]) {
         pen.beginPath();
         pen.arc(at, 32, 4, 0, Math.PI * 2);
         pen.fill();

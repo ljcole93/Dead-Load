@@ -126,7 +126,7 @@ class Plates:
             self.list = json.load(f)['plates']
         # A name is its words, with "|" between lines, and how many times wider
         # than tall its plate is: 4, unless it says otherwise.
-        self.words = [(word, 4) if isinstance(word, str) else tuple(word) for word in self.list['words']]
+        self.words = [(word, 4) if isinstance(word, str) else tuple(word[:2]) for word in self.list['words']]
         self.wide = 1024
         self.signs, self.below = sign_cells(self.list['signs'], len(self.list['dials']))
         self.tall = self.below + 64 * math.ceil(len(self.list['words']) / 4)
@@ -201,7 +201,7 @@ def controller(name, w, h, d, bottom):
     m.box(*corners('disconnect', 0.03), WORN, skip='north')
     x, y = middle('disconnect')
     y -= 0.01
-    m.tube([(x, y, face + 0.03), (x, y, face + 0.045)], 0.06, DARK, sides=14)
+    m.tube([(x, y, face + 0.03), (x, y, face + 0.045)], 0.05, DARK, sides=14)
     m.box((x - 0.013, y - 0.075, face + 0.045), (x + 0.013, y + 0.075, face + 0.062), STEEL, skip='north')
     # A frame stands round the keypad, so that it sits sunk in it.
     left, low, wide, tall = items['keypad']
