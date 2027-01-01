@@ -23,10 +23,14 @@ export type Machine =
   | 'backupGenerator';
 
 /** What can go wrong by itself, each in its own way. A chute is above the feeder with its letter. */
-export type Equipment = 'feedPumpA' | 'feedPumpB' | 'feedwaterValve' | 'chuteA' | 'chuteB' | 'primaryAirFan' | 'idFan';
+export type Equipment = Motor | 'feedwaterValve' | 'chuteA' | 'chuteB';
 
-/** The machines driven by a motor with an overload in its controller. */
-export type Motor = 'feedPumpA' | 'feedPumpB' | 'primaryAirFan' | 'idFan';
+/** The machines driven by a motor with a drive of its own, and an overload in it. */
+export const MOTORS = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'] as const satisfies readonly Machine[];
+export type Motor = (typeof MOTORS)[number];
+
+const eachMotor = <T>(of: (motor: Motor) => T): Readonly<Record<Motor, T>> =>
+  Object.fromEntries(MOTORS.map((motor) => [motor, of(motor)])) as Record<Motor, T>;
 
 /** The steps the plant can refuse. A machine's name means starting it. */
 export type Step =
@@ -55,6 +59,10 @@ export interface Plant {
   broken: Readonly<Record<Equipment, boolean>>;
   /** A motor stopped by its breaker in the switchgear. `broken` is then its overload, so the two are reset apart. */
   motorBreakerTripped: Readonly<Record<Motor, boolean>>;
+  /** A drive whose switch is on LOCAL, which only its drive can start or stop. The rest are on REMOTE. */
+  inLocal: Readonly<Record<Motor, boolean>>;
+  /** A motor that has tripped, either way, and not been started at its drive since. The board can't start it. */
+  startAtDriveDue: Readonly<Record<Motor, boolean>>;
   /** Charge left in the batteries. They run down in the dark and refill with the supply. */
   battery: number;
   /** Fuel waiting above the feeders. */
@@ -130,6 +138,10 @@ export interface Readings {
   overloadTripped: Readonly<Record<Motor, boolean>>;
   /** A motor whose breaker has tripped and hasn't been reset at the switchgear. */
   motorBreakerTripped: Readonly<Record<Motor, boolean>>;
+  /** A drive whose switch is on LOCAL rather than REMOTE. */
+  inLocal: Readonly<Record<Motor, boolean>>;
+  /** It has tripped and not been started at its drive since, so the board can't start it. */
+  startAtDriveDue: Readonly<Record<Motor, boolean>>;
   airDemand: number;
   airFlow: number;
   secondaryDemand: number;
@@ -207,12 +219,7 @@ const NOTHING_BROKEN: Plant['broken'] = {
   idFan: false,
 };
 
-const NO_BREAKER_TRIPPED: Plant['motorBreakerTripped'] = {
-  feedPumpA: false,
-  feedPumpB: false,
-  primaryAirFan: false,
-  idFan: false,
-};
+const NO_MOTOR = eachMotor(() => false);
 
 /** Stopped by its overload or its breaker, and so not to be started. */
 export const motorTripped = (p: Plant, motor: Motor): boolean => p.broken[motor] || p.motorBreakerTripped[motor];
@@ -252,7 +259,9 @@ export function runningPlant(load: number): Plant {
       backupGenerator: true,
     },
     broken: NOTHING_BROKEN,
-    motorBreakerTripped: NO_BREAKER_TRIPPED,
+    motorBreakerTripped: NO_MOTOR,
+    inLocal: NO_MOTOR,
+    startAtDriveDue: NO_MOTOR,
     battery: 1,
     fuelBin: data.normalBinLevel,
     air,
@@ -481,6 +490,20 @@ export const stopMachine = (p: Plant, machine: Machine): Plant => ({
   running: { ...p.running, [machine]: false },
 });
 
+const turnSwitch = (p: Plant, motor: Motor, local: boolean): Plant => ({ ...p, inLocal: { ...p.inLocal, [motor]: local } });
+
+/** Start pressed at a motor's drive, which turns its switch to LOCAL. A refused one changes nothing. */
+export function startAtDrive(p: Plant, motor: Motor): Plant {
+  if (whyNot(p, motor)) return p;
+  return turnSwitch({ ...startMachine(p, motor), startAtDriveDue: { ...p.startAtDriveDue, [motor]: false } }, motor, true);
+}
+
+/** Stop pressed at a motor's drive, which turns its switch to LOCAL. */
+export const stopAtDrive = (p: Plant, motor: Motor): Plant => turnSwitch(stopMachine(p, motor), motor, true);
+
+/** Gives a motor back to the board. */
+export const switchToRemote = (p: Plant, motor: Motor): Plant => turnSwitch(p, motor, false);
+
 /** Starts blowing leftover fuel out of the furnace. It can run before a trip is reset. */
 export const startPurge = (p: Plant): Plant => (whyNot(p, 'startPurge') ? p : { ...p, purgeTicks: 1 });
 
@@ -630,8 +653,10 @@ export function readPlant(p: Plant): Readings {
     safetyValves: safetyValves(p),
     feedwaterFlow: feedwaterFlow(p),
     feedPumpTripped: { feedPumpA: motorTripped(p, 'feedPumpA'), feedPumpB: motorTripped(p, 'feedPumpB') },
-    overloadTripped: { feedPumpA: p.broken.feedPumpA, feedPumpB: p.broken.feedPumpB, primaryAirFan: p.broken.primaryAirFan, idFan: p.broken.idFan },
+    overloadTripped: eachMotor((motor) => p.broken[motor]),
     motorBreakerTripped: p.motorBreakerTripped,
+    inLocal: p.inLocal,
+    startAtDriveDue: p.startAtDriveDue,
     isolationValve: p.isolationValve,
     boilerDrain: p.boilerDrain,
     airDemand: p.airDemand,

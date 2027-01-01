@@ -1,13 +1,16 @@
 // A scripted operator who brings the plant up from cold and runs it at full
 // load. It goes by the gauges and presses one thing at a time, like a player at
 // the board. With casualties on, it walks out to fix them and presses nothing
-// until it is back.
+// until it is back. A motor that tripped it also starts at its drive, and then
+// gives back to the board.
 import { createSchedule, EQUIPMENT, fix, resetBreaker, type Schedule, stepCasualties, whyNotFix } from '../src/sim/casualties.ts';
 import {
   closeBreaker,
   coldPlant,
   type Machine,
   type Motor,
+  MOTORS,
+  motorTripped,
   type Plant,
   readPlant,
   resetBoiler,
@@ -17,13 +20,16 @@ import {
   setFuel,
   setLevelControl,
   setLoad,
+  startAtDrive,
   startMachine,
   startPurge,
   stepPlant,
   stopMachine,
+  switchToRemote,
   whyNot,
 } from '../src/sim/plant.ts';
 import { TICKS_PER_SECOND } from '../src/sim/world.ts';
+import { press as pressButton, SWITCHES } from '../src/ui/boardActions.ts';
 
 const SECONDS_BETWEEN_PRESSES = 2;
 /** To walk to a casualty and fix it, and then to walk back. */
@@ -31,6 +37,10 @@ const SECONDS_OUT = 20;
 const SECONDS_BACK = 15;
 /** More again for a tripped breaker: the controller’s lamp is dark, so it is about 17 m on to the switchgear, and a second reset. */
 const SECONDS_TO_BREAKER = 15;
+/** And from the switchgear back to the drive, to start it there. */
+const SECONDS_BACK_TO_DRIVE = 10;
+/** Start at a drive, then the switch back to REMOTE. */
+const SECONDS_AT_DRIVE = 3;
 /** How finely it moves a control. */
 const STEP = 0.05;
 /** Fuel for warming the boiler, and enough air to purge and to burn it. */
@@ -39,10 +49,20 @@ const WARMING_AIR = 0.6;
 
 const inSteps = (value: number): number => Math.min(1, Math.max(0, Math.round(value / STEP) * STEP));
 
-const MOTORS: Motor[] = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'];
 /** The ID fan first, as no other starts without it. */
 const START_UP: Machine[] = ['backupGenerator', 'idFan', 'primaryAirFan', 'conveyor', 'secondaryAirFan', 'fgrFan'];
 const LIGHTING: Machine[] = ['oilPump', 'burnerA', 'burnerB'];
+
+/** Its button at the board, which starts a stopped machine, if the board can. */
+const board = (p: Plant, machine: keyof typeof SWITCHES & Machine): Plant => pressButton(p, SWITCHES[machine].press(readPlant(p))).plant;
+/** Any machine from the board. The generator has no button there that it goes by. */
+const start = (p: Plant, machine: Machine): Plant => (machine === 'backupGenerator' ? startMachine(p, machine) : board(p, machine));
+
+/** At a motor's drive: start it there if the board may not, then hand it back to the board. */
+const atDrive = (p: Plant, motor: Motor): Plant => switchToRemote(p.startAtDriveDue[motor] ? startAtDrive(p, motor) : p, motor);
+/** Whether there is any call to walk out to a drive. */
+const owed = (p: Plant, motor: Motor): boolean =>
+  !motorTripped(p, motor) && (p.startAtDriveDue[motor] ? !whyNot(p, motor) : p.inLocal[motor]);
 
 /** What to press before walking out to a casualty, or no change if nothing is that urgent. */
 function pressFirst(p: Plant): Plant {
@@ -57,7 +77,10 @@ function pressFirst(p: Plant): Plant {
   return !now.fireLit && now.feedwaterDemand !== refill ? setFeedwater(p, refill) : p;
 }
 
-const startFeedPump = (p: Plant): Plant => startMachine(p, whyNot(p, 'feedPumpA') ? 'feedPumpB' : 'feedPumpA');
+function startFeedPump(p: Plant): Plant {
+  const a = board(p, 'feedPumpA');
+  return a === p ? board(p, 'feedPumpB') : a;
+}
 
 /** From a trip or from cold to wood on the bed: purge, warm the bed if it needs it, then feed it. */
 function light(p: Plant): Plant {
@@ -75,8 +98,10 @@ function light(p: Plant): Plant {
 function press(p: Plant): Plant {
   const now = readPlant(p);
   const stopped = START_UP.find((machine) => !now.running[machine]);
-  if (stopped) return startMachine(p, stopped);
+  if (stopped) return start(p, stopped);
   if (!now.running.feedPumpA && !now.running.feedPumpB) return startFeedPump(p);
+  // A pump just started at its drive leaves two running, and one is enough.
+  if (now.running.feedPumpA && now.running.feedPumpB) return board(p, 'feedPumpB');
   if (now.turbineTripped && !whyNot(p, 'resetTurbine')) return resetTurbine(p);
   if (!now.running.feederA) return light(p);
   if (!now.running.feederB) return startMachine(p, 'feederB');
@@ -132,8 +157,21 @@ export function runShift(seconds: number, seed?: number): Shift {
       const first = pressFirst(p);
       const broken = first === p ? EQUIPMENT.find((equipment) => !whyNotFix(first, equipment)) : undefined;
       const breaker = first === p ? MOTORS.find((motor) => p.motorBreakerTripped[motor]) : undefined;
-      job = broken ? (at) => fix(at, broken) : breaker ? (at) => resetBreaker(at, breaker) : undefined;
-      if (job) away = (SECONDS_OUT + SECONDS_BACK + (broken ? 0 : SECONDS_TO_BREAKER)) * TICKS_PER_SECOND;
+      const drive = first === p ? MOTORS.find((motor) => owed(p, motor)) : undefined;
+      const motor = breaker ?? MOTORS.find((m) => m === broken) ?? drive;
+      let seconds = SECONDS_OUT + SECONDS_BACK;
+      if (broken) job = (at) => fix(at, broken);
+      else if (breaker) {
+        job = (at) => resetBreaker(at, breaker);
+        seconds += SECONDS_TO_BREAKER + SECONDS_BACK_TO_DRIVE;
+      } else job = drive ? (at) => at : undefined;
+      // A motor's reset takes it to the drive, so it is started there on the same walk.
+      if (job && motor) {
+        const reset = job;
+        job = (at) => atDrive(reset(at), motor);
+        seconds += SECONDS_AT_DRIVE;
+      }
+      if (job) away = seconds * TICKS_PER_SECOND;
       else p = first === p ? press(p) : first;
     }
     const before = readPlant(p);

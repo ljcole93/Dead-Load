@@ -2,7 +2,7 @@
 // strikes. What each one does to the plant is worked out in plant.ts.
 import data from '../data/casualties.json' with { type: 'json' };
 import night from '../data/night.json' with { type: 'json' };
-import { type Equipment, type Motor, type Plant, readPlant } from './plant.ts';
+import { type Equipment, type Motor, MOTORS, type Plant, readPlant } from './plant.ts';
 import { nextRandom } from './rng.ts';
 
 /** Each casualty, as the equipment it can strike. */
@@ -15,13 +15,16 @@ const CASUALTIES: readonly (readonly Equipment[])[] = [
 
 export const EQUIPMENT: readonly Equipment[] = CASUALTIES.flat();
 
-const MOTORS: readonly Equipment[] = ['feedPumpA', 'feedPumpB', 'primaryAirFan', 'idFan'];
-const isMotor = (equipment: Equipment): equipment is Motor => MOTORS.includes(equipment);
+const isMotor = (equipment: Equipment): equipment is Motor => (MOTORS as readonly Equipment[]).includes(equipment);
+
+/** After a trip of either kind, only its drive can start it the first time. */
+const startDue = (p: Plant, motor: Motor): Plant['startAtDriveDue'] => ({ ...p.startAtDriveDue, [motor]: true });
 
 /** Stops a pump or a fan by its breaker rather than its overload. Again changes nothing. */
 export function tripBreaker(p: Plant, motor: Motor): Plant {
   if (p.motorBreakerTripped[motor]) return p;
-  return { ...p, motorBreakerTripped: { ...p.motorBreakerTripped, [motor]: true }, running: { ...p.running, [motor]: false } };
+  const motorBreakerTripped = { ...p.motorBreakerTripped, [motor]: true };
+  return { ...p, motorBreakerTripped, running: { ...p.running, [motor]: false }, startAtDriveDue: startDue(p, motor) };
 }
 
 /** Puts a motor's breaker back on. One that hasn't tripped is left as it is. */
@@ -55,7 +58,7 @@ export function breakDown(p: Plant, equipment: Equipment): Plant {
     case 'chuteB':
       return { ...p, broken };
     default:
-      return { ...p, broken, running: { ...p.running, [equipment]: false } };
+      return { ...p, broken, running: { ...p.running, [equipment]: false }, startAtDriveDue: startDue(p, equipment) };
   }
 }
 

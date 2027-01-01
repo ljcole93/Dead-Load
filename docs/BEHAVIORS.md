@@ -94,6 +94,10 @@ so a new entry takes the next free one wherever it sits.
     resetting the breaker, at its door in the switchgear, lets it start again.
     Resetting the overload at its controller does nothing then, and the other way
     round, and no alarm or words say which it was.
+62. A pump or a fan that has tripped has to be started at its drive after its
+    reset, as the board can't start it until then. Starting or stopping at a
+    drive leaves its switch in local, and the board can neither start nor stop
+    that motor until the switch is turned back to remote there.
 
 Red means act now. Amber means find out why. Each alarm arrives with the system
 it watches, so some come after milestone 3.
@@ -112,10 +116,10 @@ it watches, so some come after milestone 3.
 
 | # | Casualty | What the player notices | Where to go and what to do | If ignored |
 | --- | --- | --- | --- | --- |
-| 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily. Its outlet gauge drops right down | Start the standby pump from the board, or at its drive. Reset the tripped one, at the drive by it or at its breaker | Boiler trips on low level |
+| 14 | Feed pump trips | Feedwater flow drops to zero, level falls steadily. Its outlet gauge drops right down | Start the standby pump from the board, or at its drive. Reset the tripped one, at the drive by it or at its breaker, start it at its drive, then turn the switch back to REMOTE | Boiler trips on low level |
 | 15 | Feedwater valve sticks | Valve demand moves but flow doesn't. With little water getting away, the running pump's outlet gauge stands high | Free it or work it by hand at the valve | Level drifts to a trip |
 | 16 | Fuel chute plugs | Pressure sags, one feeder turns with no fuel | Stop that feeder at the board, clear the chute at the boiler | Pressure and output keep falling |
-| 17 | Fan trips | The draft noise stops and the boiler trips | Reset the fan, at the drive by it or at its breaker, purge, relight | No power until it's fixed |
+| 17 | Fan trips | The draft noise stops and the boiler trips | Reset the fan, at the drive by it or at its breaker, start it at its drive, turn the switch back to REMOTE, purge, relight | No power until it's fixed |
 | 18 | Drum level gauge drifts | One gauge disagrees with the others. Automatic control follows the bad one and drives real level the opposite way | Switch to a good gauge, or read the sight glass at the drum | Trip with the board showing nothing wrong |
 | 19 | Wet fuel | Pressure and furnace temperature fall while fuel feed climbs | Lower load, switch to dry stock in the yard | Slow loss of the fire |
 | 20 | Fuel conveyor stops | Bin level falls with everything else normal | Clear the belt outside, in the yard | Fire goes out when the bin empties |

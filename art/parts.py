@@ -211,11 +211,9 @@ def controller(name, w, h, d, bottom):
         m.box((x0, y0, face), (x1, y1, face + 0.018), WORN, skip='north')
     for lamp in ('lampPower', 'lampRun', 'lampOverload'):
         m.tube([(*middle(lamp), face), (*middle(lamp), face + 0.012)], items[lamp][2] / 2, DARK, sides=10)
-    # The selector, its bar turned to the right, which is remote.
+    # The selector's collar. The game draws its bar, which turns.
     x, y = middle('selector')
     m.tube([(x, y, face), (x, y, face + 0.02)], items['selector'][2] / 2, DARK, sides=14)
-    dx, dy = math.sin(math.radians(40)) * 0.034, math.cos(math.radians(40)) * 0.034
-    m.tube([(x - dx, y - dy, face + 0.027), (x + dx, y + dy, face + 0.027)], 0.008, WORN, sides=6)
     m.tube([(*middle('reset'), face), (*middle('reset'), face + 0.014)], items['reset'][2] / 2, DARK, sides=10)
     m.tube([(*middle('reset'), face + 0.014), (*middle('reset'), face + 0.035)], 0.026, GRIP, sides=10)
     # The fan that draws the heat out, on the roof, and beside it the conduit.

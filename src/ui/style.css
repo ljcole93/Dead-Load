@@ -679,6 +679,9 @@ body {
 .switch b {
   color: var(--dim);
   font-weight: 400;
+  /* A motor in local says so on a line of its own. */
+  white-space: pre-line;
+  text-align: center;
 }
 
 .switch.on b {

@@ -4,6 +4,8 @@ import data from '../data/board.json' with { type: 'json' };
 import plant from '../data/plant.json' with { type: 'json' };
 import {
   type Machine,
+  type Motor,
+  MOTORS,
   type Plant,
   type Readings,
   resetBoiler,
@@ -29,15 +31,22 @@ export interface Press {
   act: (p: Plant) => Plant;
   /** The step this is, if the plant can refuse it. */
   step?: Step;
+  /** Why the board itself can't, where the plant could. */
+  no?: (p: Plant) => string | undefined;
   /** Said first, and only a second press goes ahead. For whatever stops or trips something. */
   ask?: string;
 }
 
 /** Does what the button does. If the plant refuses, it stays as it was and this has its reason. */
-export const press = (p: Plant, { act, step }: Press): { plant: Plant; reason: string | undefined } => ({
-  plant: act(p),
-  reason: step && whyNot(p, step),
-});
+export function press(p: Plant, { act, step, no }: Press): { plant: Plant; reason: string | undefined } {
+  const mine = no?.(p);
+  return { plant: mine ? p : act(p), reason: mine ?? (step && whyNot(p, step)) };
+}
+
+const IN_LOCAL = 'It’s in LOCAL. Turn its switch to REMOTE at its drive.';
+const START_AT_DRIVE = 'Start it at its drive.';
+
+const isMotor = (name: Machine): name is Motor => (MOTORS as readonly Machine[]).includes(name);
 
 /** Up or down to the next whole step, going by the percentage on show. */
 export function nextSetting(from: number, direction: 1 | -1, most: number): number {
@@ -100,15 +109,20 @@ export interface Switch {
 
 function machine(label: string, name: Machine, words: [on: string, off: string] = ['Running', 'Stopped']): Switch {
   const on = (now: Readings): boolean => now.running[name];
+  const local = (now: Readings): boolean => isMotor(name) && now.inLocal[name];
+  // The plant's own reason comes first, so that a tripped motor says only that it won't start.
+  const atDrive = (p: Plant): string | undefined => (isMotor(name) && p.startAtDriveDue[name] ? (whyNot(p, name) ?? START_AT_DRIVE) : undefined);
   return {
     label: () => label,
-    state: (now) => (on(now) ? words[0] : words[1]),
+    state: (now) => `${on(now) ? words[0] : words[1]}${local(now) ? '\nin local' : ''}`,
     on,
     lamp: true,
-    press: (now) =>
-      on(now)
+    press: (now) => {
+      if (local(now)) return { act: (p) => p, no: () => IN_LOCAL };
+      return on(now)
         ? { act: (p) => stopMachine(p, name), ask: 'Press again to stop' }
-        : { act: (p) => startMachine(p, name), step: name },
+        : { act: (p) => startMachine(p, name), step: name, no: atDrive };
+    },
   };
 }
 

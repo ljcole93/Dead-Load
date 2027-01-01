@@ -1,8 +1,9 @@
 // What the game draws on the drives' cabinets: the tag, the plates, the warning
-// sign, the keypad with its screen, and the lamps. The rooms draw the cabinets
+// sign, the keypad with its screen, the lamps and the selector's knob, which
+// turns. The rooms draw the cabinets
 // themselves, from art/parts.py, and src/data/drive-door.json says where each of
 // these goes. Each cabinet's door is one shape, drawn at once.
-import { BufferGeometry, CircleGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, CircleGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import door from '../data/drive-door.json' with { type: 'json' };
 import jobs from '../data/jobs.json' with { type: 'json' };
@@ -22,6 +23,8 @@ const UNIT = FACE.wide / 100;
 const GLASS = { x: FACE.x, y: FACE.y + FACE.tall / 2 - (9 + (84 * 0.66) / 2) * UNIT, wide: 84 * UNIT, tall: 84 * 0.66 * UNIT };
 const LED = { x: FACE.x, y: FACE.y + FACE.tall / 2 - 72 * UNIT, radius: 2.6 * UNIT };
 const LAMP_RADIUS = 0.024;
+/** The selector's bar, and how far it turns to each side of straight up: right is REMOTE, left LOCAL. */
+const KNOB = { long: 0.07, wide: 0.018, deep: 0.014, tip: 0.018, out: 0.027, turn: (40 * Math.PI) / 180 };
 /** How far in front of the door each is. The case of the disconnect and the lamps' collars stand proud. */
 const OUT = { flat: 0.003, keypad: 0.004, glass: 0.006, led: 0.007, disconnect: 0.031, lamp: 0.0135 };
 /** How far behind the cabinet's front the face of its door is. */
@@ -55,9 +58,13 @@ interface Face {
   glass: [number, number];
   led: [number, number];
   lamps: [number, number][];
+  knob: [number, number];
+  /** The knob's corners in each place it can be. */
+  poses: Record<DriveReadout['from'], ArrayLike<number>>;
   /** How the station's light falls on the door, for all that doesn't glow. */
   light: readonly number[];
   paint(shown: DriveReadout | undefined, stoppedAt: number): void;
+  local: boolean;
   /** What the screen last said, and the speed it had when last not tripped. */
   text: string;
   rpm: number;
@@ -79,12 +86,33 @@ function color(face: Face, [first, count]: [number, number], swatch: DoorSwatch)
   uv.needsUpdate = true;
 }
 
+/** The bar through the middle of the selector, turned this far from straight up, with its pointing end marked. */
+function knobAt(turn: number, z: number): BufferGeometry {
+  const { x, y } = middle(ITEMS.selector);
+  const { long, wide, deep, tip } = KNOB;
+  const parts = [new BoxGeometry(wide, long - tip, deep).translate(0, -tip / 2, 0), new BoxGeometry(wide, tip, deep).translate(0, (long - tip) / 2, 0)];
+  parts.forEach((part, i) => {
+    const [u, v] = doorSwatchAt(i ? 'knobTip' : 'knob');
+    for (let k = 0; k < part.getAttribute('uv').count; k++) part.getAttribute('uv').setXY(k, u, v);
+  });
+  return mergeGeometries(parts).rotateZ(turn).translate(x, y, z);
+}
+
+/** Turns the knob. It is a real thing on the door, so it shows with or without power. */
+function turnKnob(face: Face, local: boolean): void {
+  const position = face.picture.getAttribute('position');
+  (position.array as Float32Array).set(face.poses[local ? 'LOCAL' : 'REMOTE'], face.knob[0] * 3);
+  position.needsUpdate = true;
+  face.local = local;
+}
+
 function show(face: Face, now: Readings): void {
+  if (face.local !== now.inLocal[face.motor]) turnKnob(face, now.inLocal[face.motor]);
   const shown = driveReadout(now, face.motor);
   // A drive remembers the speed it tripped at, even through a loss of power.
   if (!now.overloadTripped[face.motor]) face.rpm = shown?.rpm ?? 0;
   const fault = overloadLit(now, face.motor);
-  const text = JSON.stringify(shown && [shown.state, shown.percent, shown.rpm, shown.hz.toFixed(1), shown.amps, face.rpm]) ?? '';
+  const text = JSON.stringify(shown && [shown.state, shown.from, shown.percent, shown.rpm, shown.hz.toFixed(1), shown.amps, face.rpm]) ?? '';
   if (text === face.text) return;
   face.text = text;
   face.paint(shown, face.rpm);
@@ -120,10 +148,13 @@ export function createControllers(lit: (paint: MeshBasicMaterial) => MeshBasicMa
       showing(quad(FACE, face + OUT.keypad), CONTROLLER_PARTS.keypad),
       showing(quad(middle(ITEMS.disconnect), face + OUT.disconnect), CONTROLLER_PARTS.disconnect),
       ...PLATES.map((name) => showing(quad(middle(ITEMS[name]), face + OUT.flat), CONTROLLER_PARTS[name])),
+      knobAt(-KNOB.turn, face + KNOB.out),
     ];
     // Where each starts among the merged corners.
     const parts = flat.map((shape, i): [number, number] => [flat.slice(0, i).reduce((sum, before) => sum + before.getAttribute('position').count, 0), shape.getAttribute('position').count]);
-    for (const shape of flat) shape.rotateY(turn).translate((cabinet.minX + cabinet.maxX) / 2, cabinet.bottom, (cabinet.minZ + cabinet.maxZ) / 2);
+    const place = (shape: BufferGeometry) => shape.rotateY(turn).translate((cabinet.minX + cabinet.maxX) / 2, cabinet.bottom, (cabinet.minZ + cabinet.maxZ) / 2);
+    for (const shape of flat) place(shape);
+    const poseAt = (to: number) => place(knobAt(to, face + KNOB.out)).getAttribute('position').array;
     const picture = mergeGeometries(flat);
     const at = new Vector3(0, FACE.y, face).applyAxisAngle(new Vector3(0, 1, 0), turn);
     const light = lightAt({ x: (cabinet.minX + cabinet.maxX) / 2 + at.x, y: cabinet.bottom + at.y, z: (cabinet.minZ + cabinet.maxZ) / 2 + at.z }, out);
@@ -134,7 +165,7 @@ export function createControllers(lit: (paint: MeshBasicMaterial) => MeshBasicMa
     const paint = lit(new MeshBasicMaterial({ map: painted.map, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     lettering.push(paint);
     things.push(new Mesh(picture, paint));
-    const drawn: Face = { motor: job.what as Motor, picture, glass: parts[0]!, led: parts[1]!, lamps: parts.slice(2, 5), light, paint: painted.show, text: 'none yet', rpm: 0 };
+    const drawn: Face = { motor: job.what as Motor, picture, glass: parts[0]!, led: parts[1]!, lamps: parts.slice(2, 5), knob: parts.at(-1)!, poses: { REMOTE: poseAt(-KNOB.turn), LOCAL: poseAt(KNOB.turn) }, local: false, light, paint: painted.show, text: 'none yet', rpm: 0 };
     // Dark until the plant is first read.
     color(drawn, drawn.led, 'ledOff');
     (['powerOff', 'runOff', 'overloadOff'] as const).forEach((swatch, i) => color(drawn, drawn.lamps[i]!, swatch));

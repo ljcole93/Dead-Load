@@ -69,6 +69,8 @@ export const overloadLit = (now: Readings, motor: Motor): boolean => driveLive(n
 /** What a drive's keypad reads. Percent is of top speed. */
 export interface DriveReadout {
   state: 'run' | 'ready' | 'fault';
+  /** Where its switch is, as the top of the screen says. */
+  from: 'LOCAL' | 'REMOTE';
   percent: number;
   rpm: number;
   hz: number;
@@ -85,6 +87,7 @@ export function driveReadout(now: Readings, motor: Motor): DriveReadout | undefi
   const torque = speed * speed;
   return {
     state: now.overloadTripped[motor] ? 'fault' : speed > 0 ? 'run' : 'ready',
+    from: now.inLocal[motor] ? 'LOCAL' : 'REMOTE',
     percent: Math.round(speed * 100),
     rpm: Math.round(speed * topRpm),
     hz: speed * topHz,
