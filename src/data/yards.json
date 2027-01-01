@@ -24,11 +24,33 @@
     }
   ],
   "plates": {
+    "weathered": true,
     "dials": [
       { "unit": "psi", "top": 100, "step": 25, "reading": 60 }
     ],
-    "signs": ["Live parts", "No flames"],
-    "words": ["Main transformer", "Cooling water", "Fuel conveyor"]
+    "signs": ["No open flame", "Keep out 13.8 kV", "Electric fence", "May start", "Conveyor pinch point", "Emergency stop", "Hearing protection"],
+    "words": [
+      "Main transformer T1|13.8 kV · to town line",
+      ["Fuel conveyor|CV-1|Fed from MCC1", 2.8],
+      ["Circulating water pump A|P-3A|Fed from MCC1", 3],
+      ["Circulating water pump B|P-3B|Fed from MCC1", 3],
+      ["Traveling screens|SC-1|Fed from MCC1", 2.8],
+      "DIESEL",
+      ["Gate GT-1|Fed from SG1", 3],
+      ["Door DR-1|Fed from MCC1", 3],
+      ["Door DR-2|Fed from MCC1", 3]
+    ]
+  },
+  "wallSigns": [
+    { "sign": "Hearing protection", "x": 46, "z": 13.4, "height": 1.6, "wide": 0.3, "faces": "east" }
+  ],
+  "wallPlates": [
+    { "words": "Door DR-1|Fed from MCC1", "x": 46, "z": 13.4, "height": 1.24, "wide": 0.3, "faces": "east" },
+    { "words": "Door DR-2|Fed from MCC1", "x": -1, "z": 13.1, "height": 1.35, "wide": 0.3, "faces": "west" }
+  ],
+  "fence": {
+    "sign": "Electric fence", "height": 1.62, "wide": 0.34, "off": 0.056, "every": 4,
+    "gate": { "wide": 0.26, "off": 0.182, "plate": "Gate GT-1|Fed from SG1", "plateWide": 0.26, "plateHeight": 1.25 }
   },
   "finish": {
     "groundColor": [0.165, 0.155, 0.138],

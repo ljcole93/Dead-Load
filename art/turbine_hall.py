@@ -192,8 +192,10 @@ def turbine(name, w, h, d, bottom):
     for y in (1.13,):
         m.tube([(-0.6, y, 1.24), (-0.6, y, 1.275), (-0.44, y, 1.275), (-0.44, y, 1.24)], 0.01, WORN, sides=5, caps=False)
     m.tube([(0, cy, 1.2), (0, cy, 1.46)], 0.29, IRON, sides=16, caps=False)
-    PLATES.word(m, (-0.99, 0.43, 0.27), WEST, 0.38, 'Turbine')
-    PLATES.word(m, (0.99, 0.43, 0.27), EAST, 0.38, 'Turbine')
+    # Each between two of the ribs on the flat side of the exhaust hood.
+    for s, way in ((-1, WEST), (1, EAST)):
+        PLATES.plate(m, (s * 0.956, 0.43, 0.265), way, 0.36, 'Turbine|ST-1', back=0.016)
+        PLATES.plate(m, (s * 0.956, 0.43, -0.165), way, 0.3, 'Hot surface', back=0.016)
 
     # The rear bearing, shared with the generator, and the gear that turns the shaft slowly while it cools.
     m.box((-0.5, 0.1, 1.46), (0.5, 0.74, 2.44), CASE, bevel=0.025)
@@ -211,7 +213,7 @@ def turbine(name, w, h, d, bottom):
     m.disc((0.67, 0.86, 1.85), UP, 0.17, 0.025, STEEL, sides=14)
     m.box((0.77, 0.98, 1.78), (0.87, 1.14, 1.92), MOTOR, bevel=0.01)
     wheel(m, (0.67, 1.34, 1.85), UP, 0.09)
-    PLATES.word(m, (0.845, 0.62, 1.85), EAST, 0.3, 'Turning gear')
+    PLATES.word(m, (0.845, 0.62, 1.85), EAST, 0.3, 'Turning gear|TG-1|Fed from MCC1', 0.11)
     # Oil to and from the bearings.
     for z in (-2.44, 2.44):
         s = -1 if z < 0 else 1
@@ -262,8 +264,10 @@ def generator(name, w, h, d, bottom):
     # Eyes to lift it by.
     for z in (-1.38, 0.58):
         m.box((-0.05, cy + 0.75, z - 0.025), (0.05, cy + 0.795, z + 0.025), STEEL)
-    PLATES.word(m, (-0.805, 0.86, -0.72), WEST, 0.38, 'Generator')
-    PLATES.word(m, (0.805, 0.86, -1.38), EAST, 0.38, 'Generator')
+    PLATES.plate(m, (-0.81, 0.86, -0.72), WEST, 0.38, 'Generator|G1 · 13.8 kV', back=0.008, pins=0.045)
+    PLATES.plate(m, (0.81, 0.86, -1.38), EAST, 0.38, 'Generator|G1 · 13.8 kV', back=0.008, pins=0.045)
+    # The side away from the terminal box has no flat, so its sign stands off the shell.
+    PLATES.plate(m, (-0.815, 0.95, -0.05), WEST, 0.26, 'High voltage 13.8 kV', back=0.008, pins=0.1)
 
     # The box where its power comes out, on the side of the breaker.
     m.box((0.66, 0.67, -0.35), (0.985, 1.2, 0.55), CASE, bevel=0.015)
@@ -271,7 +275,7 @@ def generator(name, w, h, d, bottom):
     for z in (-0.24, 0.44):
         for y in (0.77, 1.1):
             m.stud((0.9845, y, z), EAST, 0.012, DARK)
-    PLATES.sign(m, (0.9985, 0.95, 0.1), EAST, 0.2, 'Live parts')
+    PLATES.sign(m, (0.9985, 0.95, 0.1), EAST, 0.26, 'High voltage 13.8 kV')
 
     # The far bearing.
     m.box((-0.4, 0.1, 1.22), (0.4, 0.74, 1.56), CASE, bevel=0.025)
@@ -304,6 +308,9 @@ def coupling(name):
     m = Model(name)
     for s in (-1, 1):
         m.box((min(s * 0.3, s * 0.36), 0.0, 0.03), (max(s * 0.3, s * 0.36), 0.03, 0.47), STEEL)
+        # A sign at each side of the gap, on a leg from the plate under the shaft.
+        m.tube([(s * 0.34, 0.02, 0.25), (s * 0.73, 0.02, 0.25), (s * 0.73, 0.28, 0.25)], 0.016, STEEL, sides=6)
+        PLATES.plate(m, (s * 0.75, 0.38, 0.25), EAST if s > 0 else WEST, 0.22, 'Pinch point')
     return m
 
 
@@ -389,7 +396,7 @@ def breaker(name, w, h, d, bottom):
     with door.item('name'):
         PLATES.word(m, door.at('name', 0.003), WEST, door.size('name')[0], 'Generator breaker 52G|13.8 kV', door.size('name')[1])
     with door.item('sign'):
-        PLATES.sign(m, door.at('sign', 0.003), WEST, door.size('sign')[0], 'Live parts')
+        PLATES.sign(m, door.at('sign', 0.003), WEST, door.size('sign')[0], 'High voltage 13.8 kV')
     hinges(door)
     door.close()
     return m
@@ -458,8 +465,9 @@ def condenser(name, w, h, d, bottom):
         m.tube([(1.9, 1.25, z - 0.09), (1.945, 1.25, z - 0.09), (1.945, 1.25, z + 0.09), (1.9, 1.25, z + 0.09)], 0.012, WORN, sides=5, caps=False)
     for z in (-0.78, 0.78):
         m.box((1.84, 0.7, z - 0.015), (1.89, 1.8, z + 0.015), WATERBOX, skip='top bottom')
-    PLATES.word(m, (1.9, 1.6, 0.0), EAST, 0.42, 'Condenser')
-    PLATES.word(m, (0.06, 1.62, -2.485), NORTH, 0.42, 'Condenser')
+    PLATES.word(m, (1.9, 1.63, 0.0), EAST, 0.42, 'Condenser|E-1', 0.14)
+    # Between two of the stiffeners.
+    PLATES.plate(m, (-0.17, 1.62, -2.49), NORTH, 0.39, 'Condenser|E-1', back=0.066)
 
     # Where the pumps draw the water off, and a glass to see how much is there.
     for x in (-1.35, 0.65):
@@ -503,7 +511,8 @@ def end_pump(m, sx, mx, cy, top, r, wide, bore=0.07, up=0.06, tint=PIPE, drive=M
     m.box((-mx, 0, -wide), (sx * 0.62, 0.09, wide), KERB, bevel=0.018)
     low = cy - r
     m.box((-mx + 0.05, 0.09, -wide * 0.72), (sx * 0.5, min(0.13, low), wide * 0.72), STEEL, bevel=0.008)
-    for x in (-mx + 0.08, sx * 0.5 - 0.03):
+    # Near the ends, to leave the sides of the skid to the name.
+    for x in (-mx + 0.065, sx * 0.5 - 0.02):
         for z in (-wide * 0.84, wide * 0.84):
             m.stud((x, 0.09, z), UP, 0.014, DARK)
     # The casing, on its foot, then the way in and the way out.
@@ -528,8 +537,9 @@ def condensate_pump(name, w, h, d, bottom):
     m = Model(name)
     end_pump(m, 0.4, 0.44, 0.35, 1.03, 0.2, 0.27, bore=0.09, up=0.075)
     m.turned(-90)
-    PLATES.word(m, (0.282, 0.05, -0.1), EAST, 0.28, 'Condensate pump')
-    PLATES.word(m, (-0.282, 0.05, -0.1), WEST, 0.28, 'Condensate pump')
+    unit = name.split()[2]
+    for s, way in ((-1, WEST), (1, EAST)):
+        PLATES.leaning(m, (s * 0.208, 0.152, -0.1), way, 0.42, f'Condensate pump {unit}|P-2{unit}|Fed from MCC1', 0.09)
     # Pressure at the way out.
     m.tube([(0.07, 0.8, 0), (0.17, 0.8, 0), (0.17, 0.87, 0)], 0.01, WORN, sides=5, caps=False)
     PLATES.dial(m, (0.17, 0.93, -0.025), NORTH, 0.06, 'psi')
@@ -541,7 +551,7 @@ def makeup_pump(name, w, h, d, bottom):
     end_pump(m, 0.72, 0.38, 0.4, 0.66, 0.17, 0.27)
     m.turned(0, (-0.2, 0, 0))
     m.tube([(0.2, 0, 0), (0.2, 0.33, 0)], 0.03, STEEL, sides=8, caps=False)
-    PLATES.word(m, (-0.15, 0.05, 0.282), SOUTH, 0.3, 'Makeup water pump')
+    PLATES.leaning(m, (-0.18, 0.152, 0.208), SOUTH, 0.42, 'Makeup water pump|P-4|Fed from MCC1', 0.09)
     return m
 
 
@@ -551,8 +561,8 @@ def oil_pump(label, drive):
         end_pump(m, 0.34, 0.385, 0.4, 0.83, 0.16, 0.25, bore=0.05, up=0.05, tint=OIL, drive=drive)
         m.turned(180)
         m.box((-0.36, 0.0, -0.33), (0.36, 0.03, 0.33), IRON)
-        PLATES.word(m, (0.0, 0.055, 0.262), SOUTH, 0.3, label)
-        PLATES.word(m, (0.0, 0.055, -0.262), NORTH, 0.3, label)
+        for z, way in ((0.188, SOUTH), (-0.188, NORTH)):
+            PLATES.leaning(m, (0.085, 0.152, z), way, 0.4, label, 0.09)
         m.tube([(0.05, 0.62, 0), (0.12, 0.62, 0), (0.12, 0.7, 0)], 0.009, WORN, sides=5, caps=False)
         PLATES.dial(m, (0.145, 0.75, 0.0), EAST, 0.055, 'psi')
         return m
@@ -586,8 +596,8 @@ def air_pump(name, w, h, d, bottom):
     # A small tank keeps it full of water.
     m.tube([(0.3, 0.15, 0.3), (0.3, 0.17, 0.3), (0.3, 0.6, 0.3), (0.3, 0.64, 0.3)], [0.1, 0.11, 0.11, 0.05], TANK, sides=12)
     m.tube([(0.3, 0.25, 0.3), (0.18, 0.25, 0.3)], 0.018, PIPE, sides=6, caps=False)
-    PLATES.word(m, (-0.425, 0.05, 0.1), WEST, 0.32, 'Vacuum pump')
-    PLATES.word(m, (0.425, 0.05, 0.1), EAST, 0.32, 'Vacuum pump')
+    for s, way in ((-1, WEST), (1, EAST)):
+        PLATES.leaning(m, (s * 0.358, 0.162, -0.1), way, 0.42, 'Vacuum pump|P-5|Fed from MCC1', 0.1)
     m.tube([(-0.06, 0.66, 0), (-0.16, 0.66, 0), (-0.16, 0.72, 0)], 0.009, WORN, sides=5, caps=False)
     PLATES.dial(m, (-0.185, 0.77, 0.0), WEST, 0.06, 'inHg')
     return m
@@ -611,7 +621,7 @@ def makeup_tank(name, w, h, d, bottom):
     m.tube([(0, 0.62, r - 0.06), (0, 0.62, r + 0.035)], 0.26, TANK, sides=18, caps=False)
     m.disc((0, 0.62, r + 0.03), SOUTH, 0.31, 0.03, STEEL, sides=18)
     m.bolts((0, 0.62, r + 0.055), SOUTH, 0.27, 10, DARK, size=0.016)
-    PLATES.word(m, (0.0, 1.75, r + 0.032), SOUTH, 0.6, 'Makeup water')
+    PLATES.plate(m, (0.0, 1.75, r + 0.07), SOUTH, 0.6, 'Makeup water tank|TK-1', back=0.008, pins=0.07)
     # The board that the float's pointer runs down, with a mark each step.
     x, z = -0.78, 0.9
     m.box((x - 0.07, 1.0, z - 0.05), (x + 0.07, 2.62, z - 0.02), PALE, skip='north')
@@ -661,10 +671,9 @@ def oil_tank(name, w, h, d, bottom):
     m.box((x + 0.012, 0.38, -0.03), (x + 0.046, 0.9, 0.03), DARK)
     m.flat((x + 0.0475, 0.52, 0.0), EAST, 0.03, 0.26, (0.36, 0.27, 0.12))
     m.flat((x + 0.0475, 0.77, 0.0), EAST, 0.03, 0.22, (0.75, 0.78, 0.76))
-    PLATES.word(m, (x + 0.043, 0.86, 0.62), EAST, 0.42, 'Lube oil')
-    PLATES.word(m, (-x - 0.043, 0.86, 0.62), WEST, 0.42, 'Lube oil')
-    PLATES.sign(m, (x + 0.043, 0.62, -0.67), EAST, 0.26, 'No flames')
-    PLATES.sign(m, (-x - 0.043, 0.62, -0.67), WEST, 0.26, 'No flames')
+    for s, way in ((-1, WEST), (1, EAST)):
+        PLATES.word(m, (s * (x + 0.043), 0.87, 0.62), way, 0.42, 'Lube oil tank|TK-2', 0.12)
+        PLATES.plate(m, (s * (x + 0.045), 0.62, -0.67), way, 0.26, 'No open flame', back=0.04)
     for dz in (-1.1, 0.9):
         flange(m, (x - 0.005, 0.4, dz), EAST, 0.09, STEEL, bolts=0, thick=0.03, sides=12)
     return m
@@ -694,7 +703,7 @@ def oil_cooler(name, w, h, d, bottom):
     for x, unit in ((-0.25, '°F'), (0.25, '°F')):
         m.tube([(x, cy + 0.25, 0.05), (x, cy + 0.33, 0.05)], 0.012, BRASS, sides=5, caps=False)
         PLATES.dial(m, (x, cy + 0.365, 0.075), SOUTH, 0.06, unit)
-    PLATES.word(m, (0.05, cy, 0.285), SOUTH, 0.34, 'Oil cooler')
+    PLATES.plate(m, (0.05, cy, 0.3), SOUTH, 0.33, 'Oil cooler|E-2', back=0.008, pins=0.03)
     return m
 
 
@@ -725,8 +734,10 @@ def isolation_valve(name, w, h, d, bottom):
         for dz in (-0.15, 0.15):
             m.stud((x, 0.03, z + dz), UP, 0.016, DARK)
     m.box((-0.012, 0.78, 0.0), (0.012, cy - 0.18, 0.12), STEEL)
-    PLATES.word(m, (0, 0.78, 0.125), SOUTH, 0.36, 'Steam isolation valve')
-    m.box((-0.18, 0.735, 0.105), (0.18, 0.825, 0.122), STEEL)
+    PLATES.plate(m, (0, 0.78, 0.127), SOUTH, 0.4, 'Steam isolation valve|MS-1', back=0.022)
+    # The body is round and lagged against nothing, so its sign hangs under the name.
+    m.box((-0.012, 0.52, -0.25), (0.012, 0.56, 0.115), STEEL)
+    PLATES.plate(m, (0, 0.535, 0.127), SOUTH, 0.22, 'Hot surface')
     return m
 
 
@@ -752,8 +763,11 @@ def crane(name, w, h, d, bottom):
         for i in range(8):
             x = -6.2 + i * 0.85
             m.tube([(x, 0.15, 0.39), (x + 0.21, 0.04, 0.39), (x + 0.64, 0.04, 0.39), (x + 0.85, 0.15, 0.39)], 0.009, DARK, sides=4, caps=False)
+        # Each in a bay between two stiffeners.
         for s, way in ((-1, NORTH), (1, SOUTH)):
-            PLATES.word(m, (1.9, 0.36, s * 0.308), way, 0.8, 'Lifts 10 t')
+            # Out past the flanges: the rating is read from the floor.
+            PLATES.plate(m, (2.8, 0.36, s * 0.376), way, 1.8, 'RATED LOAD 10 t', back=0.01, pins=0.06)
+            PLATES.plate(m, (-2.4, 0.36, s * 0.376), way, 0.8, 'Bridge crane|CR-1|Fed from MCC1', back=0.01, pins=0.06)
         return m
     m.box((-0.5, 0.5, -0.42), (0.5, 0.6, 0.42), CRANE, bevel=0.01)
     for x in (-0.36, 0.36):
@@ -907,6 +921,14 @@ def lamp(name):
     return m
 
 
+def relief_valve(name, w, h, d, bottom):
+    """The valve on the condenser, with its tag on a short post where it shows from the floor."""
+    m = safety_valve(name, w, h, d, bottom)
+    m.tube([(0.0, 0.0, 0.27), (0.0, 0.06, 0.27)], 0.012, STEEL, sides=5, caps=False)
+    PLATES.plate(m, (0.0, 0.1, 0.292), SOUTH, 0.27, 'Relief valve|PSV-1')
+    return m
+
+
 MAKERS = {
     'Turbine': turbine,
     'Generator': generator,
@@ -914,13 +936,13 @@ MAKERS = {
     'Condenser': condenser,
     'Condensate pump A': condensate_pump,
     'Condensate pump B': condensate_pump,
-    'Relief valve': safety_valve,
+    'Relief valve': relief_valve,
     'Makeup water tank': makeup_tank,
     'Makeup water pump': makeup_pump,
     'Vacuum pump': air_pump,
     'Lube oil tank': oil_tank,
-    'Main oil pump': oil_pump('Main oil pump', MOTOR),
-    'Emergency oil pump': oil_pump('Emergency oil pump', (0.17, 0.165, 0.15)),
+    'Main oil pump': oil_pump('Main oil pump|P-6|Fed from MCC1', MOTOR),
+    'Emergency oil pump': oil_pump('Emergency oil pump|P-7|125 V DC · Fed from DP-1', (0.17, 0.165, 0.15)),
     'Oil cooler': oil_cooler,
     'Bridge crane': crane,
     'Steam isolation valve': isolation_valve,

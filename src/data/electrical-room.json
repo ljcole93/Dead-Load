@@ -36,7 +36,7 @@
       ["Turbine hall lights", 6.2], ["Boiler house lights", 6.2], ["Pump room lights", 6.2],
       ["Lights and receptacles", 6.2], ["Fence", 6.2], ["Gate", 6.2],
       ["Yard lights", 6.2], ["Control room", 6.2], ["Safe room", 6.2],
-      ["Spare", 6.2], ["Primary|air fan|F-1", 6], ["Relays", 6],
+      ["Spare", 6.2], ["Primary air fan|F-1", 6], ["Relays", 6],
       ["Feed pump A|P-1A", 6], ["Station service transformer|Supply from T2", 6.9], ["Feed pump B|P-1B", 6],
       ["Motor control center|MCC1", 6], ["Backup generator|Supply from DG1", 6.9], ["ID fan|F-2", 6],
       ["Start", 2.4], ["Stop", 2.4], ["Backup generator|DG1 · 480 V", 6.1],
@@ -49,8 +49,8 @@
       ["Battery|charger", 2.9], ["Main|oil pump", 2.9], ["Turning|gear", 2.9],
       ["Fuel|feeder A", 2.9], ["Fuel|feeder B", 2.9], ["Conveyor", 2.9],
       ["Ash hopper", 2.9], "Relays", ["Motor control|center|MCC1", 2.7],
-      "Diesel", "Spare breaker", "Lighting panel LP-1|208Y/120 V|Fed from T3",
-      "Lighting panel LP-2|208Y/120 V|Fed from T3", "Lighting panel LP-3|208Y/120 V|Fed from T3", ["Transfer switch TS1|Picks SG1 supply", 5.3],
+      "Diesel", "Spare breaker", "Lighting panel LP-1|208Y/120 V · Fed from T3",
+      "Lighting panel LP-2|208Y/120 V · Fed from T3", "Lighting panel LP-3|208Y/120 V · Fed from T3", ["Transfer switch TS1|Picks SG1 supply", 5.3],
       ["Station service|transformer", 3.8], ["Backup|generator", 3.8], ["Battery charger CH-1|480 V in · 125 V DC out", 4.3],
       ["Battery charger CH-2|480 V in · 125 V DC out", 4.3], ["DC PANEL DP-1|125 V DC · from batteries", 4.5], ["Emergency|lights", 4.7],
       ["Board|instruments", 4.7], ["Switchgear|control", 4.7], ["Emergency|oil pump", 4.7],
@@ -62,8 +62,9 @@
     ]
   },
   "wallSigns": [
-    { "sign": "Battery acid", "x": 18.2, "z": 30, "height": 1.6, "wide": 0.3, "faces": "north" },
-    { "sign": "Eye protection", "x": 18.6, "z": 30, "height": 1.6, "wide": 0.3, "faces": "north" },
+    { "sign": "Hearing protection", "x": 28, "z": 24.5, "height": 1.57, "wide": 0.3, "faces": "west" },
+    { "sign": "Battery acid", "x": 18.2, "z": 30, "height": 1.57, "wide": 0.3, "faces": "north" },
+    { "sign": "Eye protection", "x": 18.6, "z": 30, "height": 1.57, "wide": 0.3, "faces": "north" },
     { "sign": "LP-1 circuits", "x": 28, "z": 18.05, "height": 1.5, "wide": 0.24, "faces": "west" },
     { "sign": "LP-2 circuits", "x": 28, "z": 19.45, "height": 1.5, "wide": 0.24, "faces": "west" },
     { "sign": "LP-3 circuits", "x": 28, "z": 22.35, "height": 1.5, "wide": 0.24, "faces": "west" }

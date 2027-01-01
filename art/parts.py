@@ -148,11 +148,68 @@ class Plates:
         x, y, w, h = self.signs[name]
         self._flat(m, at, way, wide, wide * h / w, self.cell(x, y, w, h))
 
+    def plate(self, m, at, way, wide, name, back=0.012, pins=0.0, flat=False, board=0.0):
+        """
+        A nameplate or a sign on a flat steel plate of its own, its face at at.
+        pins is how far two pins hold the plate off what is behind, such as a
+        round shell. A name is as many times wider than tall as the list says.
+        flat makes the plate one face of the sign's own picture, which is not
+        drawn from up on the boiler, as the yard's painted steel is. board makes
+        it this wide, to reach what carries it.
+        """
+        sign = name in self.signs
+        tall = wide * self.signs[name][3] / self.signs[name][2] if sign else wide / dict(self.words)[name]
+        right = (way[2], 0, -way[0])
+        corner = lambda u, v, out: tuple(at[i] + right[i] * u + (v if i == 1 else 0) - way[i] * out for i in range(3))
+        if flat:
+            x, y, w, h = self.signs[name] if sign else self._cell_of(name, wide / tall)
+            # All of it shows one point of the pale margin, which the tint greys.
+            spot = self.cell(x, y, w, h)(0.025, 0.8)
+            m.flat(tuple(at[i] - way[i] * 0.003 for i in range(3)), way, max(board, wide + 0.016), tall + 0.016, STEEL, 'dial', uvs=[spot] * 4)
+        else:
+            a, b = corner(-wide / 2, -tall / 2, back), corner(wide / 2, tall / 2, 0.002)
+            m.box(tuple(map(min, a, b)), tuple(map(max, a, b)), STEEL)
+        if pins:
+            for u in (-wide * 0.35, wide * 0.35):
+                m.tube([corner(u, 0, back + pins), corner(u, 0, back)], 0.008, DARK, sides=5, caps=False)
+        if sign:
+            self.sign(m, at, way, wide, name)
+        else:
+            self.word(m, at, way, wide, name, tall)
+
+    def leaning(self, m, at, way, wide, name, foot, lean=50):
+        """
+        A nameplate tipped back, to be read by someone standing over it, on two
+        legs down to foot. at is the middle of its face.
+        """
+        tall = wide / dict(self.words)[name]
+        s, c = math.sin(math.radians(lean)), math.cos(math.radians(lean))
+        right = (way[2], 0, -way[0])
+        out = (way[0] * c, s, way[2] * c)
+        up = (-way[0] * s, c, -way[2] * s)
+        spot = lambda u, v, back: tuple(at[i] + right[i] * u + up[i] * v - out[i] * back for i in range(3))
+        ring = lambda w, h, back: [spot(a * w / 2, b * h / 2, back) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        front, rear = ring(wide + 0.016, tall + 0.016, 0.002), ring(wide + 0.016, tall + 0.016, 0.012)
+        m.face(front, STEEL)
+        m.face([rear[1], rear[0], rear[3], rear[2]], STEEL)
+        for i in range(4):
+            j = (i + 1) % 4
+            m.face([rear[i], rear[j], front[j], front[i]], STEEL)
+        on = self.cell(*self._cell_of(name, wide / tall))
+        m.face(ring(wide, tall, 0), (1, 1, 1), 'dial', uvs=[on(u, v) for u, v in ((0.01, 0.02), (0.99, 0.02), (0.99, 0.98), (0.01, 0.98))])
+        for u in (-wide * 0.35, wide * 0.35):
+            top = spot(u, 0, 0.012)
+            m.tube([(top[0], foot, top[2]), top], 0.007, DARK, sides=4, caps=False)
+
     def word(self, m, at, way, wide, name, tall=None):
         """A nameplate, a quarter as tall as it is wide unless tall says how tall."""
         tall = tall or wide / 4
-        i = self.words.index((name, round(wide / tall, 1)))
-        self._flat(m, at, way, wide, tall, self.cell(i % 4 * 256, self.below + i // 4 * 64, 256, 64))
+        self._flat(m, at, way, wide, tall, self.cell(*self._cell_of(name, wide / tall)))
+
+    def _cell_of(self, name, shape):
+        """Where a nameplate's words are: left, top, width and height."""
+        i = self.words.index((name, round(shape, 1)))
+        return i % 4 * 256, self.below + i // 4 * 64, 256, 64
 
 
 def slats(m, at, way, wide, tall, count, tint, out=0.014):
@@ -226,6 +283,11 @@ def controller(name, w, h, d, bottom):
     return m
 
 
+# Machines in pairs that each carry their own tag, so each has its own model.
+# src/world/models.ts names the same ones.
+TAGGED = ('Condensate pump', 'Circulating water pump')
+
+
 def make_room(area, makers, out, loose, top=math.inf, wanted=None):
     """
     Makes every machine that stands in one area of the map, each checked against
@@ -244,7 +306,8 @@ def make_room(area, makers, out, loose, top=math.inf, wanted=None):
             continue
         w, h, d = e['w'], round(e['h'] - e['bottom'], 3), e['d']
         # Machines of one kind and size share a model. The game finds it by this name.
-        kind = e['name'][:-2] if e['name'][-2:] in (' A', ' B') else e['name']
+        # A pump with its tag on it is no longer like its twin, in the rooms that say so.
+        kind = e['name'][:-2] if e['name'][-2:] in (' A', ' B') and e['name'][:-2] not in TAGGED else e['name']
         # Every motor controller is the same cabinet.
         maker = e['name']
         if maker.endswith(' controller'):

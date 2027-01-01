@@ -49,7 +49,7 @@ import { ductLengths, ductRibs, fitted, pipeColor, pipeLengths, pipeSides } from
 import { HALLS, type HallName, deckHall, doorstep, hallOf, pipeHall, within } from './rooms.ts';
 import { casts } from './shadows.ts';
 import { SKIN, ahead, reach, skinOver, trimmed } from './skin.ts';
-import { signCells, signTall } from './signs-paint.ts';
+import { type OnWall, hungShapes, onWalls } from './hung-signs.ts';
 import { type PlateList, dials, formwork, plates, wornPaint } from './textures.ts';
 
 const { CELL, DECK_THICKNESS, DECKS, DOORS, DUCTS, EMERGENCY_LAMPS, EQUIPMENT, LAMPS, PIPES, ROOFS, SIGNS, SOLIDS, STAIRS, VALVE, WALL_HEIGHT } = STATION;
@@ -165,9 +165,6 @@ export async function texture(file: string, metres: number, color = false): Prom
 }
 
 /** What every hall is made of, loaded once. */
-// How far a sign painted on a wall stands off it. Any closer, and the wall is drawn over it when seen from the side.
-export const SIGN_OUT = 0.02;
-
 export interface Kit {
   concrete: Texture;
   concreteBumps: Texture;
@@ -232,7 +229,9 @@ export interface HallPlan {
    */
   casings?: string[];
   /** Painted signs on its walls, or on the walls just outside its doors, by their names in the plates. */
-  wallSigns?: { sign: string; x: number; z: number; height: number; wide: number; faces: string }[];
+  wallSigns?: OnWall[];
+  /** Nameplates there, by their words in the plates, such as a door's. */
+  wallPlates?: OnWall[];
 }
 
 export interface Hall {
@@ -700,21 +699,8 @@ export async function buildHall(name: HallName, plan: HallPlan, modelFile: strin
   const highest = Math.max(...real.map((l) => l.y));
   for (const f of plan.fixtures ?? []) run(f.model, f.model, f.x * CELL, f.height, f.z * CELL, TURN[f.faces], f.height < highest);
 
-  // Signs on the walls, each two triangles of the picture the machines' plates are in.
-  if (plan.plates) {
-    const { cells, end } = signCells(plan.plates.signs, plan.plates.dials.length);
-    const tall = end + 64 * Math.ceil(plan.plates.words.length / 4);
-    for (const s of plan.wallSigns ?? []) {
-      const [x, y, w, h] = cells.get(s.sign)!;
-      const shape = new PlaneGeometry(s.wide, s.wide * signTall(s.sign));
-      const uv = shape.getAttribute('uv');
-      // Just inside its cell, so that its neighbors never show at the edge.
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + w * (0.01 + 0.98 * uv.getX(i))) / 1024, 1 - (y + h * (0.02 + 0.96 * (1 - uv.getY(i)))) / tall);
-      const turn = TURN[s.faces]!;
-      shape.rotateY(turn).translate(s.x * CELL + SIGN_OUT * Math.sin(turn), s.height, s.z * CELL + SIGN_OUT * Math.cos(turn));
-      put('dial', false, tinted(shape, [1, 1, 1]));
-    }
-  }
+  // Signs and plates on the walls.
+  if (plan.plates) for (const shape of hungShapes(plan.plates, onWalls([...(plan.wallSigns ?? []), ...(plan.wallPlates ?? [])]))) put('dial', false, tinted(shape, [1, 1, 1]));
 
   // The valves that are only for show, and then the one to turn. All are made on an upright pipe, facing east.
   const { kinds, bigFrom } = pipeData.fittings;

@@ -40,6 +40,7 @@ import { fitted, pipeColor, pipeLengths, pipeSides } from './pipes.ts';
 import { BUILDING, outdoors, pipeHall } from './rooms.ts';
 import { BULB, BULB_SIZE } from './shapes.ts';
 import { SKIN, ahead } from './skin.ts';
+import { fenceSigns, hungShapes, onWalls } from './hung-signs.ts';
 import { chainLink, cladding, plates, woodChips, wornPaint } from './textures.ts';
 
 const { BOUNDS, CELL, DECK_THICKNESS, DOORS, EQUIPMENT, LAMPS, PIPES, ROOFS, SIGNS, SOLIDS, WALL_HEIGHT } = STATION;
@@ -334,6 +335,9 @@ export async function buildYards(kit: Kit, lamps: Lamps): Promise<Yards> {
     // Nothing that holds the lamp may stand in its own light.
     stand(from ? 'Lamp arm' : 'Lamp hood', lamp.x, lamp.y, lamp.z, from ? Math.atan2(lamp.x - from.x, lamp.z - from.z) : 0, false);
   }
+  // Signs on the outside walls, on the fence's posts and on the gate's.
+  const hung = [...onWalls([...yards.wallSigns, ...yards.wallPlates]), ...fenceSigns(yards.fence)];
+  for (const shape of hungShapes(yards.plates, hung)) put('dial', false, tinted(shape, [1, 1, 1]));
   for (const f of yards.fixtures) stand(f.model, f.x * CELL, f.height, f.z * CELL, TURN[f.faces], false);
   stand('Gate', STATION.FENCE!.gate.x, 0, (STATION.FENCE!.gate.minZ + STATION.FENCE!.gate.maxZ) / 2);
   for (const { x, y, z, out, post } of SIGNS) {

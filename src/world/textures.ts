@@ -471,25 +471,63 @@ export interface PlateList {
    * wide as it is tall, unless its entry is [words, how many times wider].
    */
   words: readonly (string | readonly (string | number)[])[];
+  /** Out of doors, where rain and dirt have got at them. */
+  weathered?: boolean;
 }
 
 /** How big each line of a plate is written, in a cell 64 high, for one, two and three lines. */
 export const PLATE_LETTERS = [[33], [29, 25], [22, 17, 17]] as const;
 
+/** A line that says what feeds something. */
+const SOURCE = /(Fed|Supply) from /;
+/** A line that is a tag and nothing else, as P-3A or TG-1. */
+const TAG = /^[A-Z]{1,3}-\d+[A-Z]?$/;
+
+/** How high a plate's cell is, and what is left clear above and below its lines. */
+export const PLATE_CELL = { tall: 64, clear: 5 } as const;
+
+/**
+ * Where a plate's lines are written, in a cell 64 high: each line's size and its
+ * middle, and how wide a line may be. measure says how wide a line is at a size.
+ * A line is as large as there is room for. On a plate that says its source, that
+ * line is never larger than the name or the tag, and under a name with its tag on
+ * a line of its own, the tag is biggest.
+ */
+export function plateLayout(lines: readonly string[], shape: number, rivets: boolean, measure: (line: string, size: number) => number): { sizes: number[]; middles: number[]; wide: number } {
+  const across = PLATE_CELL.tall * shape;
+  // Room for the two screws, and at least a twentieth of the plate clear at each end.
+  const pair = lines.length === 2 && SOURCE.test(lines[1]!);
+  const margin = rivets ? Math.max(across * 0.1, Math.min(52, across * 0.18 + (pair ? 10 : 0))) : across * 0.12;
+  const wide = across - margin;
+  const source = lines.length > 1 && SOURCE.test(lines.at(-1)!);
+  const tagged = source && lines.length === 3 && TAG.test(lines[1]!);
+  const most: readonly number[] = tagged ? [19, 27, 15] : pair ? [32, 21] : PLATE_LETTERS[lines.length - 1]!;
+  const sizes = lines.map((line, i) => Math.min(most[i]!, (most[i]! * wide) / measure(line, most[i]!)));
+  if (source) sizes[sizes.length - 1] = Math.min(sizes.at(-1)!, (tagged || pair ? 0.8 : 1) * Math.min(...sizes.slice(0, -1)));
+
+  // All of them together have to fit between the top and the foot.
+  const room = PLATE_CELL.tall - 2 * PLATE_CELL.clear;
+  const least = 1.5 * (lines.length - 1);
+  const sum = sizes.reduce((total, size) => total + size, 0);
+  const scale = Math.min(1, (room - least) / sum);
+  const between = lines.length > 1 ? Math.min(5, (room - sum * scale) / (lines.length - 1)) : 0;
+  let top = (PLATE_CELL.tall - sum * scale - between * (lines.length - 1)) / 2;
+  const middles = sizes.map((size, i) => {
+    sizes[i] = size * scale;
+    const middle = top + sizes[i]! / 2;
+    top += sizes[i]! + between;
+    return middle;
+  });
+  return { sizes, middles, wide };
+}
+
 /** Everything written in one room, in one picture: gauges along the top, then signs, then nameplates. art/parts.py finds its way round it by the same rules. */
-export const plates = ({ dials: faces, signs, words }: PlateList) => {
+export const plates = ({ dials: faces, signs, words, weathered }: PlateList) => {
   const { cells, end } = signCells(signs, faces.length);
   return canvas(1024, end + 64 * Math.ceil(words.length / 4), (pen) => {
     gauges(pen, faces);
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
-    /** Writes a line as large as fits, up to a size. */
-    const write = (text: string, x: number, y: number, wide: number, size: number) => {
-      pen.font = `bold ${size}px sans-serif`;
-      const fits = Math.min(size, (size * wide) / pen.measureText(text).width);
-      pen.font = `bold ${fits}px sans-serif`;
-      pen.fillText(text, x, y);
-    };
     for (const [name, cell] of cells) paintSign(pen, name, cell);
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
@@ -514,17 +552,18 @@ export const plates = ({ dials: faces, signs, words }: PlateList) => {
         pen.fill();
       }
       pen.fillStyle = '#1c1d1d';
-      // The name is the biggest line; what stands under it is a little smaller.
       const lines = text.split('|');
-      const sizes = PLATE_LETTERS[lines.length - 1]!;
-      const room = sizes.reduce((sum, size) => sum + size, 0);
-      let top = 32 - room / 2;
+      const { sizes, middles, wide: most } = plateLayout(lines, shape, shape >= 2 && rivets !== 'no rivets', (line, size) => {
+        pen.font = `bold ${size}px sans-serif`;
+        return pen.measureText(line).width;
+      });
       lines.forEach((line, n) => {
-        write(line, wide / 2, top + sizes[n]! / 2 + 1, wide - Math.min(52, wide * 0.18), sizes[n]!);
-        top += sizes[n]!;
+        pen.font = `bold ${sizes[n]}px sans-serif`;
+        pen.fillText(line, wide / 2, middles[n]!, most);
       });
       pen.restore();
     });
+    if (weathered) wear(pen, 131, 70, 0.28);
   });
 };
 
@@ -651,6 +690,12 @@ export const clockFace = () =>
     hand(0.11, 96, 7);
   });
 
+/**
+ * Where the marks are in a panel of concrete, in pixels of its picture: how wide
+ * the seam along its top and left is, and the tie holes' middles and size.
+ */
+export const FORMWORK = { size: 512, seam: 5, across: [96, 416], down: [128, 384], hole: 5 } as const;
+
 /** Concrete cast against boards: one panel with its seams, tie holes and streaks. Light, to be tinted. */
 export const formwork = (metres: number) => {
   const map = canvas(512, 512, (pen) => {
@@ -676,11 +721,11 @@ export const formwork = (metres: number) => {
     pen.fillRect(0, 0, 3, 512);
     pen.fillStyle = 'rgba(255,255,255,0.12)';
     pen.fillRect(0, 3, 512, 2);
-    for (const x of [96, 416]) {
-      for (const y of [128, 384]) {
+    for (const x of FORMWORK.across) {
+      for (const y of FORMWORK.down) {
         pen.fillStyle = 'rgba(15,15,14,0.6)';
         pen.beginPath();
-        pen.arc(x, y, 5, 0, Math.PI * 2);
+        pen.arc(x, y, FORMWORK.hole, 0, Math.PI * 2);
         pen.fill();
       }
     }
