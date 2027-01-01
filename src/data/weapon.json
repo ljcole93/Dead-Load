@@ -227,7 +227,7 @@
       "aside": 34
     },
     "left": { "shoulder": [-0.26, -0.46, -0.12], "out": [-1, -0.9, 0.2], "gives": 0.35 },
-    "right": { "shoulder": [0.416, -0.163, 0.364], "out": [0.7, -0.66, -0.28], "gives": 0.8 }
+    "right": { "shoulder": [0.408, -0.166, 0.336], "out": [0.7, -0.66, -0.28], "gives": 0.8 }
   },
   "moves": {
     "about": "How long a rest lasts, in the order ?weapon plays the movements. The others last as long as in hand-moves.json.",
